@@ -55489,29 +55489,45 @@ route("GET", "/api/controle/:token", async (req, res, params) => {
   const stats = await inscStatsCheckin(lien.fiche_id, lien.evenement_id);
   sendJSON(res, 200, { fiche_nom: fiche?.nom, evenement_titre: evenement?.titre, valide_jusqua: lien.valide_jusqua, stats });
 });
+/* Limites du scan d'entrée (2026-11-25). Avant : 60 scans par 15 min et PAR ADRESSE IP — à l'entrée d'un gros événement,
+   plusieurs téléphones partagent la même IP (Wi-Fi du lieu, réseau mobile) et la file se bloquait au bout de 60 personnes.
+   Le lien de contrôle (CTRL-… 48 bits, durée limitée, révocable) est déjà le vrai verrou ; la signature de chaque QR code
+   rend toute devinette inutile. On garde donc des plafonds de sécurité TRÈS larges, qui ne gênent jamais un vrai débit
+   (≈ 1 scan / 2 s / téléphone), et on ne durcit que contre les QR codes inventés (illisibles, inconnus, signature fausse). */
+const INSC_SCAN_PLAFOND_LIEN = 1200;   // scans / minute pour un lien de contrôle (tous téléphones confondus)
+const INSC_SCAN_PLAFOND_IP = 600;      // scans / minute pour une même adresse IP (plusieurs téléphones derrière un même Wi-Fi)
+const INSC_SCAN_PLAFOND_INVENTES = 600; // QR codes invalides (hors rejets normaux) / 10 min pour un lien + une IP
 route("POST", "/api/controle/:token/scanner", async (req, res, params, body) => {
   const ip = SEC.clientIp(req);
-  const ipLimit = SEC.rateLimit(`insc_scan:ip:${ip}`, 60, 15 * 60 * 1000);
-  if (!ipLimit.allowed) return sendJSON(res, 429, { error: `Trop de scans. Réessayez dans ${ipLimit.retryAfter}s.` });
+  const ipLimit = SEC.rateLimit(`insc_scan:ip:${ip}`, INSC_SCAN_PLAFOND_IP, 60 * 1000);
+  if (!ipLimit.allowed) return sendJSON(res, 429, { error: `Trop de scans en même temps depuis cette connexion. Réessayez dans ${ipLimit.retryAfter}s.` });
   const { erreur, msg, lien } = await inscChargerLienActif(params.token);
   if (erreur) return sendJSON(res, erreur, { error: msg });
+  const lienLimit = SEC.rateLimit(`insc_scan:lien:${lien.id}`, INSC_SCAN_PLAFOND_LIEN, 60 * 1000);
+  if (!lienLimit.allowed) return sendJSON(res, 429, { error: `Trop de scans en même temps sur ce lien. Réessayez dans ${lienLimit.retryAfter}s.` });
   const direction = body?.direction;
   if (!["entree", "sortie"].includes(direction)) return sendJSON(res, 400, { error: "Direction invalide (entree ou sortie attendu)." });
 
+  /* Seuls les QR codes inventés comptent ici : un doublon d'entrée, une inscription annulée ou un QR d'un autre événement
+     sont des erreurs ORDINAIRES de file d'attente et ne doivent jamais bloquer le scan. */
+  const inventes = () => SEC.rateLimit(`insc_scan_invente:${lien.id}:${ip}`, INSC_SCAN_PLAFOND_INVENTES, 10 * 60 * 1000);
+  const tropInventes = (r) => sendJSON(res, 429, { error: `Trop de QR codes invalides d'affilée. Réessayez dans ${r.retryAfter}s.` });
+
   let parsed;
-  try { parsed = JSON.parse(Buffer.from(body?.qr_payload || "", "base64").toString()); } catch (e) { return sendJSON(res, 400, { valid: false, error: "QR Code invalide." }); }
+  try { parsed = JSON.parse(Buffer.from(body?.qr_payload || "", "base64").toString()); } catch (e) { const r = inventes(); if (!r.allowed) return tropInventes(r); return sendJSON(res, 400, { valid: false, error: "QR Code invalide." }); }
   const { iid, eid, sig } = parsed || {};
-  if (!iid || !sig) return sendJSON(res, 400, { valid: false, error: "QR Code incomplet." });
+  if (!iid || !sig) { const r = inventes(); if (!r.allowed) return tropInventes(r); return sendJSON(res, 400, { valid: false, error: "QR Code incomplet." }); }
 
   const inscrit = async (motif) => {
     try { await db.prepare("INSERT INTO insc_checkins (inscription_id, fiche_id, evenement_id, lien_controle_id, direction, resultat, motif_rejet) VALUES (?,?,?,?,?,'rejected',?)").run(iid, lien.fiche_id, lien.evenement_id, lien.id, direction, motif); } catch (e) {}
     return sendJSON(res, 200, { valid: false, error: motif });
   };
+  const inscritInvente = async (motif) => { const r = inventes(); if (!r.allowed) return tropInventes(r); return inscrit(motif); };
 
   const insc = await db.prepare("SELECT * FROM insc_inscriptions WHERE id=?").get(iid);
-  if (!insc) return inscrit("QR Code invalide — inscription introuvable.");
+  if (!insc) return inscritInvente("QR Code invalide — inscription introuvable.");
   const expectedSig = await signInscription(insc.id, insc.evenement_id, insc.created_at);
-  if (sig !== expectedSig) return inscrit("QR Code invalide — signature incorrecte.");
+  if (sig !== expectedSig) return inscritInvente("QR Code invalide — signature incorrecte.");
   if (insc.fiche_id !== lien.fiche_id || (lien.evenement_id && insc.evenement_id !== lien.evenement_id)) {
     return inscrit("Cette inscription ne correspond pas à cet événement.");
   }
