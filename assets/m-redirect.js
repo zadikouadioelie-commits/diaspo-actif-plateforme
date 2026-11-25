@@ -38,6 +38,9 @@
     if ((f === 'compte-rendu.html' || f === 'compte-rendu-app.html') && q.evt && !q.edition) return '#/cr/' + encodeURIComponent(q.evt) + (q.synthese === '1' ? '/synthese' : '');
     /* Liens de partage (2026-10-07) : un événement ou une publication partagés s'ouvrent directement dans l'appli, sans compte. */
     if ((f === 'evenements.html' || f === 'evenements-app.html') && q.evt) return '#/evenement/' + encodeURIComponent(q.evt);
+    /* Lien « Publier un événement flash » (2026-11-25) : celui qu'on envoie à quelqu'un qui a annoncé son événement sur WhatsApp ou Facebook,
+       pour qu'il le publie aussi sur Diaspo'Actif. Sur téléphone il ouvre directement le formulaire flash (connexion proposée si besoin). */
+    if ((f === 'evenements.html' || f === 'evenements-app.html') && q.creer_flash) return '#/mesevenements/flash';
     if ((f === 'fil-actualite.html' || f === 'fil-actualite-app.html') && q.post) return '#/post/' + encodeURIComponent(q.post);
     if (f === 'videos-tutoriels.html' && q.v) return '#/video/' + encodeURIComponent(q.v);
     if (f === 'compte-rendu.html' || f === 'compte-rendu-app.html' || f === 'profil.html' || f === 'profil-app.html' || f === 'initiative.html') return '';

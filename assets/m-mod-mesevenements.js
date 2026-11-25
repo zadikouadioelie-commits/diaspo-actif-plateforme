@@ -45,7 +45,9 @@
 .mev-flash a b{display:block;font-size:15px;line-height:1.2}
 .mev-flash a small{display:block;font-size:12.5px;font-weight:500;line-height:1.3}
 .mev-flash a .ei{flex:none;font-size:22px;line-height:1}
-.mev-flash button{flex:none;width:52px;min-height:56px;border:none;border-left:1px solid rgba(5,46,15,.25);background:#7BE87B;color:#052e0f;font-size:20px;font-weight:800;border-radius:0 14px 14px 0;cursor:pointer;font-family:inherit}
+.mev-flash button{flex:none;width:52px;min-height:56px;border:none;border-left:1px solid rgba(5,46,15,.25);background:#7BE87B;color:#052e0f;font-size:20px;font-weight:800;border-radius:0;cursor:pointer;font-family:inherit}
+.mev-flash button:last-child{border-radius:0 14px 14px 0}
+.mev-flash button svg{width:22px;height:22px}
 .mev-flash a:focus-visible,.mev-flash button:focus-visible,.mev-q:focus-visible{outline:3px solid var(--navy,#0D2B4E);outline-offset:2px}
 .mev-q{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:30px;padding:0;margin-left:8px;border:none;border-radius:50%;background:#7BE87B;color:#052e0f;font-size:16px;font-weight:800;vertical-align:middle;cursor:pointer;font-family:inherit}
 .mev-q:after{content:"";position:absolute;inset:-8px}
@@ -59,14 +61,40 @@
   function flashCarte() {
     if (!S.me || !ROLES_CREATION.includes(S.me.role)) return '';
     return `<div class="mev-flash"><a href="#/mesevenements/flash"><span class="ei" aria-hidden="true">⚡</span><span><b>Événement flash</b><small>Une annonce publiée en quelques secondes</small></span></a>`
-      + `<button type="button" data-flash-aide aria-label="Qu’est-ce qu’un événement flash ?">?</button></div>`;
+      + `<button type="button" data-flash-aide aria-label="Qu’est-ce qu’un événement flash ?">?</button>`
+      + `<button type="button" data-flash-partage aria-label="Partager le lien pour publier un événement flash" title="Partager le lien pour publier un événement flash">${ic('share')}</button></div>`;
   }
+  /* Lien « Publier un événement flash » (2026-11-25, demande explicite : « quand une personne publie un événement sur son profil WhatsApp ou Facebook, je veux pouvoir lui partager ce lien pour qu'elle le publie aussi sur Diaspo'Actif »).
+     Ouvre le formulaire flash (connexion proposée si besoin) ; l'aperçu WhatsApp/Facebook est construit par le serveur (server/index.js, evenements.html?creer_flash=1).
+     &via=<compte> : « X vous invite… » dans l'aperçu ; &r=<jeton> : un lien neuf à chaque partage, WhatsApp gardant en mémoire l'aperçu de chaque adresse exacte (même précaution que le partage d'un événement). */
+  function lienCreationFlash() {
+    const via = (S.me && S.me.id) ? '&via=' + encodeURIComponent(S.me.id) : '';
+    return location.origin + '/evenements.html?creer_flash=1' + via + '&r=' + Date.now().toString(36);
+  }
+  async function partagerLienFlash() {
+    const url = lienCreationFlash();
+    /* Pas de `text` : WhatsApp déplierait alors le texte avant le lien et ne construirait plus la carte d'aperçu (même constat que pour le partage d'un événement). */
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Publiez votre événement sur Diaspo’Actif', url }); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    let ok = false;
+    try { await navigator.clipboard.writeText(url); ok = true; }
+    catch (e) {
+      try { const t = document.createElement('textarea'); t.value = url; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select(); ok = document.execCommand('copy'); t.remove(); } catch (e2) { ok = false; }
+    }
+    toast(ok ? 'Lien copié : collez-le dans WhatsApp, Messenger…' : 'Copie impossible : ' + url, !ok);
+  }
+  window.MMods.partagerLienFlash = partagerLienFlash;
+
   /* Explication (feuille qui monte du bas). Depuis le formulaire, pas de bouton « Créer » : on y est déjà. */
   function aideFlash(depuisFormulaire) {
     const close = A.openSheet(`<div class="mev-fa"><h2 style="margin:0 0 8px;font-size:19px">⚡ Qu’est-ce qu’un événement flash ?</h2>
       <p>Une <b>annonce publiée en quelques secondes</b> pour prévenir rapidement la communauté : un titre, la date, l’adresse, une courte description (500 caractères au maximum) et une photo.</p>
       <p><b>Purement informatif</b> : aucune inscription n’est proposée aux membres.</p>
       <p>Vous voulez que les gens puissent s’inscrire ? Créez plutôt un événement <b>avec inscriptions</b>.</p>
+      <p style="border:1px solid rgba(123,232,123,.55);border-radius:12px;padding:10px 12px"><b>Quelqu’un a annoncé son événement sur WhatsApp ou Facebook ?</b> Envoyez-lui le lien : il publiera lui-même son événement flash sur Diaspo’Actif.</p>
+      <button type="button" class="btn block" data-flash-partage id="fa-share" style="margin-bottom:10px">${ic('share', 's')} Partager le lien de création</button>
       ${depuisFormulaire ? '' : '<a class="btn block" href="#/mesevenements/flash" id="fa-go">⚡ Créer un événement flash</a>'}
       <button type="button" class="btn out block" id="fa-close" style="margin-top:10px">${depuisFormulaire ? 'Compris' : 'Fermer'}</button></div>`);
     const c = $('#fa-close'); if (c) { c.onclick = close; c.focus(); }
@@ -76,7 +104,9 @@
     window.__mevFlashAide = true;
     document.addEventListener('click', e => {
       const q = e.target.closest('[data-flash-aide]');
-      if (q) { e.preventDefault(); e.stopPropagation(); aideFlash(!!q.closest('#mev-form')); }
+      if (q) { e.preventDefault(); e.stopPropagation(); aideFlash(!!q.closest('#mev-form')); return; }
+      const p = e.target.closest('[data-flash-partage]');
+      if (p) { e.preventDefault(); e.stopPropagation(); partagerLienFlash(); }
     });
   }
   window.MMods.flashCarte = flashCarte;
@@ -694,7 +724,7 @@
 
     const html = `<form id="mev-form" class="mev-f" novalidate autocomplete="off">
       <div class="mev-gerr" id="mev-gerr" role="alert"></div>
-      ${edition ? '' : `<div class="h2" style="margin-top:2px">TYPE D’ÉVÉNEMENT <button type="button" class="mev-q" data-flash-aide aria-label="Qu’est-ce qu’un événement flash ?">?</button></div>
+      ${edition ? '' : `<div class="h2" style="margin-top:2px">TYPE D’ÉVÉNEMENT <button type="button" class="mev-q" data-flash-aide aria-label="Qu’est-ce qu’un événement flash ?">?</button><button type="button" class="mev-q" data-flash-partage aria-label="Partager le lien pour publier un événement flash" title="Partager le lien pour publier un événement flash">${ic('share', 's')}</button></div>
         ${opt('mev-mode', 'inscriptions', 'Événement complet', 'Les membres s’inscrivent depuis l’application (places, QR code, fiche d’inscription possible) ; vous suivez la liste des inscrits.', !flashInit)}
         ${opt('mev-mode', 'flash', 'Événement flash', 'Annonce informative, sans fiche d’inscription : pour prévenir vite la communauté. Une inscription rapide reste possible en option.', flashInit)}`}
       <div class="h2">L’ESSENTIEL</div>

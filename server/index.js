@@ -36613,6 +36613,23 @@ ${jsonLd}
               .replace(/<meta name="twitter:image" content="[^"]*">/, `<meta name="twitter:image" content="${escAttr(image)}">`);
           }
         } catch (e) { console.error('[evenements-og]', e.message); }
+      } else if (parsed.query.creer_flash) {
+        /* Lien « Publier un événement flash » (2026-11-25, demande explicite : « quand une personne publie un événement sur son profil WhatsApp ou Facebook, je veux pouvoir lui partager ce lien
+           pour qu'elle le publie aussi sur Diaspo'Actif ») : aperçu WhatsApp/Facebook dédié (titre, description, nom de la personne qui invite) ; l'image reste celle du site. Le formulaire
+           s'ouvre ensuite côté navigateur (evenements-app.html, ?creer_flash=1). Repli silencieux sur les balises génériques en cas d'erreur. */
+        try {
+          const escAttr = s2 => String(s2 ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          const nomInviteur = parsed.query.via ? await nomCompteAffichage(parsed.query.via) : '';
+          const titre = nomInviteur ? `${nomInviteur} vous invite à publier votre événement sur Diaspo'Actif` : "Publiez votre événement sur Diaspo'Actif";
+          const description = "Vous avez annoncé un événement sur WhatsApp ou Facebook ? Publiez-le aussi sur Diaspo'Actif en quelques secondes (événement flash) pour prévenir toute la communauté de la diaspora.";
+          html = html
+            .replace(/<title>[^<]*<\/title>/, `<title>${escAttr(titre)}</title>`)
+            .replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${escAttr(titre)}">`)
+            .replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${escAttr(description)}">`)
+            .replace(/<meta property="og:url" content="[^"]*">/, '<meta property="og:url" content="https://diaspoactif.com/evenements.html?creer_flash=1">')
+            .replace(/<meta name="twitter:title" content="[^"]*">/, `<meta name="twitter:title" content="${escAttr(titre)}">`)
+            .replace(/<meta name="twitter:description" content="[^"]*">/, `<meta name="twitter:description" content="${escAttr(description)}">`);
+        } catch (e) { console.error('[evenements-og-flash]', e.message); }
       }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(html);

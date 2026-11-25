@@ -538,7 +538,9 @@
              de comprendre que ce point d'interrogation concerne ce bouton et rend le plus
              visible") — même teinte verte que le bouton, accolé sans espace (coins arrondis
              complémentaires), au lieu d'un cercle gris générique qui semblait flotter à part. -->
-        <button type="button" onclick="alert('Événement flash : publiez en quelques secondes une simple annonce (photo, adresse, dates, description) pour prévenir rapidement la communauté. Purement informatif — aucune inscription n\'est proposée. Pour un événement où les gens peuvent s\'inscrire, utilisez plutôt « Créer un événement ».')" title="À quoi sert le bouton Événement flash ?" style="width:24px;height:24px;border-radius:0 8px 8px 0;border:none;border-left:1px solid rgba(5,46,15,.25);background:#7BE87B;color:#052e0f;font-size:13px;font-weight:800;cursor:pointer;line-height:1;padding:0;flex-shrink:0;">?</button>
+        <button type="button" onclick="alert('Événement flash : publiez en quelques secondes une simple annonce (photo, adresse, dates, description) pour prévenir rapidement la communauté. Purement informatif — aucune inscription n\'est proposée. Pour un événement où les gens peuvent s\'inscrire, utilisez plutôt « Créer un événement ».')" title="À quoi sert le bouton Événement flash ?" style="width:24px;height:24px;border-radius:0;border:none;border-left:1px solid rgba(5,46,15,.25);background:#7BE87B;color:#052e0f;font-size:13px;font-weight:800;cursor:pointer;line-height:1;padding:0;flex-shrink:0;">?</button>
+        <!-- Partager le lien de création d'un événement flash (2026-11-25, demande explicite : « quand une personne publie un événement sur son profil WhatsApp ou Facebook, je veux pouvoir lui partager ce lien pour qu'elle le publie aussi sur Diaspo'Actif ») — même teinte, accolé au « ? ». -->
+        <button type="button" onclick="flashPartagerLien()" title="Partager le lien pour publier un événement flash" aria-label="Partager le lien pour publier un événement flash" style="width:28px;height:24px;border-radius:0 8px 8px 0;border:none;border-left:1px solid rgba(5,46,15,.25);background:#7BE87B;color:#052e0f;cursor:pointer;padding:0;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;"><svg class="ic" width="14" height="14" aria-hidden="true"><use href="#i-share"/></svg></button>
       </span>
       <!-- Brouillons (2026-10-28, demande explicite : « lorsque la création d'un événement a été mise en brouillon, fais apparaître ici un bouton Brouillon pour pouvoir le récupérer et continuer ») :
            visible seulement s'il existe au moins un brouillon à soi (voir chargerBrouillons) ; un seul brouillon → la modale s'ouvre directement, plusieurs → liste à choisir. -->
@@ -873,7 +875,8 @@
 <div class="modal-bg" id="modal-flash-bg" onclick="if(event.target===this)flashFermer()">
   <div class="modal" style="max-width:520px;">
     <h3><svg class="ic" width="18" height="18" aria-hidden="true" style="vertical-align:-3px;margin-right:6px;"><use href="#i-bolt"/></svg>Événement flash</h3>
-    <p style="font-size:.8rem;color:var(--muted,#6b7280);margin:-8px 0 14px;">Un événement informatif, sans inscription — pour prévenir rapidement la communauté.</p>
+    <p style="font-size:.8rem;color:var(--muted,#6b7280);margin:-8px 0 10px;">Un événement informatif, sans inscription — pour prévenir rapidement la communauté.</p>
+    <button type="button" class="btn btn-outline btn-ic" onclick="flashPartagerLien()" style="font-size:12.5px;margin:0 0 14px;" title="Envoyez ce lien à une personne qui a annoncé son événement sur WhatsApp ou Facebook : elle pourra le publier aussi sur Diaspo'Actif."><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-share"/></svg>Partager le lien de création</button>
 
     <div id="flash-step-form">
       <div class="grid-2">
@@ -2321,6 +2324,42 @@ function flashOuvrir() {
   document.getElementById('modal-flash-bg').classList.add('open');
 }
 function flashFermer() { document.getElementById('modal-flash-bg').classList.remove('open'); }
+/* Lien « Publier un événement flash » (2026-11-25) : evenements.html?creer_flash=1. Ouvre directement le formulaire flash ; &via=<compte> : « X vous invite… » dans
+   l'aperçu WhatsApp/Facebook (construit par le serveur, server/index.js) ; &r=<jeton> : un lien neuf à chaque partage, WhatsApp gardant en mémoire l'aperçu de chaque
+   adresse exacte (même précaution que partagerEvenement). */
+window.flashPartagerLien = async function() {
+  const via = (typeof CURRENT_USER !== 'undefined' && CURRENT_USER && CURRENT_USER.id) ? '&via=' + CURRENT_USER.id : '';
+  const url = location.origin + location.pathname + '?creer_flash=1' + via + '&r=' + Date.now().toString(36);
+  const titre = "Publier un événement flash sur Diaspo'Actif";
+  /* Pas de text : WhatsApp déplierait alors le texte avant le lien et ne construirait plus la carte d'aperçu (voir partagerEvenement). */
+  if (navigator.share && window.matchMedia && matchMedia('(pointer:coarse)').matches) {
+    try { await navigator.share({ title: titre, url }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  ouvrirModalePartage(url, titre, null);
+  /* Au-dessus du formulaire flash (z-index 2500, assets/evenement-flash-nuit-doree.css) : sans cela la fenêtre de partage s'ouvrait DERRIÈRE lui, invisible (constaté à l'essai). */
+  const fen = document.body.lastElementChild;
+  if (fen && fen.classList.contains('modal-bg')) fen.style.zIndex = '2600';
+};
+/* Arrivée par ce lien : formulaire flash pour un compte organisateur ; sinon, invitation claire à se connecter / créer un compte (retour ici ensuite). */
+function flashDepuisLien() {
+  const u = (typeof CURRENT_USER !== 'undefined') ? CURRENT_USER : null;
+  if (u && ['initiative','administrateur','collectivite'].includes(u.role)) { flashOuvrir(); return; }
+  const retour = encodeURIComponent('evenements.html?creer_flash=1');
+  const bg = document.createElement('div');
+  bg.className = 'modal-bg open';
+  const corps = u
+    ? '<p style="margin:0 0 14px;font-size:13.5px;line-height:1.5;">Vous êtes connecté avec un compte qui ne peut pas publier d’événement. La publication est réservée aux comptes <b>Initiative</b>, <b>Collectivité</b> et Administrateur : connectez-vous avec le bon compte, ou créez un compte Initiative.</p>'
+      + '<a class="btn btn-orange" style="display:block;text-align:center;margin-bottom:8px;" href="login.html?redirect=' + retour + '">Me connecter avec un autre compte</a>'
+      + '<a class="btn btn-outline" style="display:block;text-align:center;" href="inscription.html?redirect=' + retour + '">Créer un compte Initiative</a>'
+    : '<p style="margin:0 0 14px;font-size:13.5px;line-height:1.5;">Un événement a été annoncé ailleurs (WhatsApp, Facebook…) ? Publiez-le aussi sur Diaspo’Actif en quelques secondes, avec un <b>événement flash</b>. Connectez-vous avec votre compte <b>Initiative</b> — ou créez-le gratuitement — et le formulaire s’ouvrira directement.</p>'
+      + '<a class="btn btn-orange" style="display:block;text-align:center;margin-bottom:8px;" href="login.html?redirect=' + retour + '">Se connecter</a>'
+      + '<a class="btn btn-outline" style="display:block;text-align:center;" href="inscription.html?redirect=' + retour + '">Créer un compte</a>';
+  bg.innerHTML = '<div class="modal" style="max-width:420px;"><button type="button" onclick="this.parentNode.parentNode.remove()" aria-label="Fermer" style="position:absolute;top:14px;right:16px;background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted);">×</button>'
+    + '<h3 style="margin:0 0 10px;font-size:16px;"><svg class="ic" width="18" height="18" aria-hidden="true" style="vertical-align:-3px;margin-right:6px;"><use href="#i-bolt"/></svg>Publier un événement flash</h3>' + corps + '</div>';
+  bg.addEventListener('click', e => { if (e.target === bg) bg.remove(); });
+  document.body.appendChild(bg);
+}
 /* Ajuster le cadrage avant compression (2026-10-12, demande explicite : "permet de pouvoir
    ajuster l'image") — même recadreur que les bannières/logos de profil (assets/app.js), avec
    repli silencieux sur le fichier d'origine non recadré si le script n'a pas pu se charger,
@@ -3607,6 +3646,11 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') fermerListeB
   if (new URLSearchParams(location.search).get('creer_evenement')) {
     history.replaceState(null, '', location.pathname + location.hash);
     ouvrirModaleCreation();
+  }
+  /* ?creer_flash=1 (2026-11-25) — lien « Publier un événement flash », voir flashDepuisLien(). */
+  if (new URLSearchParams(location.search).get('creer_flash')) {
+    history.replaceState(null, '', location.pathname + location.hash);
+    flashDepuisLien();
   }
   /* ?gerer_evenement=<id> (2026-10-01, demande explicite : "il y a des événements qui ne sont
      pas liés à une fiche, oriente directement au bon endroit") — lien direct depuis la notif
