@@ -144,6 +144,33 @@ function reponseFausseAnnuaire({ systeme, messages }) {
   return { texte, entree, sortie: Math.ceil(texte.length / 4), lecture_cache: 0, refus: false, arret: "end_turn" };
 }
 
+/* Assistant du Réseau Pro (système marqué ASSISTANT_RESEAU_PRO) : JSON déterministe d'après des marqueurs de la demande — KW:mot (un concept), KW2:mot, VILLE:xxx, PAYS:xxx,
+   DANSLISTE:nom_de_liste (les _ valent des espaces), TOUS, NOMFAUX:prenom_nom, LISTESFAUX[:nom_de_liste] (navigation), VAGUEFAUX, EXPLIQUEFAUX, JSONFAUX, REFUSFAUX. */
+function reponseFausseReseauPro({ systeme, messages }) {
+  if (process.env.KOFI_FAUX_LOG) { try { fs.appendFileSync(process.env.KOFI_FAUX_LOG, JSON.stringify({ systeme, messages }) + "\n"); } catch (e) { /* sans importance */ } }
+  const dernier = String((messages[messages.length - 1] || {}).content || "");
+  const q = (dernier.split("<demande>")[1] || dernier).split("</demande>")[0];
+  const entree = Math.ceil((String(systeme).length + messages.reduce((a, m) => a + String(m.content).length, 0)) / 4);
+  if (/PANNEFAUSSE/.test(q)) throw new KofiIAErreur("indisponible", "Panne simulée.");
+  if (/LIMITEFAUSSE/.test(q)) throw new KofiIAErreur("limite", "Limite simulée.");
+  if (/REFUSFAUX/.test(q)) return { texte: "", entree, sortie: 5, lecture_cache: 0, refus: true, arret: "refusal" };
+  const prise = re => ((re.exec(q) || [])[1] || "").replace(/_/g, " ");
+  let texte;
+  if (/JSONFAUX/.test(q)) texte = "Voici ma réponse sans structure.";
+  else if (/VAGUEFAUX/.test(q)) texte = JSON.stringify({ action: "question", message: "Quelle compétence cherchez-vous ?" });
+  else if (/EXPLIQUEFAUX/.test(q)) texte = JSON.stringify({ action: "repondre", message: "Je ne cherche que dans vos propres listes." });
+  else if (/LISTESFAUX/.test(q)) texte = JSON.stringify({ action: "listes", message: "Voici ce que j'ai trouvé dans vos listes.", nom: prise(/LISTESFAUX:(\S+)/) });
+  else if (/NOMFAUX:/.test(q)) texte = JSON.stringify({ action: "chercher", message: "Je cherche ce nom.", criteres: { concepts: [["papeterie"]], ville: "", pays: "", nom: prise(/NOMFAUX:(\S+)/), dans_liste: "", tous: false } });
+  else {
+    const concepts = [prise(/KW:(\S+)/), prise(/KW2:(\S+)/)].filter(Boolean).map(m => [m]);
+    const prec = (/<criteres_precedents>([\s\S]*?)<\/criteres_precedents>/.exec(dernier) || [])[1];
+    let base = {}; try { base = prec ? JSON.parse(prec) : {}; } catch (e) { base = {}; }
+    const crit = { concepts: concepts.length ? concepts : (base.concepts || []), ville: prise(/VILLE:(\S+)/) || base.ville || "", pays: prise(/PAYS:(\S+)/) || base.pays || "", nom: "", dans_liste: prise(/DANSLISTE:(\S+)/) || base.dans_liste || "", tous: /\bTOUS\b/.test(q) };
+    texte = "```json\n" + JSON.stringify({ action: "chercher", message: "Je cherche dans vos listes.", criteres: crit }) + "\n```";
+  }
+  return { texte, entree, sortie: Math.ceil(texte.length / 4), lecture_cache: 0, refus: false, arret: "end_turn" };
+}
+
 /* Guide des événements (système marqué ASSISTANT_EVENEMENTS) : JSON déterministe d'après des marqueurs de la demande —
    KW:theme_avec_tirets_bas, VILLE:Lyon ou VILLE:@moi, PAYS:France, PERIODE:cette_semaine, DU:AAAA-MM-JJ AU:AAAA-MM-JJ, GRATUIT:gratuit|payant, MODE:en_ligne. */
 function reponseFausseEvenements({ systeme, messages }) {
@@ -319,6 +346,7 @@ function reponseFausse({ systeme, messages }) {
   if (/ASSISTANT_ANNUAIRE/.test(String(systeme))) return reponseFausseAnnuaire({ systeme, messages });
   if (/ASSISTANT_ADMIN/.test(String(systeme))) return reponseFausseAdmin({ systeme, messages });
   if (/ASSISTANT_EVENEMENTS/.test(String(systeme))) return reponseFausseEvenements({ systeme, messages });
+  if (/ASSISTANT_RESEAU_PRO/.test(String(systeme))) return reponseFausseReseauPro({ systeme, messages });
   if (/ASSISTANT_BUSINESSPLAN/.test(String(systeme))) return reponseFausseBusinessPlan({ systeme, messages });
   if (/ASSISTANT_SONDAGES/.test(String(systeme))) return reponseFausseSondages({ systeme, messages });
   if (/ASSISTANT_INSCRIPTIONS/.test(String(systeme))) return reponseFausseInscriptions({ systeme, messages });

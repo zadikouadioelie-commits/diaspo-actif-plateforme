@@ -22,6 +22,7 @@
   const chargerEvenements = () => charger('/assets/koffi-evenements.js?v=6', () => !!window.KoffiEvenements);
   const chargerInscriptions = () => charger('/assets/koffi-inscriptions.js?v=3', () => !!window.KoffiInscriptions);
   const chargerSondages = () => charger('/assets/koffi-sondages.js?v=3', () => !!window.KoffiSondages);
+  const chargerReseauPro = () => charger('/assets/koffi-reseaupro.js?v=1', () => !!window.KoffiReseauPro);
 
   /* Tous les boutons Koffi du téléphone se déplacent au doigt ; une seule position mémorisée pour qu'il reste où on l'a posé d'un écran à l'autre. */
   const CLE_POS = 'da_koffi_pos_tel';
@@ -104,6 +105,28 @@
   setInterval(majSondages, 1500);
   majSondages();
 
+  /* ── Assistant du Réseau Pro : monté sur le module « Mon Réseau Pro » (#/reseaupro…, listes comprises) ; le serveur refuse les comptes sans accès (402) : alors rien n'apparaît ── */
+  let enCoursRp = false, reseauProRefuse = 0;
+  const surReseauPro = () => /^#\/reseaupro(\/|$)/.test(location.hash);
+  async function majReseauPro() {
+    if (enCoursRp) return;
+    const K = window.KoffiReseauPro;
+    if (!surReseauPro() || !S.me) { if (K && K.estMonte()) K.demonter(); return; }
+    if ((K && K.estMonte()) || Date.now() < reseauProRefuse) return;   /* accès refusé : on ne réinterroge pas le serveur toutes les 1,5 s */
+    enCoursRp = true;
+    try {
+      await chargerReseauPro();
+      if (window.KoffiReseauPro && surReseauPro() && S.me && !window.KoffiReseauPro.estMonte()) {
+        await window.KoffiReseauPro.monter({ telephone: true, ouvrirListe: id => { location.hash = '#/reseaupro/liste/' + id; } });
+        const r = document.querySelector('.kr-root'); if (r) deplacable(r, r.querySelector('.kr-btn')); else reseauProRefuse = Date.now() + 60000;
+      }
+      if (window.KoffiReseauPro && !surReseauPro() && window.KoffiReseauPro.estMonte()) window.KoffiReseauPro.demonter();
+    } finally { enCoursRp = false; }
+  }
+  window.addEventListener('hashchange', majReseauPro);
+  setInterval(majReseauPro, 1500);
+  majReseauPro();
+
   /* ── Guide de navigation : bouton rond Koffi (son visage) en bas à gauche de TOUS les écrans pour une personne connectée (à droite : les boutons Koffi de l'Annuaire et des Événements).
      Le script de la fenêtre n'est chargé qu'au premier appui : aucun appel au serveur ni à l'IA tant que la personne ne l'ouvre pas. ── */
   function majNavigation() {
@@ -111,8 +134,8 @@
     /* Sur l'Annuaire et les Événements, le Koffi de l'écran est déjà là : un seul bouton Koffi à la fois. */
     /* 2026-11-21 : aussi dès qu'un autre Koffi est réellement affiché (tuteur de formation .kf-root, Business Plan, Koffi de création…),
        pas seulement sur ces 4 écrans — sinon la personne voyait deux Koffi (le tuteur ET le bouton rond de navigation). */
-    const koffiDeLEcran = surAnnuaire() || surEvenements() || surInscriptions() || surSondages()
-      || !!document.querySelector('.ka-root, .ke-root, .ks-root, .ki-root, .kad-root, .kf-root, .kb-root:not(.kb-sansbtn)') || document.body.classList.contains('koffi-page-actif');
+    const koffiDeLEcran = surAnnuaire() || surEvenements() || surInscriptions() || surSondages() || surReseauPro()
+      || !!document.querySelector('.ka-root, .ke-root, .kr-root, .ks-root, .ki-root, .kad-root, .kf-root, .kb-root:not(.kb-sansbtn)') || document.body.classList.contains('koffi-page-actif');
     if (!S.me || koffiDeLEcran) { if (present) present.remove(); return; }
     if (present) return;
     if (!document.getElementById('kn-tel-style')) {

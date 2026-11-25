@@ -623,6 +623,18 @@ async function init(){
      valides : mon-reseau, abonnes, abonnements, demandes, listes, stats, profil-reseau. */
   const tabDemande=new URLSearchParams(location.search).get('tab');
   if(tabDemande){ const btn=document.querySelector(`.rtab[data-tab="${tabDemande}"]`); if(btn) btn.click(); }
+  /* Koffi (assistant du Réseau Pro, 2026-11-25) : reseau.html?liste=ID ouvre directement le détail de cette liste. */
+  const listeDemandee=Number(new URLSearchParams(location.search).get('liste'));
+  if(listeDemandee>0) await ouvrirListeKoffi(listeDemandee);
+}
+
+/* Ouvre une de MES listes (depuis une carte de Koffi ou ?liste=ID) : onglet « Mes Listes », puis le détail de la liste. */
+async function ouvrirListeKoffi(id){
+  id=Number(id); if(!(id>0)) return;
+  const onglet=document.querySelector('.rtab[data-tab="listes"]');
+  if(onglet && !onglet.classList.contains('active')) onglet.click();
+  if(!mesListes.some(l=>l.id===id)){ try{ await loadListesTab(); }catch(_){} }
+  if(mesListes.some(l=>l.id===id)) voirDetailListe(id);
 }
 
 function populateFilters(){
@@ -1764,6 +1776,9 @@ init();
 <script src="/assets/cookies-banner.js"></script>
   <script src="/assets/theme-manager.js"></script>
 <script src="assets/back-button.js"></script>
+<!-- Koffi, assistant du Réseau Pro (2026-11-25) : bouton affiché seulement aux personnes connectées ayant accès au module ; le serveur décide de tout (assets/koffi-reseaupro.js). Retour arrière : retirer ces 2 lignes. -->
+<script src="/assets/koffi-reseaupro.js?v=1" defer></script>
+<script>window.addEventListener('load', function () { if (window.KoffiReseauPro) KoffiReseauPro.monter({ ouvrirListe: ouvrirListeKoffi }); });</script>
 </body>
 </html>
 

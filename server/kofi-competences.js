@@ -145,6 +145,21 @@ function reponseAnnuaire(r) {
   ].join("\n");
 }
 
+function reponseReseauPro(r) {
+  return [
+    "Je suis votre assistant du Réseau Pro. Voici tout ce que je sais faire :",
+    "• Vous faire naviguer entre vos LISTES (« Mes listes ») : « montre-moi mes listes », « ouvre la liste Partenaires », « qui est dans ma liste Diaspo Lyon ? ». Ces demandes simples sont gratuites : un clic sur une liste l'ouvre dans l'écran « Mes listes ».",
+    "• Sortir de vos listes la bonne personne pour une compétence ou un besoin : « qui est comptable dans mon réseau ? », « j'ai besoin d'un avocat en droit des affaires à Lyon », « sors-moi toutes les personnes qui savent faire du marketing ». Je cherche dans les personnes que vous avez contactées et je vous propose celles qui correspondent, avec un pourcentage de correspondance et la raison en une phrase. Le pourcentage est calculé par la plateforme d'après leur profil public, il n'est pas inventé.",
+    "• Limiter la recherche à une seule de vos listes (« dans ma liste Avocats »), à une ville ou à un pays (« ma ville » est lue dans votre profil par la plateforme, pas par moi), ou retrouver une personne précise par son nom parmi vos listes.",
+    "• Vous mener en un clic sur le profil de la personne : c'est de là que vous lui écrivez vous-même.",
+    "• Vous dire honnêtement quand je ne trouve personne, plutôt que d'inventer, et combien de contacts je ne peux pas analyser.",
+    "",
+    "Ce que je ne fais pas : chercher dans les listes d'un autre compte ou dans tout l'Annuaire (pour cela, voyez l'onglet Annuaire du Réseau Pro et le conseiller de l'Annuaire), créer, modifier, fusionner ou supprimer une liste, ajouter ou retirer quelqu'un, contacter quelqu'un à votre place, ni lire des informations privées (e-mail, téléphone, messages). Je ne lis que le profil public des personnes de vos listes ; je ne peux pas analyser les contacts qui n'ont pas de compte sur la plateforme, ni les comptes masqués ou qui ont choisi de ne pas être proposés par Koffi.",
+    "",
+    phraseCredit("fr", r),
+  ].join("\n");
+}
+
 function reponseEvenements(r) {
   return [
     "Je suis votre guide des événements. Voici tout ce que je sais faire :",
@@ -242,6 +257,7 @@ module.exports = {
   reponseCreateur: r => reponseCreateur(r) + ailleurs("fr", LIEU_FORMATION),
   reponseAnnuaire: r => reponseAnnuaire(r) + ailleurs("fr", "Annuaire"),
   reponseEvenements: r => reponseEvenements(r) + ailleurs("fr", "Événements"),
+  reponseReseauPro: r => reponseReseauPro(r) + ailleurs("fr", "Réseau Pro"),
   reponseInscriptions: r => reponseInscriptions(r) + ailleurs("fr", "Fiches d'inscription"),
   reponseSondages: r => reponseSondages(r) + ailleurs("fr", "Sondages"),
   reponseBusinessPlan: r => reponseBusinessPlan(r) + ailleurs("fr", "Business Plan"),
