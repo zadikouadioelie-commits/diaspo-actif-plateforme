@@ -724,7 +724,8 @@
 
     const html = `<form id="mev-form" class="mev-f" novalidate autocomplete="off">
       <div class="mev-gerr" id="mev-gerr" role="alert"></div>
-      ${edition ? '' : `<div class="h2" style="margin-top:2px">TYPE D’ÉVÉNEMENT <button type="button" class="mev-q" data-flash-aide aria-label="Qu’est-ce qu’un événement flash ?">?</button><button type="button" class="mev-q" data-flash-partage aria-label="Partager le lien pour publier un événement flash" title="Partager le lien pour publier un événement flash">${ic('share', 's')}</button></div>
+      ${edition ? '' : `<div class="h2" style="margin-top:2px">TYPE D’ÉVÉNEMENT <button type="button" class="mev-q" data-flash-aide aria-label="Qu’est-ce qu’un événement flash ?">?</button></div>
+        <button type="button" class="btn out block" data-flash-partage style="margin:2px 0 12px">${ic('share', 's')} Partager le lien de création</button>
         ${opt('mev-mode', 'inscriptions', 'Événement complet', 'Les membres s’inscrivent depuis l’application (places, QR code, fiche d’inscription possible) ; vous suivez la liste des inscrits.', !flashInit)}
         ${opt('mev-mode', 'flash', 'Événement flash', 'Annonce informative, sans fiche d’inscription : pour prévenir vite la communauté. Une inscription rapide reste possible en option.', flashInit)}`}
       <div class="h2">L’ESSENTIEL</div>

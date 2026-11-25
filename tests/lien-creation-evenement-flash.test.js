@@ -42,7 +42,7 @@ test('Téléphone : bouton de partage (carte, formulaire, aide) + lien neuf à c
   assert.ok((m.match(/data-flash-partage/g) || []).length >= 4);
   /* Pas de « text » dans le partage natif : WhatsApp ne construirait plus la carte d'aperçu. */
   assert.doesNotMatch(m, /navigator\.share\(\{[^}]*text:/);
-  assert.match(source('m.html'), /m-mod-mesevenements\.js\?v=20261125a/);
+  assert.match(source('m.html'), /m-mod-mesevenements\.js\?v=20261125b/);
 });
 
 test('Site : bouton de partage, ouverture directe du formulaire, invitation à se connecter', () => {
