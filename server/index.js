@@ -42694,7 +42694,13 @@ ${jsonLd}
              Sans ce filtre, 65 des 86 comptes comptés ici étaient en réalité des comptes
              supprimés — le vrai total tombe à 21. Même convention que partout ailleurs dans
              ce fichier (ex. ligne ~2114, ~6049). */
-          const totalMembresPublic = (await db.prepare(`SELECT COUNT(*) n FROM users WHERE role NOT IN ('administrateur') AND (is_demo IS NULL OR is_demo=FALSE) AND nom != 'Compte supprimé'`).get())?.n;
+          /* Même périmètre que l'Annuaire (2026-11-26, incohérence signalée avec captures : « 62+ membres
+             inscrits » à l'accueil contre 59 correspondances dans l'Annuaire « Tous les types »).
+             Le « NOT IN ('administrateur') » comptait aussi les administrateurs juniors et les comptes
+             partenaires, qui n'ont pas de fiche dans l'Annuaire ; les comptes masqués en étaient exclus
+             d'un côté seulement. On compte maintenant exactement les rôles que l'Annuaire peut afficher
+             (voir GET /api/annuaire/recherche). */
+          const totalMembresPublic = (await db.prepare(`SELECT COUNT(*) n FROM users WHERE role IN ('utilisateur','initiative','collectivite','institutionnel','officiel') AND compte_masque=0 AND (is_demo IS NULL OR is_demo=FALSE) AND nom != 'Compte supprimé'`).get())?.n;
           const nbPaysPublic = (await db.prepare(`SELECT COUNT(DISTINCT pays) n FROM users WHERE pays IS NOT NULL AND pays!='' AND (is_demo IS NULL OR is_demo=FALSE) AND nom != 'Compte supprimé'`).get())?.n;
           return sendJSON(res, 200, {
             general: { totalMembres: Number(totalMembresPublic || 0) },
