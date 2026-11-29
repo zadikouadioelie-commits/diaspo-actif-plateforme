@@ -31,8 +31,11 @@ test('P2 m.js pose l\'emplacement en tête d\'accueil et monte le bouton', () =>
 
 test('P3 style : bordeaux, cibles tactiles, focus visible, mouvement réduit', () => {
   const c = lire('assets/m-publier-rapide.css');
-  assert.match(c, /--pr-bordeaux:\s*#7A1530/i);
-  assert.match(c, /\.pr-bouton\s*\{[^}]*min-height:\s*(6\d|[7-9]\d)px/s);
+  assert.match(c, /--pr-bordeaux:\s*#6E1230/i);
+  assert.match(c, /\.pr-bouton\s*\{[^}]*min-height:\s*(2\d|3\d)px/s);               // pastille discrète
+  assert.match(c, /\.pr-bouton::before\s*\{[^}]*inset:\s*-8px\s+-6px/s);          // zone tactile d'au moins 44 px
+  assert.match(c, /\.pr-etincelle\s*\{[^}]*animation:\s*pr-brille/s);
+  assert.match(c, /\.pr-etincelle\s*\{\s*animation:\s*none/s);                        // mouvement réduit
   assert.match(c, /\.pr-go\s*\{[^}]*min-height:\s*5\dpx/s);
   assert.match(c, /\.pr-retour\s*\{[^}]*width:\s*44px;\s*height:\s*44px/s);
   assert.match(c, /focus-visible/);
@@ -72,7 +75,9 @@ test('P4 le module s\'enregistre et construit le bouton « Publier »', () => {
   sandbox.window.MMods.publierRapide.monter(hote);
   assert.match(hote.innerHTML, /class="pr-bouton"/);
   assert.match(hote.innerHTML, /Publier/);
-  assert.match(hote.innerHTML, /Photo · Vidéo · Article · Réel/);
+  assert.match(hote.innerHTML, /class="pr-plume"/);          // petite illustration
+  assert.match(hote.innerHTML, /pr-etincelle/);
+  assert.ok(!/Photo · Vidéo · Article · Réel/.test(hote.innerHTML), 'plus de sous-titre : le bouton reste discret');
   assert.match(hote.innerHTML, /aria-label="Publier/);
 });
 

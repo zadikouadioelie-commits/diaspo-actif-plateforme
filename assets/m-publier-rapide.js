@@ -37,15 +37,16 @@
     chevron: SVG('<path d="M9 5l7 7-7 7"/>'),
   };
 
+  /* Petite plume dorée + étincelle qui scintille : attire l'œil sans alourdir le bouton (traits, jamais d'émoji). */
+  const PLUME = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 3.5c-6.5.2-11.6 4-13 10.4L6 19.6l1.6-.5c6.2-1.4 11.6-6.2 12.9-15.6z"/><path d="M6 19.6l7.4-7.4"/><g class="pr-etincelle"><path d="M4.6 2.2v3.6M2.8 4h3.6"/></g></svg>';
+
   const ROLES_SANS_VIDEO = ['utilisateur'];
 
   /* ---------- le bouton de l'accueil ---------- */
   function monter(hote) {
     if (!hote) return;
     hote.innerHTML = `<button type="button" class="pr-bouton" id="pr-ouvrir" aria-haspopup="dialog" aria-label="Publier : photo, vidéo, article ou Reel">
-      <span class="pr-pastille">${IC.plus}</span>
-      <span class="pr-textes"><b>Publier</b><small>Photo · Vidéo · Article · Réel</small></span>
-      <span class="pr-fleche">${IC.chevron}</span></button>`;
+      <span class="pr-plume">${PLUME}</span><b>Publier</b></button>`;
     $('#pr-ouvrir', hote).onclick = ouvrir;
   }
 
