@@ -6391,6 +6391,78 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_sondage_portefeuilles_createur ON sondage_portefeuilles(createur_id);
 `);
 
+/* Good Deal (2026-11-29, demande explicite) : petites annonces solidaires (« Je vends / je propose » et « Je recherche »), ouvertes à tous les comptes,
+   lisibles sans compte. Rien ne se vend sur la plateforme, aucune commission. Voir server/good-deal.js.
+   - good_deal_annonces : categorie = texte libre saisi, categorie_cle = clé normalisée (sans accents, minuscules, singulier) qui regroupe les variantes.
+     pays_cle / ville_cle : même principe. recherche : texte normalisé pour la barre de recherche. statut : active, conclue, retiree, masquee, supprimee.
+     Les dates sont des chaînes ISO écrites par le serveur (comparaisons identiques en SQLite et en Postgres). Pas de clé étrangère vers users (types d'identifiant).
+   - good_deal_categories : règles de l'administration (fusionner des variantes, renommer). fusion_vers = clé de la catégorie cible.
+   - good_deal_messages : messages des visiteurs sans compte, reçus par l'auteur de l'annonce. */
+db.exec(`
+  CREATE TABLE IF NOT EXISTS good_deal_annonces (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    auteur_id INTEGER NOT NULL,
+    type TEXT NOT NULL DEFAULT 'vends',
+    titre TEXT NOT NULL,
+    description TEXT,
+    categorie TEXT NOT NULL,
+    categorie_cle TEXT NOT NULL,
+    prix REAL,
+    devise TEXT,
+    pays TEXT,
+    pays_cle TEXT,
+    ville TEXT,
+    ville_cle TEXT,
+    photos_json TEXT DEFAULT '[]',
+    recherche TEXT,
+    statut TEXT DEFAULT 'active',
+    expire_le TEXT,
+    nb_vues INTEGER DEFAULT 0,
+    created_at TEXT,
+    updated_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_gd_annonces_statut ON good_deal_annonces(statut, expire_le);
+  CREATE INDEX IF NOT EXISTS idx_gd_annonces_auteur ON good_deal_annonces(auteur_id);
+  CREATE INDEX IF NOT EXISTS idx_gd_annonces_categorie ON good_deal_annonces(categorie_cle);
+  CREATE TABLE IF NOT EXISTS good_deal_commentaires (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    annonce_id INTEGER NOT NULL,
+    auteur_id INTEGER NOT NULL,
+    contenu TEXT NOT NULL,
+    statut TEXT DEFAULT 'visible',
+    created_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_gd_commentaires_annonce ON good_deal_commentaires(annonce_id);
+  CREATE TABLE IF NOT EXISTS good_deal_signalements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    annonce_id INTEGER NOT NULL,
+    signaleur_id INTEGER NOT NULL,
+    motif TEXT NOT NULL,
+    detail TEXT,
+    statut TEXT DEFAULT 'ouvert',
+    created_at TEXT,
+    UNIQUE(annonce_id, signaleur_id)
+  );
+  CREATE TABLE IF NOT EXISTS good_deal_categories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    cle TEXT NOT NULL UNIQUE,
+    libelle TEXT,
+    fusion_vers TEXT
+  );
+  CREATE TABLE IF NOT EXISTS good_deal_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    annonce_id INTEGER NOT NULL,
+    destinataire_id INTEGER NOT NULL,
+    prenom TEXT,
+    nom TEXT,
+    email TEXT,
+    message TEXT,
+    statut TEXT DEFAULT 'nouveau',
+    created_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_gd_messages_dest ON good_deal_messages(destinataire_id);
+`);
+
 /* Influenceur Diaspo'Actif (IDA) — demande d'accès créateur (2026-11-09, demande explicite).
    Réservé aux comptes Initiative et Utilisateur, Premium actif (voir server/ida-demandes-createur.js).
    themes_json : sous-ensemble de la liste THEMES figée dans influenceur.html (à garder synchronisée).

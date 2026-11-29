@@ -3512,6 +3512,8 @@ Kofi.register({ route, db, sendJSON, getCurrentUser, SEC, getPremiumStatut, getO
 /* Envoyer un événement par e-mail (carte complète) + texte d'aperçu du lien (date, lieu) : server/partage-evenement.js. urlImagePartageEvenement est une déclaration de fonction (hissée). */
 /* Portefeuilles de sondages (2026-11-10) : ensembles de sondages avec titre et couverture, affichés comme un sondage ; fonctions d'index.js hissées (déclarations). */
 require("./sondage-portefeuilles").register({ route, db, sendJSON, getCurrentUser, sondagePeutCreer, sondageAutoCloture, nomCompteAffichage, sondageDiffusionLue });
+/* Good Deal (2026-11-29) : petites annonces solidaires, ouvertes à tous les comptes et lisibles sans compte (server/good-deal.js). */
+require("./good-deal").register({ route, db, sendJSON, getCurrentUser });
 const PartageEvenement = require("./partage-evenement");
 PartageEvenement.register({ route, db, sendJSON, getCurrentUser, SEC, nomCompteAffichage, getOrigin, urlImagePartageEvenement });
 
@@ -17155,6 +17157,9 @@ async function peutEcrireDirectement(user, cibleId, origine) {
     const init = await db.prepare("SELECT vitrine_active FROM initiatives WHERE owner_user_id=?").get(cibleId);
     if (init && Number(init.vitrine_active) === 1) return true;
   }
+  /* Good Deal (2026-11-29) : publier une annonce est une ouverture VOLONTAIRE au dialogue (même logique que la vitrine). Là encore l'origine déclarée par le
+     navigateur n'est jamais crue sur parole : la cible doit avoir RÉELLEMENT une annonce en ligne. Les blocages et la règle « collectivité » ci-dessus l'emportent. */
+  if (String(origine || "") === "good_deal" && await require("./good-deal").aAnnonceActive(cibleId)) return true;
   return false;
 }
 

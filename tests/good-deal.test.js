@@ -1,0 +1,106 @@
+/* ===========================================================
+   tests/good-deal.test.js — Good Deal, le marché solidaire (2026-11-29)
+   1. Catégories automatiques : « Textile », « textile », « textiles », « TEXTILE » = une seule catégorie ; « Textile enfant » reste à part.
+   2. Pays / villes : accents et casse ignorés ; les pays courants sont écrits proprement.
+   3. Une annonce est validée (type, titre, description, catégorie libre, prix, lieu) avant d'entrer en base.
+   4. Les fichiers de la page existent, l'accès « Good Deal » est dans la barre et le menu téléphone.
+   Lancer : node --test tests/good-deal.test.js
+   =========================================================== */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const gd = require('../server/good-deal.js');
+const racine = path.join(__dirname, '..');
+const lire = (f) => fs.readFileSync(path.join(racine, f), 'utf8');
+
+test('catégories : singulier, pluriel, casse et accents donnent la même clé', () => {
+  const cle = gd.cleCategorie('Textile');
+  assert.ok(cle);
+  for (const v of ['textile', 'TEXTILE', 'Textiles', '  textiles  ', 'Téxtile'.replace('é', 'e')]) assert.equal(gd.cleCategorie(v), cle, v);
+  assert.notEqual(gd.cleCategorie('Textile enfant'), cle);
+  assert.equal(gd.cleCategorie('Éducation'), gd.cleCategorie('education'));
+});
+
+test('normaliser : accents, ponctuation et espaces', () => {
+  assert.equal(gd.normaliser("  Été à L'ÉCOLE!! "), 'ete a l ecole');
+  assert.equal(gd.normaliser(null), '');
+});
+
+test('lieux : clé sans accent, pays courants écrits proprement', () => {
+  assert.equal(gd.cleLieu("Côte d'Ivoire"), 'cote d ivoire');
+  assert.equal(gd.cleLieu('PARIS'), gd.cleLieu('paris'));
+  assert.equal(gd.paysCanonique('cote d ivoire'), "Côte d'Ivoire");
+  assert.equal(gd.paysCanonique('france'), 'France');
+  assert.equal(gd.paysCanonique('Narnia'), 'Narnia');
+});
+
+test('recherche : le pluriel retrouve le singulier', () => {
+  assert.equal(gd.singulier('chaussettes'), 'chaussette');
+});
+
+test('lireAnnonce : une annonce valide est normalisée', () => {
+  const r = gd.lireAnnonce({ type: 'vends', titre: 'Lot de chaussettes', description: 'Une description assez longue', categorie: 'Textile', prix_mode: 'montant', prix: '12,5', pays: 'france', ville: 'Lyon' });
+  assert.equal(r.err, undefined);
+  assert.equal(r.v.prix, 12.5);
+  assert.equal(r.v.devise, 'EUR');
+  assert.equal(r.v.pays, 'France');
+  assert.equal(r.v.categorie_cle, gd.cleCategorie('textile'));
+  assert.match(r.v.recherche, /chaussettes/);
+});
+
+test('lireAnnonce : « À discuter » = pas de prix, « Gratuit » = 0', () => {
+  const base = { type: 'recherche', titre: 'Cours de maths', description: 'Niveau lycée, deux heures par semaine', categorie: 'Éducation', pays: 'France', ville: 'Paris' };
+  assert.equal(gd.lireAnnonce({ ...base, prix_mode: 'discuter' }).v.prix, null);
+  assert.equal(gd.lireAnnonce({ ...base, prix_mode: 'discuter' }).v.devise, '');
+  assert.equal(gd.lireAnnonce({ ...base, prix_mode: 'gratuit' }).v.prix, 0);
+});
+
+test('lireAnnonce : les champs obligatoires sont exigés, avec un message clair', () => {
+  const ok = { type: 'vends', titre: 'Un titre', description: 'Une description assez longue', categorie: 'Textile', pays: 'France', ville: 'Lyon' };
+  assert.match(gd.lireAnnonce({ ...ok, type: 'x' }).err, /Je vends/);
+  assert.match(gd.lireAnnonce({ ...ok, titre: 'ab' }).err, /titre/i);
+  assert.match(gd.lireAnnonce({ ...ok, description: 'court' }).err, /Décrivez/);
+  assert.match(gd.lireAnnonce({ ...ok, categorie: 'a' }).err, /catégorie/i);
+  assert.match(gd.lireAnnonce({ ...ok, pays: '' }).err, /pays/i);
+  assert.match(gd.lireAnnonce({ ...ok, ville: '' }).err, /ville/i);
+  assert.match(gd.lireAnnonce({ ...ok, prix_mode: 'montant', prix: 'abc' }).err, /prix/i);
+  assert.match(gd.lireAnnonce({ ...ok, prix_mode: 'montant', prix: '-5' }).err, /prix/i);
+});
+
+test('lireAnnonce : au plus 5 photos, uniquement des adresses de photo valides', () => {
+  const ok = { type: 'vends', titre: 'Un titre', description: 'Une description assez longue', categorie: 'Textile', pays: 'France', ville: 'Lyon' };
+  const photos = ['javascript:alert(1)', 'data:text/html,x', ...Array.from({ length: 8 }, (_, i) => `https://diaspoactif-media.b-cdn.net/posts/${i}.jpg`)];
+  const r = gd.lireAnnonce({ ...ok, photos });
+  assert.ok(r.v.photos.length <= 5);
+  assert.ok(r.v.photos.every((u) => /^https:\/\//.test(u)));
+});
+
+test('fusion de catégories : la chaîne est suivie, sans boucle infinie', () => {
+  const regl = new Map([['a', { fusion_vers: 'b' }], ['b', { fusion_vers: 'c' }], ['c', { fusion_vers: 'a' }]]);
+  assert.ok(['a', 'b', 'c'].includes(gd.resoudre('a', regl)));
+  assert.equal(gd.resoudre('x', new Map()), 'x');
+  assert.equal(gd.resoudre('a', new Map([['a', { fusion_vers: 'b' }]])), 'b');
+});
+
+test('page et accès : fichiers présents, bouton dans la barre et le menu téléphone, formulaire visiteur protégé', () => {
+  const html = lire('good-deal.html');
+  assert.match(html, /m-redirect\.js/);
+  assert.match(html, /class="nd"/);
+  assert.match(html, /Ouvert à toutes et à tous/);
+  assert.match(html, /Aucune commission/);
+  const js = lire('assets/good-deal.js');
+  assert.match(js, /site_perso/);
+  assert.match(js, /_form_ts/);
+  assert.match(js, /origine=good_deal/);
+  assert.ok(fs.existsSync(path.join(racine, 'assets/good-deal-nuit-doree.css')));
+  assert.match(lire('assets/app.js'), /href: 'good-deal\.html'/);
+  assert.match(lire('assets/m.js'), /'Good Deal'.*good-deal\.html/);
+});
+
+test('serveur : le module est branché et la messagerie accepte l\'origine Good Deal seulement pour une vraie annonce', () => {
+  const idx = lire('server/index.js');
+  assert.match(idx, /require\("\.\/good-deal"\)\.register/);
+  assert.ok(idx.includes('=== "good_deal"'));
+  assert.match(idx, /aAnnonceActive/);
+});

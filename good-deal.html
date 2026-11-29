@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<script src="/assets/m-redirect.js"></script>
+<meta charset="UTF-8">
+<link rel="icon" href="/assets/logo.png">
+<title>Diaspo'Actif — Good Deal</title>
+<meta name="description" content="Good Deal, le marché solidaire de la diaspora : vendez, cherchez, échangez entre nous. Gratuit, sans commission.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Diaspo'Actif">
+<meta property="og:title" content="Good Deal — le marché solidaire de la diaspora">
+<meta property="og:description" content="Vendez, cherchez, échangez entre nous. Gratuit, sans commission. Ouvert à toutes et à tous.">
+<meta property="og:image" content="https://diaspoactif.com/assets/og-image.png">
+<meta property="og:url" content="https://diaspoactif.com/good-deal.html">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Good Deal — le marché solidaire de la diaspora">
+<meta name="twitter:description" content="Vendez, cherchez, échangez entre nous. Gratuit, sans commission.">
+<meta name="twitter:image" content="https://diaspoactif.com/assets/og-image.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="assets/styles.v2.css">
+<link rel="stylesheet" href="/assets/responsive.v2.css?v=2">
+<link rel="stylesheet" href="/assets/ui-enhancements.v2.css">
+<link rel="stylesheet" href="/assets/design-upgrade.v2.css">
+<link rel="stylesheet" href="/assets/theme-manager.css">
+<!-- Nuit dorée : polices + thème + feuille de la page. Retour arrière = retirer la page, assets/good-deal*.{css,js}, server/good-deal.js et la ligne Good Deal de ACCES (assets/app.js). -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,500;0,6..96,600;1,6..96,500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/theme-nuit-doree.css?v=8">
+<link rel="stylesheet" href="/assets/good-deal-nuit-doree.css?v=1">
+</head>
+<body class="nd">
+
+<!-- Icônes (traits fins, style Lucide) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="gdi-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+  <symbol id="gdi-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="gdi-tag" viewBox="0 0 24 24"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/></symbol>
+  <symbol id="gdi-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+  <symbol id="gdi-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></symbol>
+  <symbol id="gdi-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></symbol>
+  <symbol id="gdi-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.6"/><path d="M17.5 14.2c2.6.2 4.5 2 4.5 5.3"/></symbol>
+  <symbol id="gdi-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.7 7.1L3 21l1.9-5.3A8 8 0 1 1 21 12z"/></symbol>
+  <symbol id="gdi-send" viewBox="0 0 24 24"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/></symbol>
+  <symbol id="gdi-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+  <symbol id="gdi-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="gdi-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></symbol>
+  <symbol id="gdi-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="gdi-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="gdi-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="gdi-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></symbol>
+  <symbol id="gdi-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="gdi-coins" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 8l8 8M8.5 8.5v.01M15.5 15.5v.01"/></symbol>
+  <symbol id="gdi-list" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h4"/></symbol>
+  <symbol id="gdi-shirt" viewBox="0 0 24 24"><path d="M8 3l-5 3 2.5 4L8 9v12h8V9l2.5 1L21 6l-5-3a4 4 0 0 1-8 0z"/></symbol>
+  <symbol id="gdi-book" viewBox="0 0 24 24"><path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14"/></symbol>
+  <symbol id="gdi-car" viewBox="0 0 24 24"><path d="M5 16V11l2-5h10l2 5v5M3 16h18v3H3zM7.5 12.5h.01M16.5 12.5h.01"/></symbol>
+  <symbol id="gdi-food" viewBox="0 0 24 24"><path d="M6 3v8a3 3 0 0 0 3 3v7M9 3v6M12 3v8M18 3c-2 2-3 5-3 8h3v10"/></symbol>
+  <symbol id="gdi-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6"/></symbol>
+  <symbol id="gdi-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0 5 5L21 13l-8 8a2.8 2.8 0 0 1-4-4l8-8z"/></symbol>
+  <symbol id="gdi-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/></symbol>
+  <symbol id="gdi-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></symbol>
+  <symbol id="gdi-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="gdi-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="gdi-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+  <symbol id="gdi-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/></symbol>
+  <symbol id="gdi-filter" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+  <symbol id="gdi-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="gdi-hand" viewBox="0 0 24 24"><path d="M3 12l4-4 4 1 3-2 3 2 4 3-5 6-3 1-3-2-5-3z"/><path d="M11 9l-2 3 3 3"/></symbol>
+</svg>
+
+<div class="page" id="app">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="sidebar-toggle" id="sidebar-toggle" aria-label="Menu">&#9776;</button>
+      <div class="logo"><a href="index.html" style="text-decoration:none;color:inherit;display:flex;align-items:center;gap:8px;"><img loading="lazy" class="logo-img" src="assets/logo.png" alt=""> DIASPO'ACTIF</a></div>
+      <nav class="nav">
+        <a href="index.html">Accueil</a>
+        <a href="annuaire.html">Annuaire</a>
+        <a href="evenements.html">Événements</a>
+        <a href="vitrines.html">Boutiques</a>
+        <a href="fil-actualite.html">Fil d'actualité</a>
+        <a href="formations.html">Formations</a>
+        <a href="sondages.html">Sondages</a>
+        <a href="good-deal.html" class="active" aria-current="page" style="color:#E3C06E;font-weight:700;">Good Deal</a>
+      </nav>
+      <div class="topbar-right">
+        <select class="lang-select" id="lang-select"></select>
+        <div id="auth-area" class="auth-area"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="gd-main" id="gd-main">
+
+    <!-- ═══ Vue principale : les annonces ═══ -->
+    <div id="gd-vue-liste">
+      <section class="gd-hero" aria-labelledby="gd-h1">
+        <div>
+          <p class="gd-surtitre">Marché solidaire de la diaspora</p>
+          <h1 class="gd-titre" id="gd-h1">Good <em>Deal</em></h1>
+          <p class="gd-sous">Vendez, cherchez, échangez entre nous. Gratuit, sans commission.</p>
+          <form class="gd-recherche" id="gd-form-recherche" role="search" autocomplete="off">
+            <svg class="gd-i"><use href="#gdi-search"/></svg>
+            <input type="search" id="gd-q" placeholder="Je recherche… chaussures, cours de maths, covoiturage, traiteur" aria-label="Rechercher une annonce" maxlength="80">
+            <select id="gd-pays-haut" aria-label="Pays"><option value="">Tous les pays</option></select>
+            <button type="submit" class="gd-btn or sm">Rechercher</button>
+          </form>
+          <div class="gd-actions">
+            <button type="button" class="gd-btn or" id="gd-publier"><svg class="gd-i"><use href="#gdi-plus"/></svg>Publier une annonce</button>
+            <button type="button" class="gd-btn" id="gd-mes"><svg class="gd-i"><use href="#gdi-list"/></svg>Mes annonces</button>
+          </div>
+        </div>
+        <svg class="gd-illus" viewBox="0 0 440 340" role="img" aria-label="Illustration : un étal de marché sous un auvent, des paniers et des échanges entre voisins" fill="none" stroke="#E3C06E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <defs>
+            <linearGradient id="gdl-or" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F3DC9B"/><stop offset=".5" stop-color="#E3C06E"/><stop offset="1" stop-color="#B9893A"/></linearGradient>
+            <radialGradient id="gdl-halo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#3F7BFF" stop-opacity=".28"/><stop offset="1" stop-color="#3F7BFF" stop-opacity="0"/></radialGradient>
+          </defs>
+          <ellipse cx="220" cy="160" rx="210" ry="150" fill="url(#gdl-halo)" stroke="none"/>
+          <!-- sol -->
+          <path d="M30 300h380" stroke="#B9893A" stroke-opacity=".6"/>
+          <!-- auvent à rayures -->
+          <path d="M70 120h300l24 44H46z" fill="rgba(227,192,110,.10)"/>
+          <path d="M70 120l-12 44M110 120l-6 44M150 120l-2 44M190 120v44M230 120v44M270 120v44M310 120l2 44M350 120l6 44M370 120l12 44" stroke-opacity=".75"/>
+          <path d="M46 164q16 20 32 0 16 20 32 0 16 20 32 0 16 20 32 0 16 20 32 0 16 20 32 0 16 20 32 0 16 20 32 0 12 14 24 0" />
+          <!-- montants -->
+          <path d="M84 188v112M356 188v112"/>
+          <!-- comptoir -->
+          <path d="M70 236h300v14H70zM84 250v50M356 250v50"/>
+          <!-- étagère -->
+          <path d="M104 206h232"/>
+          <!-- objets sur l'étagère : pot, bouteille, rouleau de tissu -->
+          <path d="M122 206v-22q0-8 8-8h12q8 0 8 8v22" />
+          <path d="M126 176v-8h20v8"/>
+          <path d="M186 206v-30l6-8h10l6 8v30"/>
+          <path d="M194 168v-10h6v10"/>
+          <circle cx="262" cy="190" r="16"/><circle cx="262" cy="190" r="6"/>
+          <path d="M296 206v-22h28v22"/><path d="M296 194h28"/>
+          <!-- paniers sur le comptoir -->
+          <path d="M112 236q0-26 30-26t30 26"/><path d="M112 236h60"/>
+          <path d="M128 212q4-12 14-12t14 12"/>
+          <path d="M214 236l8-22h44l8 22"/><path d="M222 224h44"/>
+          <!-- tissu plié -->
+          <path d="M296 236v-12h50v12M300 230h42"/>
+          <!-- deux personnes -->
+          <circle cx="80" cy="262" r="12" stroke="url(#gdl-or)"/><path d="M60 300q2-26 20-26t20 26" stroke="url(#gdl-or)"/>
+          <circle cx="376" cy="258" r="12" stroke="url(#gdl-or)"/><path d="M356 300q2-26 20-26t20 26" stroke="url(#gdl-or)"/>
+          <!-- poignée de main / échange -->
+          <path d="M150 268h14l10 8 10-4 12 8 10-6h14" stroke="url(#gdl-or)"/>
+          <path d="M200 262l4-6M232 262l-4-6" stroke-opacity=".7"/>
+          <!-- étoiles -->
+          <path d="M60 70v10M55 75h10M390 60v10M385 65h10M330 30v8M326 34h8" stroke-opacity=".7"/>
+          <!-- panneau -->
+          <rect x="168" y="92" width="104" height="24" rx="12" fill="#0B1226"/>
+          <text x="220" y="109" text-anchor="middle" fill="#E3C06E" stroke="none" font-family="Manrope, sans-serif" font-size="12" font-weight="800" letter-spacing="1.5">GOOD DEAL</text>
+        </svg>
+      </section>
+
+      <!-- Annonce « Ouvert à toutes et à tous » -->
+      <section class="gd-accueil" id="gd-accueil" aria-labelledby="gd-h2-ouvert">
+        <div class="gd-accueil-ico" aria-hidden="true">
+          <svg viewBox="0 0 64 64"><path d="M8 28l10-10 10 3 8-5 8 5 12 8-12 16-8 3-8-6-12-8z"/><path d="M28 21l-5 8 8 8"/><path d="M12 34l8 6M20 40l6 5"/></svg>
+        </div>
+        <div class="gd-accueil-contenu">
+          <h2 id="gd-h2-ouvert">Ouvert à toutes et à tous</h2>
+          <p>Particuliers comme professionnels : un objet, un service, un coup de main, une compétence… Le Good Deal met en lumière les petites activités et les petits besoins de la diaspora. Diaspo'Actif ne prélève aucune commission : rien n'est vendu ici, on se contacte directement et on s'arrange entre nous.</p>
+          <ul class="gd-puces">
+            <li><svg class="gd-i"><use href="#gdi-coins"/></svg>Aucune commission</li>
+            <li><svg class="gd-i"><use href="#gdi-users"/></svg>Particuliers et professionnels</li>
+            <li><svg class="gd-i"><use href="#gdi-chat"/></svg>On se contacte directement</li>
+          </ul>
+          <p class="gd-prudence">Restez vigilants : Diaspo'Actif n'intervient pas dans les échanges. Ne payez jamais à l'avance.</p>
+        </div>
+      </section>
+
+      <div class="gd-barre">
+        <div class="gd-tabs" role="tablist" aria-label="Type d'annonce" id="gd-tabs">
+          <button type="button" class="gd-tab" role="tab" aria-selected="true" data-type=""><span class="gd-t-long">Toutes les annonces</span><span class="gd-t-court">Toutes</span></button>
+          <button type="button" class="gd-tab" role="tab" aria-selected="false" data-type="vends">Je vends / je propose</button>
+          <button type="button" class="gd-tab" role="tab" aria-selected="false" data-type="recherche">Je recherche</button>
+        </div>
+        <label class="gd-sr-label"><span class="gd-sr" style="position:absolute;left:-9999px">Trier</span>
+          <select class="gd-tri" id="gd-tri" aria-label="Trier les annonces">
+            <option value="recent">Plus récentes</option>
+            <option value="anciennes">Plus anciennes</option>
+            <option value="prix_asc">Prix croissant</option>
+            <option value="prix_desc">Prix décroissant</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="gd-filtres">
+        <div class="gd-chips" id="gd-chips" role="group" aria-label="Catégories"></div>
+        <select id="gd-pays" aria-label="Pays"><option value="">Pays</option></select>
+        <select id="gd-ville" aria-label="Ville"><option value="">Ville</option></select>
+        <label class="gd-check"><input type="checkbox" id="gd-photo"> Avec photo</label>
+        <button type="button" class="gd-lien" id="gd-reinit">Réinitialiser</button>
+      </div>
+      <p class="gd-note"><svg class="gd-i"><use href="#gdi-info"/></svg>Les catégories, les pays et les villes se construisent tout seuls d'après ce que les membres publient.</p>
+
+      <div class="gd-grille" id="gd-grille" aria-live="polite" aria-busy="true"></div>
+      <div class="gd-plus"><button type="button" class="gd-btn" id="gd-plus" style="display:none">Voir plus d'annonces</button></div>
+    </div>
+
+    <!-- ═══ Vue : mes annonces / messages ═══ -->
+    <div id="gd-vue-mes" hidden></div>
+
+    <!-- ═══ Vue : modération (administration) ═══ -->
+    <div id="gd-vue-mod" hidden></div>
+
+  </main>
+</div>
+
+<button type="button" class="gd-fab" id="gd-fab" aria-label="Publier une annonce"><svg class="gd-i"><use href="#gdi-plus"/></svg></button>
+<div id="gd-modales"></div>
+
+<script src="assets/data.js"></script>
+<script src="assets/demo.js?v=2"></script>
+<script src="assets/app.js?v=14"></script>
+<script src="assets/ds.js"></script>
+<script src="assets/chatbot.js"></script>
+<script src="assets/good-deal.js?v=1"></script>
+<script src="/assets/cookies-banner.js"></script>
+<script src="/assets/theme-manager.js"></script>
+<script src="assets/back-button.js"></script>
+</body>
+</html>

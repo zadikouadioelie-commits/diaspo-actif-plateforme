@@ -8197,7 +8197,9 @@ document.addEventListener('load', function (e) {
     { href: 'evenements.html', label: 'Autres événements' },
     { href: 'vitrines.html', label: 'Boutiques' },
     { href: 'fil-actualite.html', label: "Fil d'actualité" },
-    { href: 'formations.html', label: 'Formations' }
+    { href: 'formations.html', label: 'Formations' },
+    /* Good Deal (2026-11-29, demande explicite) : petites annonces solidaires, après les Sondages ; `fixe` = jamais retiré faute de place. */
+    { href: 'good-deal.html', label: 'Good Deal', apres: 'sondages.html', fixe: true, titre: 'Marché solidaire de la diaspora' }
   ];
   function nomPage(h) { return String(h || '').split('#')[0].split('?')[0]; }
 
