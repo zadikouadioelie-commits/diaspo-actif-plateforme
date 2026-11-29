@@ -136,12 +136,13 @@ html body.nd .gd-fenetre ::placeholder{color:#8E9AB8;-webkit-text-fill-color:#8E
 .gd-seg{display:flex;gap:4px;padding:4px;border:1px solid rgba(227,192,110,.3);border-radius:999px;background:rgba(255,255,255,.04)}
 .gd-seg label{flex:1;margin:0;text-align:center;cursor:pointer}
 .gd-seg input{position:absolute;opacity:0;pointer-events:none}
-.gd-seg span{display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px;border-radius:999px;font:700 14px var(--nd-sans,Manrope);color:#A9B4CC;padding:0 12px;transition:background .2s,color .2s}
-.gd-seg-types{flex-wrap:wrap;border-radius:22px}
+.gd-seg span{display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px;border-radius:999px;font:700 14px var(--nd-sans,Manrope);color:#EEF2FB;padding:0 12px;border:1px solid rgba(227,192,110,.55);background:rgba(255,255,255,.09);transition:background .2s,color .2s,border-color .2s}
+.gd-seg-types{flex-wrap:wrap;gap:8px;padding:0;border:0;background:none;border-radius:0}
 #gdp-aide{display:block;margin:8px 2px 0;font-size:13px;color:var(--nd-doux,#A9B4CC)}
-.gd-seg-types label{flex:1 1 calc(33% - 4px)}
-.gd-seg-types span{border-radius:18px;line-height:1.2;padding:8px 10px;font-size:13.5px}
-.gd-seg input:checked+span{background:linear-gradient(135deg,#F3DC9B,#E3C06E 38%,#B9893A);color:#1a1202}
+.gd-seg-types label{flex:1 1 calc(33% - 8px)}
+.gd-seg-types span{border-radius:14px;line-height:1.2;padding:10px 12px;font-size:14px;min-height:48px}
+.gd-seg label:hover input:not(:checked)+span{border-color:#E3C06E;background:rgba(227,192,110,.16);color:#fff}
+.gd-seg input:checked+span{background:linear-gradient(135deg,#F3DC9B,#E3C06E 38%,#B9893A);color:#1a1202;border-color:#F3DC9B;box-shadow:0 8px 20px -10px rgba(227,192,110,.8)}
 .gd-seg input:focus-visible+span{outline:3px solid #E3C06E;outline-offset:2px}
 .gd-prixligne{display:grid;grid-template-columns:1fr 110px;gap:10px;margin-top:10px}
 .gd-sugg{position:absolute;left:0;right:0;top:100%;z-index:5;margin-top:4px;background:#101c3e;border:1px solid rgba(227,192,110,.4);border-radius:14px;overflow:hidden;box-shadow:0 20px 40px -20px #000;display:none}
@@ -275,7 +276,7 @@ html body.nd .gd-table td{color:var(--nd-texte);background:transparent!important
   .gd-accueil-replier{display:inline-flex;margin:0;padding:0}
   .gd-barre{margin-top:18px}
   .gd-tabs{width:100%;overflow-x:auto;flex-wrap:nowrap}
-  .gd-seg-types label{flex:1 1 calc(50% - 4px)}
+  .gd-seg-types label{flex:1 1 calc(50% - 8px)}
   .gd-tab{padding:11px 14px;white-space:nowrap}
   .gd-chips{flex-wrap:nowrap;overflow-x:auto;flex:1 1 100%;padding-bottom:4px;scrollbar-width:none}
   .gd-grille{grid-template-columns:1fr;gap:12px}
