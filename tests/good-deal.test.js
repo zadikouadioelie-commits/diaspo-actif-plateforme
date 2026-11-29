@@ -181,8 +181,11 @@ test('lien de partage Good Deal : bouton dans le bandeau, fenêtre de partage, a
   assert.match(html, /id="gd-partager"/, 'bouton « Partager ce message » dans le bandeau');
   const js = lire('assets/good-deal.js');
   assert.ok(js.includes("'?invitation=1'") && js.includes("'&via=' + S.user.id") && js.includes('Date.now().toString(36)'), 'lien = invitation + via + jeton neuf');
-  assert.ok(js.includes('navigator.share({ title: TITRE_PARTAGE, url: url })') && !/navigator\.share\(\{[^}]*text:/.test(js), 'partage natif sans « text » (sinon WhatsApp perd la carte d\'aperçu)');
-  assert.ok(js.includes("p.get('invitation') === '1'") && js.includes('accueilInvitation(publier)'), 'arrivée par le lien : message d\'accueil puis publier');
+  assert.ok(js.includes('navigator.share({ title: TITRES_PARTAGE[lang], url: url })') && !/navigator\.share\(\{[^}]*text:/.test(js), 'partage natif sans « text » (sinon WhatsApp perd la carte d\'aperçu)');
+  assert.ok(js.includes("'&lang=en'") && js.includes("p.get('lang') === 'en'") && js.includes('Post my listing'), 'lien en anglais : choix de langue au partage, accueil en anglais');
+  assert.ok(html.includes('assets/og-good-deal.jpg') && require('node:fs').existsSync(require('node:path').join(__dirname, '..', 'assets', 'og-good-deal.jpg')), 'image d\'aperçu Good Deal (l\'étal)');
+  assert.ok(lire('server/index.js').includes('invites you to Good Deal'), 'aperçu du lien en anglais côté serveur');
+  assert.ok(js.includes("p.get('invitation') === '1'") && js.includes('accueilInvitation(publier,'), 'arrivée par le lien : message d\'accueil puis publier');
   assert.ok(js.includes('wa.me/?text=') && js.includes('facebook.com/sharer'), 'WhatsApp et Facebook');
   const idx = lire('server/index.js');
   assert.ok(idx.includes("pathname === '/good-deal.html'") && idx.includes("path.join(ROOT, 'good-deal-app.html')") && idx.includes('gd-invitant'), 'aperçu de lien dédié côté serveur');

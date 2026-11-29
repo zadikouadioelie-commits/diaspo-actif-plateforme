@@ -36840,9 +36840,14 @@ ${jsonLd}
       if (parsed.query.invitation) {
         try {
           const nomInviteur = parsed.query.via ? await nomCompteAffichage(parsed.query.via) : '';
-          const titre = nomInviteur ? `${nomInviteur} vous invite sur Good Deal : publiez vos annonces` : "Good Deal : publiez vos annonces sur Diaspo'Actif";
-          const description = "Particuliers comme professionnels : vendez, donnez, échangez de bons procédés, cherchez un objet ou un service, trouvez des bénévoles. Gratuit, sans aucune commission : on se contacte directement.";
-          html = apercuLien(html, { titre, description, image: 'https://diaspoactif.com/assets/og-image.png', url: 'https://diaspoactif.com/good-deal.html?invitation=1' });
+          const en = parsed.query.lang === 'en'; /* lien partagé « English » : aperçu et accueil en anglais */
+          const titre = en
+            ? (nomInviteur ? `${nomInviteur} invites you to Good Deal: post your listings` : "Good Deal: post your listings on Diaspo'Actif")
+            : (nomInviteur ? `${nomInviteur} vous invite sur Good Deal : publiez vos annonces` : "Good Deal : publiez vos annonces sur Diaspo'Actif");
+          const description = en
+            ? "Individuals and professionals: sell, give away, swap favours, look for an item or a service, find volunteers. Free, no commission at all: people get in touch directly."
+            : "Particuliers comme professionnels : vendez, donnez, échangez de bons procédés, cherchez un objet ou un service, trouvez des bénévoles. Gratuit, sans aucune commission : on se contacte directement.";
+          html = apercuLien(html, { titre, description, image: 'https://diaspoactif.com/assets/og-good-deal.jpg', url: en ? 'https://diaspoactif.com/good-deal.html?invitation=1&lang=en' : 'https://diaspoactif.com/good-deal.html?invitation=1' });
           if (nomInviteur) html = html.replace('</head>', () => `<meta name="gd-invitant" content="${String(nomInviteur).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}">\n</head>`);
         } catch (e) { console.error('[good-deal-og]', e.message); }
       }
