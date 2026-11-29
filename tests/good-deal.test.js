@@ -190,3 +190,9 @@ test('lien de partage Good Deal : bouton dans le bandeau, fenêtre de partage, a
   const idx = lire('server/index.js');
   assert.ok(idx.includes("pathname === '/good-deal.html'") && idx.includes("path.join(ROOT, 'good-deal-app.html')") && idx.includes('gd-invitant'), 'aperçu de lien dédié côté serveur');
 });
+
+test('aperçu du lien : un invitant supprimé ne donne jamais « Compte supprimé vous invite… »', () => {
+  const srv = lire('server/index.js');
+  assert.ok(srv.includes("async function nomInvitant(via)") && srv.includes("nom === 'Compte supprimé' ? '' : nom"), 'utilitaire nomInvitant');
+  assert.ok(!srv.includes("parsed.query.via ? await nomCompteAffichage(parsed.query.via)"), 'plus aucun aperçu ne lit le nom brut de la personne qui partage');
+});

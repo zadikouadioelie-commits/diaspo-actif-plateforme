@@ -562,6 +562,13 @@ async function nomCompteAffichage(userId) {
   }
   return [user.prenom, user.nom].filter(Boolean).join(' ') || user.nom || '';
 }
+/* Nom de la personne qui PARTAGE un lien (aperçu WhatsApp, « X vous invite… »). Un compte supprimé ou inconnu
+   donne '' : l'aperçu reste générique au lieu d'afficher « Compte supprimé vous invite… ». */
+async function nomInvitant(via) {
+  if (!via) return '';
+  const nom = await nomCompteAffichage(via);
+  return nom === 'Compte supprimé' ? '' : nom;
+}
 /* Unicité du nom d'initiative (demande explicite, 2026-10-31) : deux initiatives ne peuvent pas
    porter le même nom sur Diaspo'Actif — sinon une personne ne sait plus laquelle elle suit, soutient
    ou paie. La comparaison ignore la casse, les accents, la ponctuation et les espaces en trop
@@ -36514,7 +36521,7 @@ async function handleRequest(req, res) {
           }
         }
       }
-      const via = m && parsed.query.via ? await nomCompteAffichage(parsed.query.via) : '';
+      const via = m ? await nomInvitant(parsed.query.via) : '';
       let titre, description, image, carte, invitation = '';
       if (m) {
         const apercu = m.desc.length > 320 ? m.desc.slice(0, m.desc.lastIndexOf(' ', 320) > 200 ? m.desc.lastIndexOf(' ', 320) : 320) + '…' : m.desc;
@@ -36678,7 +36685,7 @@ ${jsonLd}
             const image = img ? (/^https?:\/\//i.test(img) ? img : base + (img.startsWith('/') ? '' : '/') + img) : `${base}/assets/og-image.png`;
             const d = Number(v.duree_secondes) || 0;
             const duree = !d ? '' : (d >= 60 ? `${Math.floor(d / 60)} min${d % 60 ? ' ' + String(d % 60).padStart(2, '0') + ' s' : ''}` : `${d} s`);
-            const nomInviteur = parsed.query.via ? await nomCompteAffichage(parsed.query.via) : '';
+            const nomInviteur = await nomInvitant(parsed.query.via);
             const description = ((duree ? `▶ Durée : ${duree}` : '') + (brut(v.description) ? (duree ? ' · ' : '') + brut(v.description) : '')).slice(0, 200) || "Un tuto vidéo sur Diaspo'Actif.";
             html = apercuLien(html, {
               titre: nomInviteur ? `${nomInviteur} vous invite à voir le tuto « ${v.titre} »` : `${v.titre} — Tuto Diaspo'Actif`,
@@ -36723,7 +36730,7 @@ ${jsonLd}
           if (evt && evt.statut !== 'brouillon' && evt.visibilite !== 'prive') {
             const escAttr = s => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
             const base = 'https://diaspoactif.com';
-            const nomInviteur = parsed.query.via ? await nomCompteAffichage(parsed.query.via) : '';
+            const nomInviteur = await nomInvitant(parsed.query.via);
             const titre = nomInviteur ? `${nomInviteur} vous invite à l'événement ${evt.titre}` : `${evt.titre} — Diaspo'Actif`;
             const description = PartageEvenement.descriptionApercu(evt);   // « 📅 date · heure — 📍 lieu — description »
             /* og:image DOIT être une vraie URL http(s) — un crawler (WhatsApp, etc.) ne peut pas
@@ -36755,7 +36762,7 @@ ${jsonLd}
            s'ouvre ensuite côté navigateur (evenements-app.html, ?creer_flash=1). Repli silencieux sur les balises génériques en cas d'erreur. */
         try {
           const escAttr = s2 => String(s2 ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-          const nomInviteur = parsed.query.via ? await nomCompteAffichage(parsed.query.via) : '';
+          const nomInviteur = await nomInvitant(parsed.query.via);
           const titre = nomInviteur ? `${nomInviteur} vous invite à publier votre événement sur Diaspo'Actif` : "Publiez votre événement sur Diaspo'Actif";
           const description = "Vous avez annoncé un événement sur WhatsApp ou Facebook ? Publiez-le aussi sur Diaspo'Actif en quelques secondes (événement flash) pour prévenir toute la communauté de la diaspora.";
           html = html
@@ -36839,7 +36846,7 @@ ${jsonLd}
       let html = await fs.promises.readFile(path.join(ROOT, 'good-deal-app.html'), 'utf8');
       if (parsed.query.invitation) {
         try {
-          const nomInviteur = parsed.query.via ? await nomCompteAffichage(parsed.query.via) : '';
+          const nomInviteur = await nomInvitant(parsed.query.via);
           const en = parsed.query.lang === 'en'; /* lien partagé « English » : aperçu et accueil en anglais */
           const titre = en
             ? (nomInviteur ? `${nomInviteur} invites you to Good Deal: post your listings` : "Good Deal: post your listings on Diaspo'Actif")
