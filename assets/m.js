@@ -2685,7 +2685,7 @@
     ['cal', 'Événements', 'Ne manquez plus les rendez-vous importants', '#/evenements'],
     ['desk', 'Site internet Diaspo’Actif', 'Présentation de la plateforme', 'site-vitrine.html'],
     ['doc', 'Sondages', 'Répondre aux sondages en cours', '#/sondages'],
-    ['gift', 'Good Deal', 'Petites annonces solidaires : vendre, chercher, échanger', 'good-deal.html'],
+    ['gift', 'Good Deal', 'Petites annonces solidaires : ventes, dons, échanges, bénévoles', 'good-deal.html'],
     ['star', 'Passer Premium', 'Boutique en ligne, mise en avant, gestion d’association', 'premium.html', { or: true }]
   ];
   function menuPlateformeHtml() {

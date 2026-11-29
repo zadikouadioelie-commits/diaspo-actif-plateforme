@@ -2,7 +2,7 @@
 /* ===========================================================
    server/good-deal.js — GOOD DEAL, petites annonces solidaires (2026-11-29, demande explicite)
    ===========================================================
-   Principe : « Je vends / je propose » et « Je recherche ». Ouvert à tous les comptes, lisible SANS compte. Rien ne se vend ni ne se paie sur la
+   Principe : cinq types d'annonce (vente, don, échange de bons procédés, recherche, recherche de bénévoles), qui fonctionnent TOUS pareil. Ouvert à tous les comptes, lisible SANS compte. Rien ne se vend ni ne se paie sur la
    plateforme, aucune commission : on se contacte (messagerie pour un membre, petit formulaire pour un visiteur) et on s'arrange entre soi.
    Les catégories, pays et villes ne sont PAS des listes figées : chaque personne écrit librement, le système regroupe les variantes
    (« Textile », « textiles », « TEXTILE ») par une clé normalisée et propose les catégories déjà utilisées. L'administration peut fusionner
@@ -18,7 +18,12 @@ const SEC = require("./security");
 
 let C = null; /* { db, route, sendJSON, getCurrentUser } */
 
-const TYPES = ["vends", "recherche"];
+const TYPES = ["vends", "don", "echange", "recherche", "benevoles"];
+/* Mots du type ajoutés au texte cherchable : « don », « bénévole », « échange »… retrouvent les annonces du type. */
+const MOTS_TYPE = { vends: "vente vends", don: "don donne gratuit", echange: "echange troc bons procedes", recherche: "recherche cherche", benevoles: "benevole benevoles benevolat" };
+const CONCLU = { vends: "vendu", don: "donné", echange: "échangé", recherche: "trouvé", benevoles: "pourvu" };
+/* Don : toujours gratuit ; échange et bénévolat : pas de prix. Vente et recherche : prix libre (à discuter, gratuit ou montant). */
+const SANS_PRIX = ["don", "echange", "benevoles"];
 const JOURS = 30;
 const MAX_ACTIVES = 10;
 const MAX_PHOTOS = 5;
@@ -148,7 +153,7 @@ async function mapLibelles(now) {
 /* ── Lecture et validation d'une annonce ────────────────────── */
 function lireAnnonce(b) {
   const type = TYPES.includes(b.type) ? b.type : null;
-  if (!type) return { err: "Choisissez « Je vends / je propose » ou « Je recherche »." };
+  if (!type) return { err: "Choisissez le type de votre annonce : vente, don, échange de bons procédés, recherche ou bénévoles." };
   const titre = texte(b.titre, 100); if (titre.length < 3) return { err: "Donnez un titre à votre annonce (3 caractères au moins)." };
   const description = bloc(b.description, 2000); if (description.length < 10) return { err: "Décrivez votre annonce en quelques mots (10 caractères au moins)." };
   const categorie = texte(b.categorie, 40); const cle = cleCategorie(categorie);
@@ -160,6 +165,7 @@ function lireAnnonce(b) {
     if (!Number.isFinite(prix) || prix < 0 || prix > 1e9) return { err: "Le montant du prix n'est pas valide." };
     prix = Math.round(prix * 100) / 100;
   }
+  if (type === "don") prix = 0; else if (SANS_PRIX.includes(type)) prix = null;
   let devise = String(b.devise || "EUR").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 6) || "EUR";
   const pays = paysCanonique(texte(b.pays, 60)); const ville = texte(b.ville, 60);
   if (!cleLieu(pays)) return { err: "Indiquez le pays." };
@@ -167,8 +173,8 @@ function lireAnnonce(b) {
   const photos = (Array.isArray(b.photos) ? b.photos : []).filter(urlPhotoOk).slice(0, MAX_PHOTOS);
   return {
     v: {
-      type, titre, description, categorie, categorie_cle: cle, prix, devise: prix === null ? "" : devise, pays, pays_cle: cleLieu(pays), ville, ville_cle: cleLieu(ville), photos,
-      recherche: normaliser([titre, description, categorie, ville, pays].join(" ")).slice(0, 3000)
+      type, titre, description, categorie, categorie_cle: cle, prix, devise: prix === null || SANS_PRIX.includes(type) ? "" : devise, pays, pays_cle: cleLieu(pays), ville, ville_cle: cleLieu(ville), photos,
+      recherche: normaliser([titre, description, categorie, ville, pays, MOTS_TYPE[type]].join(" ")).slice(0, 3000)
     }
   };
 }
@@ -245,7 +251,7 @@ function register(ctx) {
     if (q.pays) { wv.push("pays_cle=?"); pv.push(cleLieu(q.pays)); }
     const villes = agregerLieux(await db.prepare(`SELECT ville_cle AS cle, ville AS lib, COUNT(*) AS n FROM good_deal_annonces WHERE ${wv.join(" AND ")} GROUP BY ville_cle, ville`).all(...pv));
     const tp = await db.prepare(`SELECT type, COUNT(*) AS n FROM good_deal_annonces WHERE ${ACTIVE} GROUP BY type`).all(now);
-    const types = { vends: 0, recherche: 0 }; tp.forEach(r => { if (r.type in types) types[r.type] = Number(r.n) || 0; });
+    const types = { vends: 0, don: 0, echange: 0, recherche: 0, benevoles: 0 }; tp.forEach(r => { if (r.type in types) types[r.type] = Number(r.n) || 0; });
     sendJSON(res, 200, { total, types, categories: cats, pays, villes });
   });
 
@@ -323,7 +329,7 @@ function register(ctx) {
     const a = await db.prepare("SELECT * FROM good_deal_annonces WHERE id=?").get(Number(params.id));
     if (!a || !peutGerer(me, a) || a.statut === "supprimee") return sendJSON(res, 404, { error: "Annonce introuvable." });
     await db.prepare("UPDATE good_deal_annonces SET statut='conclue', updated_at=? WHERE id=?").run(maintenant(), a.id);
-    sendJSON(res, 200, { ok: true, message: a.type === "recherche" ? "Annonce marquée comme « trouvé »." : "Annonce marquée comme « vendu »." });
+    sendJSON(res, 200, { ok: true, message: "Annonce marquée comme « " + (CONCLU[a.type] || "terminée") + " »." });
   });
   route("POST", "/api/good-deal/annonces/:id/renouveler", async (req, res, params) => {
     const me = await connecte(req, res); if (!me) return;

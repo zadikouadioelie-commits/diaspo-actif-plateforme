@@ -58,7 +58,7 @@ test('lireAnnonce : « À discuter » = pas de prix, « Gratuit » = 0', () => {
 
 test('lireAnnonce : les champs obligatoires sont exigés, avec un message clair', () => {
   const ok = { type: 'vends', titre: 'Un titre', description: 'Une description assez longue', categorie: 'Textile', pays: 'France', ville: 'Lyon' };
-  assert.match(gd.lireAnnonce({ ...ok, type: 'x' }).err, /Je vends/);
+  assert.match(gd.lireAnnonce({ ...ok, type: 'x' }).err, /vente, don, échange/);
   assert.match(gd.lireAnnonce({ ...ok, titre: 'ab' }).err, /titre/i);
   assert.match(gd.lireAnnonce({ ...ok, description: 'court' }).err, /Décrivez/);
   assert.match(gd.lireAnnonce({ ...ok, categorie: 'a' }).err, /catégorie/i);
@@ -116,4 +116,29 @@ test('recherche par ville : champ dans la barre du haut avec suggestions, et le 
   const srv = lire('server/good-deal.js');
   assert.ok(srv.includes('ville_cle LIKE ?'), 'un début ou un morceau de nom est accepté');
   assert.ok(srv.includes('"SELECT 1 AS x FROM good_deal_annonces WHERE ville_cle=? LIMIT 1"'), 'nom exact en premier');
+});
+
+test('cinq types d\'annonce : vente, don, échange de bons procédés, recherche, bénévoles — mêmes règles, prix selon le type', () => {
+  const base = { titre: 'Un titre', description: 'Une description assez longue', categorie: 'Entraide', pays: 'France', ville: 'Lyon', prix_mode: 'montant', prix: '12', devise: 'EUR' };
+  for (const t of ['vends', 'don', 'echange', 'recherche', 'benevoles']) assert.equal(gd.lireAnnonce({ ...base, type: t }).err, undefined, t);
+  assert.equal(gd.lireAnnonce({ ...base, type: 'vends' }).v.prix, 12);
+  assert.equal(gd.lireAnnonce({ ...base, type: 'recherche' }).v.prix, 12);
+  const don = gd.lireAnnonce({ ...base, type: 'don' }).v; assert.equal(don.prix, 0); assert.equal(don.devise, '');
+  for (const t of ['echange', 'benevoles']) { const v = gd.lireAnnonce({ ...base, type: t }).v; assert.equal(v.prix, null, t); assert.equal(v.devise, '', t); }
+  assert.match(gd.lireAnnonce({ ...base, type: 'benevoles' }).v.recherche, /benevole/);
+  assert.match(gd.lireAnnonce({ ...base, type: 'echange' }).v.recherche, /troc/);
+});
+
+test('cinq types : onglets, formulaire et mots de la page', () => {
+  const html = lire('good-deal.html');
+  for (const t of ['vends', 'don', 'echange', 'recherche', 'benevoles']) assert.ok(html.includes('data-type="' + t + '"'), t);
+  assert.match(html, /ça se passe toujours pareil/);
+  const js = lire('assets/good-deal.js');
+  for (const t of ['vends', 'don', 'echange', 'recherche', 'benevoles']) assert.ok(js.includes("k: '" + t + "'"), t);
+  assert.ok(js.includes("name=\"type\" value=\""), 'le type se choisit dans le formulaire');
+  assert.ok(js.includes("t.prix ? ''"), 'le prix disparaît pour don, échange et bénévoles');
+  assert.ok(js.includes("Marquer comme donné") && js.includes("Marquer comme pourvu"));
+  const srv = lire('server/good-deal.js');
+  assert.ok(srv.includes('const TYPES = ["vends", "don", "echange", "recherche", "benevoles"]'));
+  assert.ok(srv.includes('CONCLU[a.type]'));
 });

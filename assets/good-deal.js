@@ -1,5 +1,5 @@
 /* Good Deal — le marché solidaire de la diaspora (page good-deal.html).
-   Annonces rapides : « je vends / je propose » et « je recherche ». Aucune vente sur la plateforme : on prend contact et on s'arrange.
+   Annonces rapides : vente, don, échange de bons procédés, recherche, recherche de bénévoles (tous pareil). Aucune vente sur la plateforme : on prend contact et on s'arrange.
    Catégories, pays et villes se construisent seuls d'après les annonces (API /api/good-deal, server/good-deal.js).
    Visiteur non connecté : peut lire et écrire à l'annonceur via un petit formulaire ; membre : messagerie ; auteur : « Mes annonces ». */
 (function () {
@@ -32,6 +32,9 @@
 
   /* ── Affichage : prix, dates, lieux ── */
   function prixTexte(a) {
+    if (a.type === 'don') return 'Don';
+    if (a.type === 'echange') return 'Échange';
+    if (a.type === 'benevoles') return 'Bénévolat';
     if (a.prix === null || a.prix === undefined) return 'À discuter';
     if (Number(a.prix) === 0) return 'Gratuit';
     var n = Number(a.prix), d = a.devise || 'EUR';
@@ -52,7 +55,17 @@
     return 'il y a ' + Math.round(j / 30) + ' mois';
   }
   function lieu(a) { return [a.ville, a.pays].filter(Boolean).join(' · '); }
-  function typeLibelle(t) { return t === 'recherche' ? 'Je recherche' : 'Je vends'; }
+  /* Les cinq types d'annonce : tous fonctionnent pareil (contact, commentaires, 30 jours). Seuls changent les mots, la couleur et le prix (vente et recherche seulement). */
+  var TYPES = [
+    { k: 'vends', nom: 'Vente', badge: 'Vente', court: 'Vente', prix: true, aide: 'Vous vendez un objet ou un service.', ph: 'Ex. : Lot de chaussettes en coton', fait: 'Vendu', action: 'Marquer comme vendu', msg: 'votre annonce' },
+    { k: 'don', nom: 'Don', badge: 'Don', court: 'Dons', prix: false, aide: 'Vous donnez gratuitement un objet ou un service.', ph: 'Ex. : Poussette en bon état à donner', fait: 'Donné', action: 'Marquer comme donné', msg: 'votre don' },
+    { k: 'echange', nom: 'Échange de bons procédés', badge: 'Échange', court: 'Échange', prix: false, aide: 'Un service contre un autre : je vous aide, vous m’aidez.', ph: 'Ex. : Garde d’enfants contre des cours d’anglais', fait: 'Échangé', action: 'Marquer comme échangé', msg: 'votre proposition d\'échange' },
+    { k: 'recherche', nom: 'Je recherche', badge: 'Je recherche', court: 'Recherche', prix: true, aide: 'Vous cherchez un objet, un service ou une personne.', ph: 'Ex. : Cours de maths niveau lycée', fait: 'Trouvé', action: 'Marquer comme trouvé', msg: 'votre annonce' },
+    { k: 'benevoles', nom: 'Recherche de bénévoles', badge: 'Bénévoles', court: 'Bénévoles', prix: false, aide: 'Vous cherchez des personnes pour donner un coup de main.', ph: 'Ex. : Bénévoles pour la fête de quartier', fait: 'Pourvu', action: 'Marquer comme pourvu', msg: 'votre appel à bénévoles' }
+  ];
+  function infoType(t) { for (var i = 0; i < TYPES.length; i++) if (TYPES[i].k === t) return TYPES[i]; return TYPES[0]; }
+  function typeLibelle(t, long) { var i = infoType(t); return long ? i.nom : i.badge; }
+  function classeType(t) { return t === 'vends' ? '' : (t === 'recherche' ? ' recherche' : ' t-' + t); }
   function iconeDe(a) {
     var c = (a.categorie || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
     var t = (a.titre || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -141,8 +154,8 @@
   /* ═══════════════ Liste des annonces ═══════════════ */
   function carteHtml(a) {
     var photo = a.photo ? '<img src="' + esc(a.photo) + '" alt="" loading="lazy">' : ico(iconeDe(a));
-    return '<button type="button" class="gd-carte" data-id="' + a.id + '" aria-label="' + esc(typeLibelle(a.type) + ' : ' + a.titre) + '">' +
-      '<span class="gd-photo"><span class="gd-type' + (a.type === 'recherche' ? ' recherche' : '') + '">' + typeLibelle(a.type) + '</span>' + photo + '<span class="gd-prix">' + esc(prixTexte(a)) + '</span></span>' +
+    return '<button type="button" class="gd-carte" data-id="' + a.id + '" aria-label="' + esc(typeLibelle(a.type, true) + ' : ' + a.titre) + '">' +
+      '<span class="gd-photo"><span class="gd-type' + classeType(a.type) + '">' + typeLibelle(a.type) + '</span>' + photo + '<span class="gd-prix">' + esc(prixTexte(a)) + '</span></span>' +
       '<span class="gd-carte-corps"><span class="gd-carte-titre">' + esc(a.titre) + '</span>' +
       (a.categorie ? '<span class="gd-cat">' + esc(a.categorie) + '</span>' : '') +
       '<span class="gd-lieu">' + ico('pin') + esc(lieu(a)) + '</span>' +
@@ -180,8 +193,7 @@
     var onglets = document.querySelectorAll('#gd-tabs .gd-tab');
     onglets.forEach(function (b) {
       var t = b.getAttribute('data-type'); b.setAttribute('aria-selected', String(t === S.type));
-      if (t === 'vends') b.innerHTML = '<span class="gd-t-long">Je vends / je propose</span><span class="gd-t-court">Je vends</span> <span>(' + (f.types.vends || 0) + ')</span>';
-      if (t === 'recherche') b.innerHTML = 'Je recherche <span>(' + (f.types.recherche || 0) + ')</span>';
+      if (t) { var it = infoType(t); b.innerHTML = '<span class="gd-t-long">' + esc(t === 'recherche' ? 'Je recherche' : it.nom + (t === 'don' ? 's' : '')) + '</span><span class="gd-t-court">' + esc(it.court) + '</span> <span>(' + ((f.types || {})[t] || 0) + ')</span>'; }
       if (t === '') b.innerHTML = '<span class="gd-t-long">Toutes les annonces</span><span class="gd-t-court">Toutes</span> <span>(' + tot + ')</span>';
     });
     var chips = '<button type="button" class="gd-chip" aria-pressed="' + (S.categorie === '') + '" data-cat="">Toutes</button>';
@@ -224,8 +236,8 @@
   function rendreDetail(fond, a, moi) {
     var photos = a.photos || []; var idx = 0;
     var gal = '<div class="gd-galerie"><div class="gd-grande" id="gd-grande"></div><div class="gd-miniatures" id="gd-mini"></div></div>';
-    var etatTxt = { expiree: 'Expirée', conclue: a.type === 'recherche' ? 'Trouvé' : 'Vendu', masquee: 'En vérification', retiree: 'Retirée' }[a.etat];
-    var droite = '<div class="gd-droite"><span class="gd-type' + (a.type === 'recherche' ? ' recherche' : '') + '" style="position:static;display:inline-block">' + typeLibelle(a.type) + '</span>' +
+    var etatTxt = { expiree: 'Expirée', conclue: infoType(a.type).fait, masquee: 'En vérification', retiree: 'Retirée' }[a.etat];
+    var droite = '<div class="gd-droite"><span class="gd-type' + classeType(a.type) + '" style="position:static;display:inline-block">' + typeLibelle(a.type, true) + '</span>' +
       (etatTxt ? ' <span class="gd-etat ' + a.etat + '">' + etatTxt + '</span>' : '') +
       '<h2>' + esc(a.titre) + '</h2><div><span class="gd-prixgrand">' + esc(prixTexte(a)) + '</span></div>' +
       '<div class="gd-meta"><span>' + ico('tag') + esc(a.categorie) + '</span><span>' + ico('pin') + esc(lieu(a)) + '</span><span>' + ico('cal') + 'Publiée ' + esc(depuis(a.publie_le)) + '</span></div>' +
@@ -254,7 +266,7 @@
       var enLigne = a.etat === 'en_ligne';
       c.innerHTML = '<div class="gd-bloc-contact"><h3>C\'est votre annonce</h3><div class="gd-lignes-actions">' +
         '<button type="button" class="gd-btn sm" data-a="modifier">Modifier</button>' +
-        (enLigne ? '<button type="button" class="gd-btn sm" data-a="conclure">' + (a.type === 'recherche' ? 'Marquer comme trouvé' : 'Marquer comme vendu') + '</button>' : '') +
+        (enLigne ? '<button type="button" class="gd-btn sm" data-a="conclure">' + infoType(a.type).action + '</button>' : '') +
         (a.etat === 'expiree' || enLigne ? '<button type="button" class="gd-btn or sm" data-a="renouveler">Renouveler 30 jours</button>' : '') +
         '<button type="button" class="gd-btn danger sm" data-a="retirer">Retirer</button></div></div>';
       c.onclick = function (e) {
@@ -280,7 +292,7 @@
       '<div class="gd-deux"><div class="gd-champ"><label for="gdv-prenom">Prénom</label><input type="text" id="gdv-prenom" name="prenom" autocomplete="given-name" maxlength="60" required></div>' +
       '<div class="gd-champ"><label for="gdv-nom">Nom</label><input type="text" id="gdv-nom" name="nom" autocomplete="family-name" maxlength="60" required></div></div>' +
       '<div class="gd-champ"><label for="gdv-email">Adresse e-mail</label><input type="email" id="gdv-email" name="email" autocomplete="email" maxlength="120" required></div>' +
-      '<div class="gd-champ"><label for="gdv-msg">Message</label><textarea id="gdv-msg" name="message" maxlength="1000" required>' + esc('Bonjour, votre annonce « ' + a.titre + ' » m\'intéresse.') + '</textarea></div>' +
+      '<div class="gd-champ"><label for="gdv-msg">Message</label><textarea id="gdv-msg" name="message" maxlength="1000" required>' + esc(a.type === 'benevoles' ? 'Bonjour, je suis disponible pour vous aider : « ' + a.titre + ' ».' : 'Bonjour, ' + infoType(a.type).msg + ' « ' + a.titre + ' » m\'intéresse.') + '</textarea></div>' +
       '<div style="position:absolute;left:-9999px" aria-hidden="true"><label>Site personnel<input type="text" name="site_perso" tabindex="-1" autocomplete="off"></label></div>' +
       '<p class="gd-erreur" id="gdv-err" role="alert"></p>' +
       '<button type="submit" class="gd-btn or" style="width:100%">' + ico('send') + 'Envoyer ma demande</button>' +
@@ -366,12 +378,14 @@
     var mode = v.prix_mode || (v.prix === null || v.prix === undefined ? 'discuter' : (Number(v.prix) === 0 ? 'gratuit' : 'montant'));
     var photos = (v.photos || []).slice();
     var corps = '<form id="gd-f-pub" novalidate><div class="gd-f-corps">' +
-      '<div class="gd-champ"><div class="gd-seg" role="radiogroup" aria-label="Type d\'annonce"><label><input type="radio" name="type" value="vends"' + (v.type !== 'recherche' ? ' checked' : '') + '><span>Je vends / je propose</span></label><label><input type="radio" name="type" value="recherche"' + (v.type === 'recherche' ? ' checked' : '') + '><span>Je recherche</span></label></div></div>' +
+      '<div class="gd-champ"><span class="gd-label">Type d\'annonce</span><div class="gd-seg gd-seg-types" role="radiogroup" aria-label="Type d\'annonce">' + TYPES.map(function (t) { return '<label><input type="radio" name="type" value="' + t.k + '"' + (v.type === t.k ? ' checked' : '') + '><span>' + esc(t.nom) + '</span></label>'; }).join('') + '</div><span class="gd-aide" id="gdp-aide" aria-live="polite"></span></div>' +
       '<div class="gd-champ"><label for="gdp-titre">Titre de l\'annonce <span class="gd-etoile">*</span></label><input type="text" id="gdp-titre" maxlength="100" placeholder="Ex. : Lot de chaussettes en coton" value="' + esc(v.titre) + '"></div>' +
       '<div class="gd-champ"><label for="gdp-cat">Catégorie <span class="gd-etoile">*</span></label><span class="gd-aide">Écrivez librement, par exemple « textile ». Nous vous proposerons les catégories déjà utilisées.</span><input type="text" id="gdp-cat" maxlength="40" autocomplete="off" value="' + esc(v.categorie_libre || v.categorie) + '" role="combobox" aria-autocomplete="list"></div>' +
       '<div class="gd-champ"><label for="gdp-desc">Description <span class="gd-etoile">*</span></label><textarea id="gdp-desc" maxlength="2000" placeholder="Décrivez votre annonce" style="min-height:110px">' + esc(v.description) + '</textarea><span class="gd-compteur" id="gdp-cpt">0/2000</span></div>' +
+      '<div id="gdp-bloc-prix">' +
       '<div class="gd-champ"><span class="gd-label">Prix</span><div class="gd-seg" role="radiogroup" aria-label="Prix"><label><input type="radio" name="prix_mode" value="discuter"' + (mode === 'discuter' ? ' checked' : '') + '><span>À discuter</span></label><label><input type="radio" name="prix_mode" value="gratuit"' + (mode === 'gratuit' ? ' checked' : '') + '><span>Gratuit</span></label><label><input type="radio" name="prix_mode" value="montant"' + (mode === 'montant' ? ' checked' : '') + '><span>Montant</span></label></div>' +
       '<div class="gd-prixligne" id="gdp-ligne-prix" style="display:' + (mode === 'montant' ? 'grid' : 'none') + '"><input type="number" id="gdp-prix" min="0" step="0.01" inputmode="decimal" aria-label="Montant" placeholder="Montant" value="' + (mode === 'montant' ? esc(v.prix) : '') + '"><select id="gdp-devise" aria-label="Devise">' + DEVISES.map(function (d) { return '<option value="' + d[0] + '"' + ((v.devise || 'EUR') === d[0] ? ' selected' : '') + '>' + esc(d[1]) + '</option>'; }).join('') + '</select></div></div>' +
+      '</div>' +
       '<div class="gd-deux"><div class="gd-champ"><label for="gdp-pays">Pays <span class="gd-etoile">*</span></label><input type="text" id="gdp-pays" maxlength="60" autocomplete="off" placeholder="Sélectionnez un pays…" value="' + esc(v.pays) + '"></div>' +
       '<div class="gd-champ"><label for="gdp-ville">Ville <span class="gd-etoile">*</span></label><input type="text" id="gdp-ville" maxlength="60" autocomplete="off" placeholder="Sélectionnez une ville…" value="' + esc(v.ville) + '"></div></div>' +
       '<div class="gd-champ"><span class="gd-label">Photos <small style="font-weight:500;color:#8E9AB8">(jusqu\'à 5)</small></span><div class="gd-photos" id="gdp-photos"></div><input type="file" id="gdp-fichier" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden></div>' +
@@ -380,6 +394,13 @@
       '<div class="gd-f-pied"><button type="button" class="gd-btn" data-fermer>Annuler</button><button type="submit" class="gd-btn or" id="gdp-ok">' + (edition ? 'Enregistrer' : 'Publier l\'annonce') + '</button></div></form>';
     var fond = ouvrirFenetre(tete(edition ? 'Modifier l\'annonce' : 'Publier une annonce') + corps, '');
     var f = fond.querySelector('#gd-f-pub'), enCours = 0;
+    /* Le type change les mots d'aide, l'exemple de titre et la présence du prix (vente et recherche seulement) ; tout le reste est identique. */
+    function majType() {
+      var t = infoType(f.querySelector('input[name=type]:checked').value);
+      f.querySelector('#gdp-aide').textContent = t.aide; f.querySelector('#gdp-titre').placeholder = t.ph;
+      f.querySelector('#gdp-bloc-prix').style.display = t.prix ? '' : 'none';
+    }
+    f.querySelectorAll('input[name=type]').forEach(function (r) { r.addEventListener('change', majType); }); majType();
 
     function cpt() { fond.querySelector('#gdp-cpt').textContent = f.querySelector('#gdp-desc').value.length + '/2000'; }
     f.querySelector('#gdp-desc').addEventListener('input', cpt); cpt();
@@ -418,7 +439,8 @@
     f.addEventListener('submit', function (e) {
       e.preventDefault(); var err = f.querySelector('#gdp-err'); err.textContent = '';
       if (enCours) { err.textContent = 'Patientez, vos photos sont en cours d\'envoi.'; return; }
-      var m = f.querySelector('input[name=prix_mode]:checked').value;
+      var tp = infoType(f.querySelector('input[name=type]:checked').value);
+      var m = tp.prix ? f.querySelector('input[name=prix_mode]:checked').value : 'discuter';
       var d = {
         type: f.querySelector('input[name=type]:checked').value, titre: f.querySelector('#gdp-titre').value.trim(), categorie: f.querySelector('#gdp-cat').value.trim(),
         description: f.querySelector('#gdp-desc').value.trim(), prix_mode: m, prix: m === 'montant' ? f.querySelector('#gdp-prix').value : null, devise: f.querySelector('#gdp-devise').value,
@@ -469,7 +491,7 @@
         var h = r.annonces.length ? r.annonces.map(function (a) {
           var act = '';
           if (a.etat === 'en_ligne' || a.etat === 'expiree') act += '<button type="button" class="gd-btn or sm" data-a="renouveler" data-id="' + a.id + '">Renouveler 30 jours</button>';
-          if (a.etat === 'en_ligne') act += '<button type="button" class="gd-btn sm" data-a="conclure" data-id="' + a.id + '">' + (a.type === 'recherche' ? 'Marquer comme trouvé' : 'Marquer comme vendu') + '</button>';
+          if (a.etat === 'en_ligne') act += '<button type="button" class="gd-btn sm" data-a="conclure" data-id="' + a.id + '">' + infoType(a.type).action + '</button>';
           if (a.etat !== 'conclue' && a.etat !== 'masquee') act += '<button type="button" class="gd-btn sm" data-a="modifier" data-id="' + a.id + '">Modifier</button>';
           act += '<button type="button" class="gd-btn danger sm" data-a="retirer" data-id="' + a.id + '">Retirer</button>';
           return '<div class="gd-ligne"><div class="gd-vign">' + (a.photo ? '<img src="' + esc(a.photo) + '" alt="" loading="lazy">' : ico(iconeDe(a))) + '</div><div><h3><a href="#" data-a="voir" data-id="' + a.id + '" style="color:inherit;text-decoration:none">' + esc(a.titre) + '</a></h3><div class="gd-stats"><b style="color:#E3C06E">' + esc(prixTexte(a)) + '</b>' + etatLigne(a) + '<span>' + a.nb_commentaires + ' commentaire' + (a.nb_commentaires > 1 ? 's' : '') + '</span><span>' + a.nb_messages + ' message' + (a.nb_messages > 1 ? 's' : '') + ' de visiteurs</span></div></div><div class="gd-ligne-actions">' + act + '</div></div>';
@@ -547,7 +569,7 @@
   /* ═══════════════ Démarrage ═══════════════ */
   function init() {
     var p = new URLSearchParams(location.search);
-    S.q = p.get('q') || ''; S.type = ['vends', 'recherche'].indexOf(p.get('type')) >= 0 ? p.get('type') : ''; S.categorie = p.get('categorie') || ''; S.pays = p.get('pays') || ''; S.ville = p.get('ville') || ''; S.photo = p.get('photo') === '1';
+    S.q = p.get('q') || ''; S.type = TYPES.some(function (t) { return t.k === p.get('type'); }) ? p.get('type') : ''; S.categorie = p.get('categorie') || ''; S.pays = p.get('pays') || ''; S.ville = p.get('ville') || ''; S.photo = p.get('photo') === '1';
     $('gd-q').value = S.q; $('gd-photo').checked = S.photo; $('gd-ville-haut').value = S.ville;
     if (window.innerWidth <= 640) { $('gd-q').placeholder = 'Je recherche…'; $('gd-ville-haut').placeholder = 'Ville'; }
 
