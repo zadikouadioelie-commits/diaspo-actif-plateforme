@@ -8203,9 +8203,22 @@ document.addEventListener('load', function (e) {
     { href: 'vitrines.html', label: 'Boutiques' },
     { href: 'fil-actualite.html', label: "Fil d'actualité" },
     { href: 'formations.html', label: 'Formations' },
-    /* Good Deal (2026-11-29, demande explicite) : petites annonces solidaires, après les Sondages ; `fixe` = jamais retiré faute de place. */
-    { href: 'good-deal.html', label: 'Good Deal', apres: 'sondages.html', fixe: true, titre: 'Marché solidaire de la diaspora' }
+    /* Good Deal (2026-11-29, demande explicite) : petites annonces solidaires, juste après Accueil et en vert ;
+       `fixe` = jamais retiré faute de place. */
+    { href: 'good-deal.html', label: 'Good Deal', apres: 'index.html', fixe: true, vert: true, titre: 'Marché solidaire de la diaspora' }
   ];
+  /* Bouton vert « Good Deal » : sélecteur renforcé pour passer devant les styles des thèmes (fond transparent des liens du bandeau). */
+  function styleVert() {
+    if (document.getElementById('nav-gooddeal-style')) return;
+    var s = document.createElement('style');
+    s.id = 'nav-gooddeal-style';
+    s.textContent =
+      'html body .nav a.nav-gooddeal.nav-gooddeal{background:linear-gradient(135deg,#1FA45A,#0B6B36)!important;color:#fff!important;' +
+      'font-weight:700!important;border:1px solid rgba(255,255,255,.28)!important;box-shadow:0 2px 10px rgba(31,164,90,.35)!important}' +
+      'html body .nav a.nav-gooddeal.nav-gooddeal:hover,html body .nav a.nav-gooddeal.nav-gooddeal:focus-visible{background:linear-gradient(135deg,#27B868,#0E7A3E)!important;color:#fff!important}' +
+      'html body .nav a.nav-gooddeal.nav-gooddeal.active{box-shadow:0 0 0 2px #fff,0 2px 10px rgba(31,164,90,.45)!important}';
+    document.head.appendChild(s);
+  }
   function nomPage(h) { return String(h || '').split('#')[0].split('?')[0]; }
 
   /* Ordre des accès (2026-11-14, demande explicite : « Accueil, Annuaire, puis Événements, Boutiques ensuite et tous
@@ -8213,7 +8226,8 @@ document.addEventListener('load', function (e) {
      liste en dur (une soixantaine de pages) : on réordonne ici, une seule fois pour toutes, la barre du haut et le
      tiroir latéral. Les quatre accès prioritaires passent devant ; tous les autres gardent l'ordre voulu par leur page.
      Aucun lien n'est ajouté, retiré ni renommé ; seul l'ordre change (les liens sont déplacés, pas recréés). */
-  var PRIORITE = ['index.html', 'annuaire.html', 'evenements.html', 'vitrines.html'];
+  /* Good Deal (2026-11-29, demande explicite) : juste après Accueil. */
+  var PRIORITE = ['index.html', 'good-deal.html', 'annuaire.html', 'evenements.html', 'vitrines.html'];
   function rangPriorite(a) {
     var brut = a.getAttribute('href') || '';
     if (!brut || brut.charAt(0) === '#' || /^javascript:/i.test(brut)) return PRIORITE.length;
@@ -8252,6 +8266,7 @@ document.addEventListener('load', function (e) {
       a.textContent = it.label;
       a.setAttribute('data-nav-ajout', '1');
       if (it.titre) a.title = it.titre;
+      if (it.vert) { a.classList.add('nav-gooddeal'); styleVert(); }
       var pivot = null;
       if (it.apres) liens.forEach(function (l) { if (nomPage(l.getAttribute('href')) === it.apres) pivot = l; });
       if (pivot && pivot.parentNode === nav) nav.insertBefore(a, pivot.nextSibling);

@@ -2676,6 +2676,8 @@
      ============================================================ */
   const LIENS_PLATEFORME = [
     ['home', 'Accueil', 'Actualités, tutoriels vidéo, comptes à l’honneur, carte du monde', '#/accueil'],
+    /* Good Deal (2026-11-29, demande explicite) : juste après Accueil, en vert pour se distinguer des autres entrées. */
+    ['gift', 'Good Deal', 'Petites annonces solidaires : ventes, dons, échanges, bénévoles', 'good-deal.html', { vert: true }],
     ['dir', 'Annuaire', 'Trouvez et connectez-vous aux acteurs de la diaspora', '#/annuaire', { ann: '' }],
     ['people', 'Initiatives', 'Découvrez et soutenez des projets porteurs', '#/annuaire', { ann: 'Initiative' }],
     ['shop', 'Boutiques', 'Accédez aux boutiques et produits des initiatives', '#/boutiques'],
@@ -2685,11 +2687,10 @@
     ['cal', 'Événements', 'Ne manquez plus les rendez-vous importants', '#/evenements'],
     ['desk', 'Site internet Diaspo’Actif', 'Présentation de la plateforme', 'site-vitrine.html'],
     ['doc', 'Sondages', 'Répondre aux sondages en cours', '#/sondages'],
-    ['gift', 'Good Deal', 'Petites annonces solidaires : ventes, dons, échanges, bénévoles', 'good-deal.html'],
     ['star', 'Passer Premium', 'Boutique en ligne, mise en avant, gestion d’association', 'premium.html', { or: true }]
   ];
   function menuPlateformeHtml() {
-    const li = ([i, t, d, h, o]) => `<a class="li${o && o.or ? ' gold' : ''}" href="${esc(h)}"${o && o.ann !== undefined ? ` data-ann="${esc(o.ann)}"` : ''}><span class="ic">${ic(i)}</span><span class="sp"><span class="t">${esc(t)}</span><br><span class="d">${esc(d)}</span></span><span class="ch">${ic('chev', 's')}</span></a>`;
+    const li = ([i, t, d, h, o]) => `<a class="li${o && o.or ? ' gold' : ''}${o && o.vert ? ' vert' : ''}" href="${esc(h)}"${o && o.ann !== undefined ? ` data-ann="${esc(o.ann)}"` : ''}><span class="ic">${ic(i)}</span><span class="sp"><span class="t">${esc(t)}</span><br><span class="d">${esc(d)}</span></span><span class="ch">${ic('chev', 's')}</span></a>`;
     return `<div class="mp-cta">${S.me ? '' : '<a class="btn block mp-b mp-b1" href="inscription.html">Rejoindre la communauté</a>'}<a class="btn block mp-b" href="#/annuaire" data-ann="Initiative">Découvrir les initiatives</a><a class="btn block mp-b" href="#/annuaire" data-ann="">Explorer l’annuaire</a></div>
       <div class="h2">ACCÈS RAPIDE</div><div class="lst">${LIENS_PLATEFORME.map(li).join('')}</div>`;
   }

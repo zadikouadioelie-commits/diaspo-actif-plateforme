@@ -186,6 +186,11 @@ html body.nd .li.gold{background:var(--nd-degore)!important;color:#1a1202!import
 html body.nd .li.gold .d{color:#4a3200!important}
 html body.nd .li.gold .ic{background:rgba(255,255,255,.42);color:#1a1202}
 html body.nd .li.gold .ch{color:#1a1202}
+/* Good Deal : entrée verte (2026-11-29), garde son vert même dans le thème Nuit dorée */
+html body.nd .li.vert,html body.nd #sheet .sh.dark .li.vert,html body.nd .mdark .li.vert{background:linear-gradient(135deg,#1FA45A,#0B6B36)!important;color:#fff!important;border-color:transparent!important}
+html body.nd .li.vert .d,html body.nd #sheet .sh.dark .li.vert .d,html body.nd .mdark .li.vert .d{color:#E3F7EA!important}
+html body.nd .li.vert .ic{background:rgba(255,255,255,.22);color:#fff}
+html body.nd .li.vert .ch{color:#fff}
 
 /* ---------- états ---------- */
 html body.nd .empty .ei{background:rgba(227,192,110,.12);color:var(--nd-or)}

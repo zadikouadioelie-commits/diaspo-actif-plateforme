@@ -98,6 +98,22 @@ test('page et accès : fichiers présents, bouton dans la barre et le menu tél�
   assert.match(lire('assets/m.js'), /'Good Deal'.*good-deal\.html/);
 });
 
+test('Good Deal : juste après Accueil, en vert, sur le site et sur le téléphone', () => {
+  const app = lire('assets/app.js');
+  assert.match(app, /href: 'good-deal\.html'[^}]*apres: 'index\.html'[^}]*vert: true/);
+  assert.match(app, /var PRIORITE = \['index\.html', 'good-deal\.html', 'annuaire\.html'/);
+  assert.match(app, /a\.nav-gooddeal\.nav-gooddeal\{background:linear-gradient\(135deg,#1FA45A/);
+  const m = lire('assets/m.js');
+  const bloc = m.slice(m.indexOf('const LIENS_PLATEFORME = ['), m.indexOf('function menuPlateformeHtml'));
+  const titres = [...bloc.matchAll(/^\s*\['\w+', '([^']+)'/gm)].map(x => x[1]);
+  assert.equal(titres[0], 'Accueil');
+  assert.equal(titres[1], 'Good Deal', 'Good Deal vient juste après Accueil');
+  assert.equal(titres.filter(t => t === 'Good Deal').length, 1, 'une seule entrée');
+  assert.match(bloc, /'Good Deal'[^\n]*\{ vert: true \}/);
+  assert.match(lire('assets/m.css'), /\.li\.vert\{background:linear-gradient\(135deg,#1FA45A,#0B6B36\)!important/);
+  assert.match(lire('assets/m-nuit-doree.css'), /body\.nd \.li\.vert/);
+});
+
 test('serveur : le module est branché et la messagerie accepte l\'origine Good Deal seulement pour une vraie annonce', () => {
   const idx = lire('server/index.js');
   assert.match(idx, /require\("\.\/good-deal"\)\.register/);

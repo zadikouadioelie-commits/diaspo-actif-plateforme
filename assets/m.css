@@ -324,6 +324,14 @@ svg.i.l{width:28px;height:28px}
 .li.gold .prem{background:rgba(61,43,0,.9);color:#FFD166}
 .li.gold:active{filter:brightness(.95)}
 .lst .li.gold{border-bottom:0}
+/* Good Deal : entrée verte du menu de la plateforme (2026-11-29) — blanc sur vert profond, contraste > 4,5:1 */
+.li.vert{background:linear-gradient(135deg,#1FA45A,#0B6B36)!important;color:#fff!important}
+.li.vert .t{font-weight:800}
+.li.vert .d{color:#E3F7EA}
+.li.vert .ic{background:rgba(255,255,255,.22);color:#fff}
+.li.vert .ch{color:#fff}
+.li.vert:active{filter:brightness(.93)}
+.lst .li.vert{border-bottom:0}
 /* ---------- annuaire : filtres, description dépliable, trois actions ---------- */
 .ann-bar{display:flex;align-items:center;gap:8px;margin:0 0 6px}
 .ann-bar .chips{flex:1;padding-bottom:2px;margin-bottom:0}
