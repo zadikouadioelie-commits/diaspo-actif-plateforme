@@ -36,11 +36,11 @@ html body.nd .hp-section-sub{color:var(--nd-doux)!important}
 html body.nd .hp-section{background:transparent!important}
 
 /* ===== barre du haut ===== */
-/* 0,72 d'opacité + flou ne suffisait pas à cacher le texte qui défile dessous sur les pages à
-   bandeau sticky (initiative.html, profil-app.html, etc.) : la phrase en cours de défilement
-   restait lisible par transparence au niveau de la barre (signalé 2026-11-04). Quasi opaque,
-   comme .init-card-header (assets/profil-nuit-doree.css) qui a le même rôle. */
-html body.nd .topbar{background:rgba(8,13,30,.94)!important;backdrop-filter:blur(16px) saturate(140%);border-bottom:1px solid var(--nd-bord);box-shadow:0 18px 40px -26px #000}
+/* 0,72 puis 0,94 d'opacité + flou laissaient encore deviner, sur quelques pixels au bas de la
+   barre, le haut d'un paragraphe qui défile juste dessous (signalé 2026-11-04 ; le texte
+   chevauche la barre sur ~8px avant de défiler plus haut). Fond 100% opaque : plus aucune
+   marge résiduelle, même rôle que .init-card-header (assets/profil-nuit-doree.css). */
+html body.nd .topbar{background:#080D1E!important;backdrop-filter:blur(16px) saturate(140%);border-bottom:1px solid var(--nd-bord);box-shadow:0 18px 40px -26px #000}
 html body.nd .logo{font-family:var(--nd-display)!important;font-weight:600;font-size:17px;letter-spacing:.02em}
 html body.nd .nav a{background:transparent!important;color:var(--nd-doux)!important;border-radius:999px;font-weight:600;transition:background .4s,color .4s}
 html body.nd .nav a:hover{background:var(--nd-verre2)!important;color:#fff!important}
