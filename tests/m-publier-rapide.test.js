@@ -1,0 +1,134 @@
+/* ===========================================================
+   tests/m-publier-rapide.test.js — Bouton bordeaux « Publier » de l'accueil téléphone (2026-11-29)
+   1. m.html charge le CSS et le script (avec ?v=) ; m.js pose l'emplacement et monte le bouton.
+   2. Le bouton est bordeaux, ses cibles tactiles font ≥ 44 px, pas d'émoji, mouvement réduit respecté.
+   3. Le module ouvre 4 choix, exige une légende (photo/vidéo) ou un titre + texte (article), réutilise ReelsCreer pour le Réel.
+   4. Le serveur : branche video_direct vérifiée côté serveur (guid + jeton), refusée au compte « utilisateur », sans passer par l'adresse du client.
+   5. Le compositeur historique ne laisse plus partir une photo sans légende (400 côté serveur).
+   Lancer : node --test tests/m-publier-rapide.test.js
+   =========================================================== */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const RACINE = path.join(__dirname, '..');
+const lire = (rel) => fs.readFileSync(path.join(RACINE, rel), 'utf8');
+
+test('P1 m.html charge la feuille et le script du bouton, après m.js', () => {
+  const h = lire('m.html');
+  assert.match(h, /assets\/m-publier-rapide\.css\?v=\d+\w*/);
+  const iJs = h.indexOf('assets/m.js?'), iMod = h.indexOf('assets/m-publier-rapide.js?');
+  assert.ok(iJs > 0 && iMod > iJs, 'le module doit venir après m.js');
+});
+
+test('P2 m.js pose l\'emplacement en tête d\'accueil et monte le bouton', () => {
+  const s = lire('assets/m.js');
+  assert.match(s, /el\.innerHTML = `<div id="home-pubrapide"><\/div>\$\{pubSlot\('homepage_top'\)\}/);
+  assert.match(s, /MMods\.publierRapide\.monter\(\$\('#home-pubrapide'\)\)/);
+});
+
+test('P3 style : bordeaux, cibles tactiles, focus visible, mouvement réduit', () => {
+  const c = lire('assets/m-publier-rapide.css');
+  assert.match(c, /--pr-bordeaux:\s*#7A1530/i);
+  assert.match(c, /\.pr-bouton\s*\{[^}]*min-height:\s*(6\d|[7-9]\d)px/s);
+  assert.match(c, /\.pr-go\s*\{[^}]*min-height:\s*5\dpx/s);
+  assert.match(c, /\.pr-retour\s*\{[^}]*width:\s*44px;\s*height:\s*44px/s);
+  assert.match(c, /focus-visible/);
+  assert.match(c, /prefers-reduced-motion/);
+  assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(lire('assets/m-publier-rapide.js')), 'pas d\'émoji comme pictogramme');
+});
+
+/* Module exécuté dans un faux navigateur minimal pour contrôler le menu et les règles de saisie. */
+function monter(role) {
+  const el = () => { const e = { innerHTML: '', hidden: false, dataset: {}, style: {}, children: [], onclick: null, set textContent(v) { this.innerHTML = String(v); }, get textContent() { return this.innerHTML; }, querySelectorAll() { return []; } }; return e; };
+  const hote = el(); const sb = el(); const bouton = el();
+  const calls = { sheet: 0, toast: [], api: [] };
+  const document = {
+    getElementById: (id) => (id === 'home-pubrapide' ? null : null),
+    querySelector: (s) => (s === '#sheet .sb' ? sb : null),
+    head: { appendChild() {} },
+    createElement: () => el(),
+  };
+  const sandbox = {
+    window: {}, document, console, URL: { createObjectURL: () => 'blob:x' },
+    uploadMedia: async () => '/uploads/x.jpg',
+  };
+  sandbox.window = sandbox;
+  sandbox.window.MApp = {
+    S: { me: { id: 1, role } }, api: async (u, o) => { calls.api.push([u, o]); return {}; }, esc: String, toast: (m, e) => calls.toast.push([m, e]),
+    needLogin: async () => true, openSheet: (h) => { calls.sheet++; sb.innerHTML = h; return () => { }; }, refreshTab: () => { },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(lire('assets/m-publier-rapide.js'), sandbox);
+  return { sandbox, hote, sb, bouton, calls };
+}
+
+test('P4 le module s\'enregistre et construit le bouton « Publier »', () => {
+  const { sandbox, hote } = monter('initiative');
+  assert.ok(sandbox.window.MMods && sandbox.window.MMods.publierRapide, 'MMods.publierRapide absent');
+  hote.querySelector = () => ({ set onclick(f) { } });
+  sandbox.window.MMods.publierRapide.monter(hote);
+  assert.match(hote.innerHTML, /class="pr-bouton"/);
+  assert.match(hote.innerHTML, /Publier/);
+  assert.match(hote.innerHTML, /Photo · Vidéo · Article · Réel/);
+  assert.match(hote.innerHTML, /aria-label="Publier/);
+});
+
+test('P5 la feuille propose les 4 choix ; la vidéo est désactivée pour un compte Utilisateur', async () => {
+  let { sandbox, sb } = monter('initiative');
+  await sandbox.window.MMods.publierRapide.ouvrir();
+  for (const k of ['photo', 'video', 'article', 'reel', 'articlevideo']) assert.match(sb.innerHTML, new RegExp('data-k="' + k + '"'));
+  assert.ok(!/pr-off/.test(sb.innerHTML), 'vidéo et article vidéo ouverts à une initiative');
+  ({ sandbox, sb } = monter('utilisateur'));
+  await sandbox.window.MMods.publierRapide.ouvrir();
+  assert.equal((sb.innerHTML.match(/pr-off/g) || []).length, 2, 'vidéo et article vidéo désactivés');
+  assert.match(sb.innerHTML, /publiez un Réel/);
+});
+
+test('P6 règles de saisie : légende exigée (photo, vidéo), titre + texte (article), adresse vidéo jamais fournie par le client', () => {
+  const j = lire('assets/m-publier-rapide.js');
+  assert.ok(j.includes("!(fichier && $('#pr-leg').value.trim())"), 'photo : légende exigée');
+  assert.ok(j.includes('fichier && diag && diag.ok && texteOk()'), 'vidéo : fichier contrôlé + texte exigés');
+  assert.ok(j.includes("$('#pr-titre').value.trim().length >= 3 && $('#pr-texte').value.trim().length >= 30"), 'article : titre + texte');
+  assert.ok(j.includes('video_direct: preuve'));
+  assert.ok(j.includes("pub_type: 'article_video', article_titre"));
+  assert.ok(!/media_url:\s*(env|pret)/.test(j) && !/reel:\s*true/.test(j), 'le client ne fournit ni adresse vidéo ni marqueur reel');
+  assert.ok(j.includes('window.ReelsCreer.ouvrir'));
+  assert.ok(j.includes("usage: 'evenement'"));
+  assert.ok(j.includes('envPret'), 'une vidéo déjà envoyée n’est pas renvoyée après un refus de publication');
+});
+
+test('P7 serveur : video_direct vérifié (guid + jeton + état prêt), refusé à l\'Utilisateur, sans doublon', () => {
+  const s = lire('server/index.js');
+  const i = s.indexOf('body.video_direct.guid');
+  assert.ok(i > 0, 'branche video_direct absente');
+  const bloc = s.slice(i - 400, i + 3200);
+  assert.match(bloc, /user\.role \|\| ""\) === "utilisateur"\) return sendJSON\(res, 403/);
+  assert.match(bloc, /R\.guidValide\(body\.video_direct\.guid\) \|\| !R\.jetonValide\(user\.id/);
+  assert.match(bloc, /R\.etatVideo\(body\.video_direct\.guid, R\.SPEC_EVENEMENT\)/);
+  assert.match(bloc, /etatV\.etat !== "pret"/);
+  assert.match(bloc, /SEC\.rateLimit\(`fil-video-directe/);
+  assert.match(bloc, /Cette vidéo est déjà publiée/);
+  assert.match(s, /\(reelVerifie \|\| videoDirecteVerifiee\) \? null : validerMediasUtilisateur/);
+});
+
+test('P8 compositeur historique : une photo sans légende est refusée côté appareil (le serveur répondait 400)', () => {
+  const s = lire('assets/m.js');
+  assert.match(s, /if \(!texte\) \{ toast\('Ajoutez une courte légende à votre photo\.', true\); return; \}/);
+});
+
+test('P9 article vidéo : titre + texte exigés, vidéo vérifiée, SANS marqueur reel (hors Reels) mais dans le fil et les filtres Articles', () => {
+  const s = lire('server/index.js');
+  const i = s.indexOf('const veutArticleVideo');
+  assert.ok(i > 0);
+  const bloc = s.slice(i, i + 2600);
+  assert.ok(bloc.includes('body.pub_type = "article_video"'));
+  assert.ok(bloc.includes('titreAV.length < 3) return sendJSON(res, 400'));
+  assert.ok(bloc.includes('texteAV.length < 30) return sendJSON(res, 400'));
+  assert.ok(!/reel:\s*true/.test(bloc.slice(0, bloc.indexOf('videoDirecteVerifiee = true'))), 'jamais marqué reel : sinon il quitterait le fil');
+  assert.ok(s.includes("p.pub_type IN ('article','article_video') OR p.type='article') AND (u.is_demo"));
+  assert.ok(lire('server/fil-accueil.js').includes("p.pub_type IN ('article','article_video') OR p.type='article'"));
+  assert.ok(lire('assets/app.js').includes('article_video:"🎬"'));
+});

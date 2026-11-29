@@ -829,6 +829,8 @@
     $('#comp-go').onclick = async () => {
       const texte = $('#comp-texte').value.trim();
       if (!texte && !photoFile) { toast('Écrivez quelque chose ou ajoutez une photo.', true); return; }
+      /* Le serveur refuse une publication sans texte (« Le contenu ne peut pas être vide ») : une photo seule échouait en 400. */
+      if (!texte) { toast('Ajoutez une courte légende à votre photo.', true); return; }
       const go = $('#comp-go'); go.disabled = true; go.textContent = 'Publication…';
       try {
         let mediaUrl = null;
@@ -2341,7 +2343,7 @@
     const el = $('#t-accueil');
     if (S.home.loaded && $('#home-actus', el)) return;
     S.home.loaded = true;
-    el.innerHTML = `${pubSlot('homepage_top')}<div id="home-legal"></div><div id="home-prem-rappel"></div><div id="home-annonce"></div><div id="home-honneur"></div><div id="home-videos"></div>${pubSlot('between_videos')}
+    el.innerHTML = `<div id="home-pubrapide"></div>${pubSlot('homepage_top')}<div id="home-legal"></div><div id="home-prem-rappel"></div><div id="home-annonce"></div><div id="home-honneur"></div><div id="home-videos"></div>${pubSlot('between_videos')}
       <div class="card hero"><div class="pad"><div class="small" style="font-weight:700;color:var(--orange-d)">🌍 Réseau diaspora mondial</div>
         <h2 style="margin:6px 0 8px;font-size:20px;line-height:1.25">Connecter les diasporas, valoriser les talents, accélérer le développement des territoires.</h2>
         <p class="muted small" style="margin:0 0 12px">Des passerelles entre pays d’origine et pays d’accueil, grâce aux compétences, projets, organisations et initiatives portés par les diasporas du monde entier.</p>
@@ -2361,6 +2363,8 @@
         <div class="tags" style="margin:0"><span class="badge">👥 Rassembler les talents</span><span class="badge">🗂️ Organiser les initiatives</span><span class="badge">🚀 Mobiliser pour un impact durable</span></div></div></div>
       <div id="home-actus"></div><div id="home-troph"></div><div id="home-shops"></div>${pubSlot('vitrine_section')}<div id="home-temo"></div><div id="home-part"></div>`;
     loadHome(); legalRappelAccueil(); premiumRappelAccueil();
+    /* Bouton bordeaux « Publier » (2026-11-29) : photo, vidéo, article, Réel — assets/m-publier-rapide.js (chargé après ; il se monte lui-même s'il arrive plus tard). */
+    if (window.MMods && window.MMods.publierRapide) window.MMods.publierRapide.monter($('#home-pubrapide'));
     const promoShareBtn = $('#promo-prem-share');
     if (promoShareBtn) promoShareBtn.onclick = () => partagerLien(location.origin + '/', 'Diaspo’Actif — 3 mois de Premium offerts à toute la diaspora');
     if (window.MMap) { if (S.home.stopMap) S.home.stopMap(); S.home.stopMap = window.MMap.mount($('#home-map')); }

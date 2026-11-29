@@ -1,0 +1,246 @@
+/* ============================================================
+   Diaspo'Actif — Version téléphone : bouton « Publier » de l'accueil (2026-11-29, demande explicite :
+   « un bouton sur l'accueil du téléphone pour publier rapidement des vidéos, des articles, des photos,
+   des réels — couleur bordeaux »).
+   Un seul bouton bordeaux en tête de l'accueil ouvre une feuille à quatre choix :
+     Photo   → photo (prise ou choisie) + légende            → POST /api/fil  (pub_type photo)
+     Vidéo   → vidéo MP4/MOV de 2 min au plus + légende      → envoi direct à Bunny Stream puis POST /api/fil { video_direct }
+     Article vidéo → titre + texte + vidéo de 2 min au plus   → idem, pub_type 'article_video' : dans le fil, JAMAIS dans les Reels (pas de marqueur reel)
+     Article → titre + texte (+ image de couverture)         → POST /api/fil  (pub_type article)
+     Réel    → petite vidéo verticale                        → module existant assets/reels-creer.js (aucune duplication)
+   Mêmes routes et mêmes règles que le site ; le serveur reste maître (un compte Utilisateur ne peut pas ajouter de vidéo
+   à une publication ordinaire : la tuile le dit et propose le Réel, ouvert à tous).
+   Chargé APRÈS m.js : s'appuie uniquement sur window.MApp. m.js pose <div id="home-pubrapide"> en tête de l'accueil
+   et appelle MMods.publierRapide.monter(hôte) ; si ce module arrive après le premier affichage, il monte lui-même le bouton.
+   ============================================================ */
+(function () {
+  'use strict';
+  const A = window.MApp;
+  if (!A) return;
+  const { S, api, toast, needLogin, openSheet, refreshTab } = A;
+  window.MMods = window.MMods || {};
+
+  const $ = (s, r) => (r || document).querySelector(s);
+  const VERSION_REELS = '20261102i';
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /* Pictogrammes (traits, jamais d'émoji — charte « Nuit dorée »). */
+  const SVG = d => `<svg class="pr-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const IC = {
+    plus: SVG('<path d="M12 5v14M5 12h14"/>'),
+    photo: SVG('<path d="M4 8h3l1.6-2.4h6.8L17 8h3v11H4z"/><circle cx="12" cy="13.2" r="3.4"/>'),
+    video: SVG('<rect x="3" y="6" width="13" height="12" rx="2.2"/><path d="M16 10.5l5-3v9l-5-3"/>'),
+    article: SVG('<path d="M6 3.5h9l3.5 3.5v13.5H6z"/><path d="M14.5 3.5V7.5h4M9 12h6.5M9 15.5h6.5M9 9h2.5"/>'),
+    articlevideo: SVG('<path d="M5 3.5h8.5l3 3V12"/><path d="M5 3.5v17h6.5M8 8h4M8 11.5h3"/><rect x="12.5" y="14" width="8" height="6.5" rx="1.4"/><path d="M20.5 16.2l2-1.2v5l-2-1.2" transform="translate(-1 0)"/>'),
+    reel: SVG('<rect x="6.5" y="2.8" width="11" height="18.4" rx="2.6"/><path d="M10.6 9.2l4 2.8-4 2.8z"/>'),
+    retour: SVG('<path d="M15 5l-7 7 7 7"/>'),
+    chevron: SVG('<path d="M9 5l7 7-7 7"/>'),
+  };
+
+  const ROLES_SANS_VIDEO = ['utilisateur'];
+
+  /* ---------- le bouton de l'accueil ---------- */
+  function monter(hote) {
+    if (!hote) return;
+    hote.innerHTML = `<button type="button" class="pr-bouton" id="pr-ouvrir" aria-haspopup="dialog" aria-label="Publier : photo, vidéo, article ou Reel">
+      <span class="pr-pastille">${IC.plus}</span>
+      <span class="pr-textes"><b>Publier</b><small>Photo · Vidéo · Article · Réel</small></span>
+      <span class="pr-fleche">${IC.chevron}</span></button>`;
+    $('#pr-ouvrir', hote).onclick = ouvrir;
+  }
+
+  /* ---------- la feuille ---------- */
+  let fermer = null;
+  const corps = () => $('#sheet .sb');
+  const entete = (titre, retour) => `<div class="pr-tete">${retour ? `<button type="button" class="pr-retour" id="pr-retour" aria-label="Retour">${IC.retour}</button>` : ''}<h2 class="pr-h">${esc(titre)}</h2></div>`;
+  const erreur = msg => { const e = $('#pr-err'); if (e) { e.textContent = msg || ''; e.hidden = !msg; } };
+
+  async function ouvrir() {
+    if (!(await needLogin('Connectez-vous pour publier sur Diaspo’Actif.'))) return;
+    fermer = openSheet('');
+    menu();
+  }
+  function menu() {
+    const role = S.me && S.me.role;
+    const sansVideo = ROLES_SANS_VIDEO.includes(role);
+    corps().innerHTML = `${entete('Que voulez-vous publier ?')}
+      <div class="pr-grille">
+        <button type="button" class="pr-tuile" data-k="photo">${IC.photo}<b>Photo</b><small>Prenez-la ou choisissez-la</small></button>
+        <button type="button" class="pr-tuile ${sansVideo ? 'pr-off' : ''}" data-k="video" ${sansVideo ? 'aria-disabled="true"' : ''}>${IC.video}<b>Vidéo</b><small>${sansVideo ? 'Pas pour ce compte — publiez un Réel' : 'MP4 ou MOV, 2 min au plus'}</small></button>
+        <button type="button" class="pr-tuile" data-k="article">${IC.article}<b>Article</b><small>Un titre, votre texte, une image</small></button>
+        <button type="button" class="pr-tuile" data-k="reel">${IC.reel}<b>Réel</b><small>Petite vidéo verticale</small></button>
+        <button type="button" class="pr-tuile pr-large ${sansVideo ? 'pr-off' : ''}" data-k="articlevideo" ${sansVideo ? 'aria-disabled="true"' : ''}>${IC.articlevideo}<b>Article vidéo</b><small>${sansVideo ? 'Pas pour ce compte — publiez un Réel' : 'Un titre, votre texte et une vidéo de 2 min au plus — dans le fil, pas dans les Reels'}</small></button>
+      </div>
+      <p class="pr-note" id="pr-note" role="status" hidden></p>`;
+    corps().querySelectorAll('.pr-tuile').forEach(b => b.onclick = () => {
+      const k = b.dataset.k;
+      if ((k === 'video' || k === 'articlevideo') && sansVideo) { const n = $('#pr-note'); n.textContent = 'Les comptes Utilisateur ne peuvent pas ajouter de vidéo à une publication : choisissez « Réel », ouvert à tous les comptes.'; n.hidden = false; return; }
+      ({ photo: etapePhoto, video: () => etapeVideo(false), article: etapeArticle, articlevideo: () => etapeVideo(true), reel: lancerReel })[k]();
+    });
+  }
+
+  /* Bas de feuille commun : message d'erreur + bouton bordeaux. */
+  const pied = (libelle) => `<p class="pr-err" id="pr-err" role="alert" hidden></p><button type="button" class="pr-go" id="pr-go" disabled>${esc(libelle)}</button>`;
+  const brancherRetour = () => { const r = $('#pr-retour'); if (r) r.onclick = menu; };
+  function occupe(on, texte) { const g = $('#pr-go'); if (!g) return; g.disabled = !!on; if (texte) g.dataset.txt = g.dataset.txt || g.textContent; g.textContent = on ? texte : (g.dataset.txt || g.textContent); }
+
+  async function publierFil(charge) {
+    const r = await api('/api/fil', { method: 'POST', body: charge });
+    return r;
+  }
+  function succes(msg) { if (fermer) fermer(); toast(msg || 'Publié ✓'); refreshTab('accueil'); }
+
+  /* ---------- PHOTO ---------- */
+  function etapePhoto() {
+    let fichier = null;
+    corps().innerHTML = `${entete('Publier une photo', true)}
+      <label class="pr-choix" for="pr-fichier">${IC.photo}<span>Prendre ou choisir une photo</span></label>
+      <input type="file" id="pr-fichier" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+      <div id="pr-apercu" class="pr-apercu" hidden></div>
+      <label class="pr-lab" for="pr-leg">Légende</label>
+      <textarea id="pr-leg" class="pr-champ" rows="3" maxlength="600" placeholder="Dites-en un mot…"></textarea>
+      ${pied('Publier la photo')}`;
+    brancherRetour();
+    const maj = () => { $('#pr-go').disabled = !(fichier && $('#pr-leg').value.trim()); };
+    $('#pr-leg').oninput = maj;
+    $('#pr-fichier').onchange = e => {
+      const f = e.target.files[0]; if (!f) return;
+      if (f.size > 10 * 1024 * 1024) { erreur('Photo trop lourde (10 Mo au plus).'); e.target.value = ''; return; }
+      erreur(''); fichier = f;
+      const url = URL.createObjectURL(f); const ap = $('#pr-apercu');
+      ap.hidden = false; ap.innerHTML = `<img src="${url}" alt="Aperçu de la photo choisie">`;
+      maj();
+    };
+    $('#pr-go').onclick = async () => {
+      const legende = $('#pr-leg').value.trim();
+      if (!fichier) { erreur('Choisissez une photo.'); return; }
+      if (!legende) { erreur('Ajoutez une courte légende.'); return; }
+      occupe(true, 'Publication…'); erreur('');
+      try {
+        if (typeof uploadMedia !== 'function') throw new Error('Envoi de photo indisponible pour le moment.');
+        const url = await uploadMedia(fichier, 'post');
+        if (!url) throw new Error('La photo n’a pas pu être envoyée. Réessayez.');
+        await publierFil({ contenu: legende, pub_type: 'photo', media_url: url, medias: [{ type: 'image', url }], visibilite: 'public', categorie: 'Publication' });
+        succes('Photo publiée ✓');
+      } catch (e) { erreur(e.message || 'Publication impossible.'); occupe(false); maj(); }
+    };
+  }
+
+  /* ---------- ARTICLE ---------- */
+  function etapeArticle() {
+    let couverture = null;
+    corps().innerHTML = `${entete('Publier un article', true)}
+      <label class="pr-lab" for="pr-titre">Titre</label>
+      <input type="text" id="pr-titre" class="pr-champ" maxlength="150" placeholder="Le titre de votre article" autocomplete="off">
+      <label class="pr-lab" for="pr-texte">Texte</label>
+      <textarea id="pr-texte" class="pr-champ" rows="8" maxlength="6000" placeholder="Écrivez votre article…"></textarea>
+      <label class="pr-choix pr-choix-s" for="pr-couv">${IC.photo}<span>Ajouter une image de couverture (facultatif)</span></label>
+      <input type="file" id="pr-couv" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+      <div id="pr-apercu" class="pr-apercu" hidden></div>
+      ${pied('Publier l’article')}`;
+    brancherRetour();
+    const maj = () => { $('#pr-go').disabled = !($('#pr-titre').value.trim().length >= 3 && $('#pr-texte').value.trim().length >= 30); };
+    $('#pr-titre').oninput = maj; $('#pr-texte').oninput = maj;
+    $('#pr-couv').onchange = e => {
+      const f = e.target.files[0]; if (!f) return;
+      if (f.size > 10 * 1024 * 1024) { erreur('Image trop lourde (10 Mo au plus).'); e.target.value = ''; return; }
+      erreur(''); couverture = f; const ap = $('#pr-apercu'); ap.hidden = false; ap.innerHTML = `<img src="${URL.createObjectURL(f)}" alt="Aperçu de la couverture">`;
+    };
+    $('#pr-go').onclick = async () => {
+      const titre = $('#pr-titre').value.trim(), texte = $('#pr-texte').value.trim();
+      if (titre.length < 3) { erreur('Ajoutez un titre.'); return; }
+      if (texte.length < 30) { erreur('Votre texte est un peu court (30 caractères au moins).'); return; }
+      occupe(true, 'Publication…'); erreur('');
+      try {
+        let url = null;
+        if (couverture) { if (typeof uploadMedia !== 'function') throw new Error('Envoi d’image indisponible pour le moment.'); url = await uploadMedia(couverture, 'post'); if (!url) throw new Error('L’image n’a pas pu être envoyée. Réessayez.'); }
+        await publierFil({ pub_type: 'article', article_titre: titre, article_contenu: texte, contenu: texte.slice(0, 300), media_url: url, medias: url ? [{ type: 'image', url }] : [], visibilite: 'public', categorie: 'Article' });
+        succes('Article publié ✓');
+      } catch (e) { erreur(e.message || 'Publication impossible.'); occupe(false); maj(); }
+    };
+  }
+
+  /* ---------- VIDÉO (envoi direct à Bunny Stream : la limite de 4,5 Mo des fonctions Vercel interdit de passer par le serveur) ---------- */
+  function chargerScript(src, testeur) {
+    if (testeur()) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script'); s.src = src; s.onload = resolve;
+      s.onerror = () => reject(new Error('Le module d’envoi des vidéos ne s’est pas chargé. Vérifiez votre connexion et réessayez.'));
+      document.head.appendChild(s);
+    });
+  }
+  /* Vidéo ordinaire (légende) ou ARTICLE VIDÉO (titre + texte) : même envoi direct, même vérification serveur. Si l'envoi a réussi mais
+     que la publication est refusée (texte trop court…), la vidéo reste prête : « Publier » repart sans renvoyer le fichier. */
+  function etapeVideo(article) {
+    let fichier = null, diag = null, envPret = null;
+    const champs = article
+      ? `<label class="pr-lab" for="pr-titre">Titre</label>
+      <input type="text" id="pr-titre" class="pr-champ" maxlength="150" placeholder="Le titre de votre article vidéo" autocomplete="off">
+      <label class="pr-lab" for="pr-texte">Texte</label>
+      <textarea id="pr-texte" class="pr-champ" rows="6" maxlength="6000" placeholder="Écrivez votre article…"></textarea>`
+      : `<label class="pr-lab" for="pr-leg">Légende</label>
+      <textarea id="pr-leg" class="pr-champ" rows="3" maxlength="600" placeholder="Présentez votre vidéo…"></textarea>`;
+    corps().innerHTML = `${entete(article ? 'Publier un article vidéo' : 'Publier une vidéo', true)}
+      <label class="pr-choix" for="pr-fichier">${IC.video}<span>Choisir une vidéo (MP4 ou MOV, 2 min au plus)</span></label>
+      <input type="file" id="pr-fichier" accept="video/mp4,video/quicktime,.mp4,.mov" hidden>
+      <div id="pr-apercu" class="pr-apercu" hidden></div>
+      <p class="pr-info" id="pr-info" hidden></p>
+      ${champs}
+      <div class="pr-prog" id="pr-prog" hidden><div class="pr-prog-b"><i id="pr-prog-i"></i></div><span id="pr-prog-t" role="status"></span></div>
+      ${pied(article ? 'Publier l’article vidéo' : 'Publier la vidéo')}`;
+    brancherRetour();
+    const texteOk = () => article
+      ? ($('#pr-titre').value.trim().length >= 3 && $('#pr-texte').value.trim().length >= 30)
+      : !!$('#pr-leg').value.trim();
+    const maj = () => { $('#pr-go').disabled = !(fichier && diag && diag.ok && texteOk()); };
+    (article ? ['#pr-titre', '#pr-texte'] : ['#pr-leg']).forEach(s => { $(s).oninput = maj; });
+    const progres = (pct, txt) => { $('#pr-prog').hidden = false; $('#pr-prog-i').style.width = Math.max(0, Math.min(100, pct)) + '%'; $('#pr-prog-t').textContent = txt; };
+    $('#pr-fichier').onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      erreur(''); fichier = null; diag = null; envPret = null; maj();
+      try {
+        await chargerScript('/assets/reels-upload.js?v=' + VERSION_REELS, () => !!window.ReelsUpload);
+        const d = await ReelsUpload.inspecter(f, 'evenement');
+        if (!d.ok) { erreur(d.erreur || 'Cette vidéo ne peut pas être publiée.'); e.target.value = ''; return; }
+        fichier = f; diag = d;
+        const ap = $('#pr-apercu'); ap.hidden = false; ap.innerHTML = `<video src="${URL.createObjectURL(f)}#t=0.3" controls playsinline preload="metadata"></video>`;
+        const inf = $('#pr-info'); const lignes = [d.duree ? Math.round(d.duree) + ' s' : ''].concat(d.avertissements || []).filter(Boolean);
+        inf.hidden = !lignes.length; inf.textContent = lignes.join(' · ');
+        maj();
+      } catch (err) { erreur(err.message || 'Impossible de lire cette vidéo.'); }
+    };
+    $('#pr-go').onclick = async () => {
+      if (!fichier) { erreur('Choisissez une vidéo.'); return; }
+      if (!texteOk()) { erreur(article ? 'Ajoutez un titre et un texte (30 caractères au moins).' : 'Ajoutez une courte légende.'); return; }
+      occupe(true, envPret ? 'Publication…' : 'Envoi…'); erreur('');
+      try {
+        if (!envPret) {
+          const nom = (article ? $('#pr-titre').value : $('#pr-leg').value).trim().slice(0, 80);
+          const env = await ReelsUpload.envoyer(fichier, { usage: 'evenement', titre: nom, onProgress: p => progres(p * 0.9, 'Envoi de la vidéo… ' + p + ' %') });
+          progres(92, 'Préparation de la vidéo…');
+          await ReelsUpload.attendrePret(env.guid, env.jeton, { usage: 'evenement', onEtat: s => progres(92 + Math.min(7, (s.progression || 0) * 0.07), 'Préparation de la vidéo…') });
+          envPret = env;
+        }
+        progres(100, 'Publication…');
+        const preuve = { guid: envPret.guid, jeton: envPret.jeton };
+        await publierFil(article
+          ? { video_direct: preuve, pub_type: 'article_video', article_titre: $('#pr-titre').value.trim(), article_contenu: $('#pr-texte').value.trim(), visibilite: 'public' }
+          : { video_direct: preuve, contenu: $('#pr-leg').value.trim(), pub_type: 'video', visibilite: 'public' });
+        succes(article ? 'Article vidéo publié ✓' : 'Vidéo publiée ✓');
+      } catch (e) {
+        erreur(e.message || 'Publication impossible.');
+        $('#pr-prog').hidden = true; occupe(false); maj();
+      }
+    };
+  }
+
+  /* ---------- RÉEL : le module existant ---------- */
+  function lancerReel() {
+    const go = () => { if (fermer) fermer(); window.ReelsCreer.ouvrir({ onPublie: () => refreshTab('accueil') }); };
+    chargerScript('/assets/reels-creer.js?v=' + VERSION_REELS, () => !!window.ReelsCreer).then(go).catch(e => toast(e.message || 'Impossible d’ouvrir la création pour le moment.', true));
+  }
+
+  window.MMods.publierRapide = { monter, ouvrir };
+  const hote = document.getElementById('home-pubrapide');
+  if (hote && !hote.firstChild) monter(hote);
+})();

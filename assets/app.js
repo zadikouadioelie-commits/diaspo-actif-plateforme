@@ -4863,7 +4863,7 @@ async function initFilActualite(){
   if(window.Posts) return;
 
   const CATS = ["Diaspora","Entrepreneuriat","Investissement","Culture","Initiatives citoyennes","Formation","Santé","Technologie","Agriculture","Autre"];
-  const TYPE_ICONS = { texte:"📝", article:"📰", photo:"📷", video:"🎥" };
+  const TYPE_ICONS = { texte:"📝", article:"📰", photo:"📷", video:"🎥", article_video:"🎬" };
   let posts = [];
   let currentFilter = "Tous";
   let me = null;
@@ -5368,7 +5368,7 @@ async function initFilActualite(){
     const bioHtml   = !compact && prof.bio
       ? `<div class="fp-bio-snippet">${escH(prof.bio.slice(0,100))}${prof.bio.length>100?"…":""}</div>` : "";
     const typeIcon  = TYPE_ICONS[p.pub_type||p.type] || "📝";
-    const typeLabel = escH(p.pub_type||p.type||"Publication");
+    const typeLabel = escH((p.pub_type||p.type||"Publication") === "article_video" ? "article vidéo" : (p.pub_type||p.type||"Publication"));
 
     return { banner, avHtml, locHtml, origHtml, titreHtml, bioHtml, nom, typeIcon, typeLabel };
   }

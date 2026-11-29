@@ -15792,6 +15792,45 @@ route("POST", "/api/fil", async (req, res, params, body) => {
     reelVerifie = true;
   }
 
+  /* VIDÉO « PUBLIER RAPIDE » du téléphone (2026-11-29, demande explicite : bouton bordeaux « Publier » sur l'accueil).
+     Même principe que le Reel : la vidéo (≤ 2 min, usage « evenement ») part directement chez Bunny Stream ; le navigateur ne donne
+     que la preuve de l'envoi (guid + jeton). Le serveur vérifie que la vidéo est prête et construit lui-même le média — la règle
+     « un compte Utilisateur ne peut pas ajouter de vidéo à une publication ordinaire » reste donc intacte : ce chemin est réservé
+     aux comptes autorisés à publier une vidéo (tous sauf « utilisateur »), la vidéo d'un Utilisateur passe par le Reel. */
+  let videoDirecteVerifiee = false;
+  if (!reelVerifie && body && body.video_direct && body.video_direct.guid) {
+    const R = require("./reels-upload");
+    if (String(user.role || "") === "utilisateur") return sendJSON(res, 403, { error: "Les comptes Utilisateur ne peuvent pas ajouter de vidéo à une publication : publiez un Réel." });
+    if (!R.actif()) return sendJSON(res, 503, { error: "L’envoi de vidéos n’est pas encore activé." });
+    if (!R.guidValide(body.video_direct.guid) || !R.jetonValide(user.id, body.video_direct.guid, body.video_direct.jeton)) return sendJSON(res, 403, { error: "Envoi de vidéo inconnu." });
+    const limV = SEC.rateLimit(`fil-video-directe:${user.id}`, 10, 3600000);
+    if (!limV.allowed) return sendJSON(res, 429, { error: "Trop de vidéos publiées en peu de temps. Réessayez dans un moment." });
+    const dejaV = await db.prepare("SELECT id FROM fil_posts WHERE auteur_id=? AND medias LIKE ?").get(user.id, `%${body.video_direct.guid}%`);
+    if (dejaV) return sendJSON(res, 409, { error: "Cette vidéo est déjà publiée.", post_id: Number(dejaV.id) });
+    let etatV;
+    try { etatV = await R.etatVideo(body.video_direct.guid, R.SPEC_EVENEMENT); }
+    catch (e) { return sendJSON(res, 502, SEC.safeError(e, "fil video directe")); }
+    if (!etatV || etatV.etat !== "pret") return sendJSON(res, 409, { error: etatV && etatV.erreur ? etatV.erreur : "Votre vidéo n’est pas encore prête. Patientez quelques instants puis réessayez.", etat: etatV && etatV.etat });
+    const veutArticleVideo = body.pub_type === "article_video";
+    body.pub_type = "video"; body.visibilite = "public"; body.statut = "publie";
+    body.medias = [{ type: "video", url: etatV.urls.mp4, poster: etatV.urls.miniature, hls: etatV.urls.hls, apercu: etatV.urls.apercu, guid: etatV.guid, duree: etatV.duree, largeur: etatV.largeur, hauteur: etatV.hauteur }];
+    body.media_url = null; body.video_duree = Math.round(etatV.duree) || null;
+    body.categorie = body.categorie || "Vidéo";
+    body.contenu = String(body.contenu || "").trim().slice(0, 600);
+    /* ARTICLE VIDÉO (2026-11-29, demande explicite : « un nouveau type de publication, article vidéo — vidéos de 2 minutes au plus,
+       pas dans les Reels, mais dans le fil d'actualité »). Même vidéo vérifiée que ci-dessus (durée réelle ≤ 2 min mesurée par Bunny,
+       SPEC_EVENEMENT) mais sans le marqueur « reel » : la publication reste donc hors des Reels et entre dans le fil. Un titre et un
+       texte sont obligatoires ; le texte complet est stocké comme contenu (le fil et le site l'affichent tel quel) et dans article_contenu. */
+    if (veutArticleVideo) {
+      const titreAV = String(body.article_titre || "").trim().slice(0, 150), texteAV = String(body.article_contenu || "").trim().slice(0, 6000);
+      if (titreAV.length < 3) return sendJSON(res, 400, { error: "Ajoutez un titre à votre article vidéo." });
+      if (texteAV.length < 30) return sendJSON(res, 400, { error: "Le texte de votre article vidéo est trop court (30 caractères au moins)." });
+      body.pub_type = "article_video"; body.article_titre = titreAV; body.article_contenu = texteAV;
+      body.titre = SEC.sanitizeInlineHtml(titreAV); body.contenu = texteAV; body.categorie = "Article vidéo";
+    }
+    videoDirecteVerifiee = true;
+  }
+
   const pub_type = body.pub_type || "texte";
   /* Texte enrichi : le HTML est nettoyé ici (jamais confiance au client) et le texte simple en est déduit. */
   const contenuHtmlSaisi = typeof body.contenu_html === "string" ? SEC.sanitizeRichHtml(body.contenu_html).slice(0, 60000) : "";
@@ -15820,7 +15859,7 @@ route("POST", "/api/fil", async (req, res, params, body) => {
     if (!contenu && !article_titre && !titrePlainSaisi) return sendJSON(res, 400, { error: "Le contenu ne peut pas être vide." });
   }
 
-  const erreurMedias = reelVerifie ? null : validerMediasUtilisateur(user, medias, pub_type);
+  const erreurMedias = (reelVerifie || videoDirecteVerifiee) ? null : validerMediasUtilisateur(user, medias, pub_type);
   if (erreurMedias) return sendJSON(res, 403, { error: erreurMedias });
 
   // Extraire automatiquement les hashtags du contenu
@@ -29197,10 +29236,10 @@ route("GET", "/api/fil", async (req, res, params, body, query) => {
   if (mode === "articles") {
     const posts = await db.prepare(`
       SELECT p.* FROM fil_posts p JOIN users u ON u.id=p.auteur_id
-      WHERE (p.pub_type='article' OR p.type='article') AND (u.is_demo IS NULL OR u.is_demo=FALSE)${catClause}
+      WHERE (p.pub_type IN ('article','article_video') OR p.type='article') AND (u.is_demo IS NULL OR u.is_demo=FALSE)${catClause}
       ORDER BY p.created_at DESC LIMIT ? OFFSET ?
     `).all(...catArgs, limit, offset);
-    const _totalArt = await db.prepare(`SELECT COUNT(*) AS n FROM fil_posts p JOIN users u ON u.id=p.auteur_id WHERE (p.pub_type='article' OR p.type='article') AND (u.is_demo IS NULL OR u.is_demo=FALSE)${catClause}`).get(...catArgs);
+    const _totalArt = await db.prepare(`SELECT COUNT(*) AS n FROM fil_posts p JOIN users u ON u.id=p.auteur_id WHERE (p.pub_type IN ('article','article_video') OR p.type='article') AND (u.is_demo IS NULL OR u.is_demo=FALSE)${catClause}`).get(...catArgs);
     const total = _totalArt ? _totalArt.n : 0;
     return sendJSON(res, 200, { posts: await Promise.all(posts.map(async p => ({ ...await enrichPost(p, cu), source: "article" }))), total, page, pages: Math.ceil(total/limit), mode });
   }

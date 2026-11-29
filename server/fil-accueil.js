@@ -112,7 +112,7 @@ function register({ route, db, sendJSON, getCurrentUser, enrichPost, filMediasDu
         if (cu) baseArgs.push(cu.id);
       }
       if (categorie) { conds.push('p.categorie=?'); baseArgs.push(categorie); }
-      if (filtre === 'articles') conds.push("(p.pub_type='article' OR p.type='article')");
+      if (filtre === 'articles') conds.push("(p.pub_type IN ('article','article_video') OR p.type='article')");   /* l'article vidéo (2026-11-29) est aussi un article */
       if (filtre === 'evenements') conds.push(SQL_EVENEMENT);
       if (filtre === 'abonnements') {
         const suivis = (await db.prepare('SELECT followed_id FROM user_follows WHERE follower_id=?').all(cu.id)).map(r => Number(r.followed_id));
