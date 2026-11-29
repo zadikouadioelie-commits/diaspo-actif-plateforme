@@ -23929,6 +23929,21 @@ async function urlApercuPost(p, base) {
   } catch (_) { /* repli ci-dessous */ }
   return defaut;
 }
+/* Image d'aperçu 1200×630 faite à partir de l'image brute d'une vidéo (2026-11-29, capture à l'appui : la vidéo d'un Réel est souvent petite au milieu d'un grand
+   cadre noir vertical — l'aperçu WhatsApp montrait alors un grand rectangle noir). On retire le noir autour du contenu, puis on le pose, entier, sur un fond
+   flou et assombri tiré de la même image : l'aperçu est lisible, plein, sans bande noire. Si le recadrage échoue ou ne laisse presque rien : image brute. */
+async function composerApercuVideo(buf) {
+  const sharp = require("sharp");
+  const W = 1200, H = 630;
+  let contenu = buf;
+  try {
+    const t = await sharp(buf).rotate().trim({ threshold: 22 }).toBuffer({ resolveWithObject: true });
+    if (t.info.width >= 120 && t.info.height >= 120) contenu = t.data;
+  } catch (_) { contenu = buf; }
+  const fond = await sharp(contenu).resize(W, H, { fit: "cover" }).blur(30).modulate({ brightness: 0.55 }).toBuffer();
+  const avant = await sharp(contenu).resize(W, H, { fit: "inside", withoutEnlargement: false }).toBuffer();
+  return sharp(fond).composite([{ input: avant, gravity: "center" }]).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
+}
 route("GET", "/api/fil/:id/apercu.jpg", async (req, res, params) => {
   const base = "https://diaspoactif.com";
   const repli = () => { res.writeHead(302, { Location: `${base}/assets/og-image.png`, "Cache-Control": "public, max-age=300" }); res.end(); };
@@ -23940,9 +23955,11 @@ route("GET", "/api/fil/:id/apercu.jpg", async (req, res, params) => {
     if (!raw || !hote || hoteRaw !== hote) return repli();   /* uniquement l'hébergeur vidéo configuré : pas un relais vers n'importe quelle adresse */
     const r = await fetch(raw, { headers: { Referer: base + "/" } });
     if (!r.ok) return repli();
-    const buf = Buffer.from(await r.arrayBuffer());
-    if (!buf.length || buf.length > 3 * 1024 * 1024) return repli();
-    res.writeHead(200, { "Content-Type": r.headers.get("content-type") || "image/jpeg", "Cache-Control": "public, max-age=3600", "Content-Length": buf.length });
+    let buf = Buffer.from(await r.arrayBuffer());
+    if (!buf.length || buf.length > 6 * 1024 * 1024) return repli();
+    let type = r.headers.get("content-type") || "image/jpeg";
+    try { buf = await composerApercuVideo(buf); type = "image/jpeg"; } catch (e) { console.error("[apercu-post compose]", e.message); }
+    res.writeHead(200, { "Content-Type": type, "Cache-Control": "public, max-age=3600", "Content-Length": buf.length });
     res.end(buf);
   } catch (e) { console.error("[apercu-post]", e.message); repli(); }
 });
@@ -36801,6 +36818,67 @@ ${jsonLd}
           }
         }
       } catch (e) { console.error('[apercu-lien]', e.message); }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate' });
+      res.end(html);
+      return;
+    } catch (e) {
+      console.error('[SEO ' + pathname + ']', e.message);
+      res.writeHead(500, { 'Content-Type': 'text/plain' });
+      res.end('Erreur serveur.');
+      return;
+    }
+  }
+
+  /* Aperçu des liens d'une initiative (initiative.html?id=), d'une collectivité (profil-collectivite.html?id=) et d'une cagnotte (cagnotte.html?slug=)
+     (2026-11-29, demande explicite : « quand je partage une initiative, une information, un événement, une vidéo, je veux la miniature de l'élément, pas
+     l'affiche de la plateforme »). Même mécanique que evenements.html : les trois pages sont servies depuis initiative-app.html, profil-collectivite-app.html,
+     cagnotte-app.html (un fichier physique de ce nom serait servi tel quel par Vercel, sans passer ici ; le rewrite de vercel.json fait le reste, l'adresse
+     publique ne change pas). Lecture seule, repli silencieux sur les balises génériques si l'élément est introuvable, masqué, privé ou non publié. */
+  if (pathname === '/initiative.html' || pathname === '/profil-collectivite.html' || pathname === '/cagnotte.html') {
+    const fichierApp = pathname === '/initiative.html' ? 'initiative-app.html' : pathname === '/profil-collectivite.html' ? 'profil-collectivite-app.html' : 'cagnotte-app.html';
+    try {
+      let html = await fs.promises.readFile(path.join(ROOT, fichierApp), 'utf8');
+      try {
+        const base = 'https://diaspoactif.com';
+        const brut = s => String(s == null ? '' : s).replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\*\*|__|`/g, '').replace(/\s+/g, ' ').trim();
+        const imageAbs = v => { const s = String(v || ''); return /^https?:\/\//i.test(s) ? s : (/^\/[^\/]/.test(s) ? base + s : null); };
+        let meta = null;
+        if (pathname === '/initiative.html' && parsed.query.id) {
+          const ini = await getInitiativeByIdOrSlug(String(parsed.query.id), "id, nom, description, mission, logo_url, vitrine_banniere_url, owner_user_id");
+          const prop = ini && ini.owner_user_id ? await db.prepare("SELECT photo_url, compte_masque FROM users WHERE id=?").get(ini.owner_user_id) : null;
+          if (ini && !(prop && Number(prop.compte_masque) === 1)) {
+            meta = {
+              titre: `${ini.nom} — Diaspo'Actif`,
+              description: (brut(ini.description || ini.mission) || `Découvrez ${ini.nom} sur Diaspo'Actif, la plateforme de la diaspora.`).slice(0, 200),
+              image: imageAbs(ini.vitrine_banniere_url) || imageAbs(ini.logo_url) || imageAbs(prop && prop.photo_url),
+              url: `${base}/initiative.html?id=${encodeURIComponent(parsed.query.id)}`,
+            };
+          }
+        } else if (pathname === '/profil-collectivite.html' && parsed.query.id) {
+          const c = await db.prepare("SELECT id, nom, nom_institution, bio, logo_url, photo_url, banner_url, compte_masque FROM users WHERE id=? AND role='collectivite'").get(parsed.query.id);
+          if (c && Number(c.compte_masque) !== 1) {
+            const nom = c.nom_institution || c.nom;
+            meta = {
+              titre: `${nom} — Diaspo'Actif`,
+              description: (brut(c.bio) || `Découvrez ${nom} sur Diaspo'Actif, la plateforme de la diaspora.`).slice(0, 200),
+              image: imageAbs(c.banner_url) || imageAbs(c.logo_url) || imageAbs(c.photo_url),
+              url: `${base}/profil-collectivite.html?id=${c.id}`,
+            };
+          }
+        } else if (pathname === '/cagnotte.html' && parsed.query.slug) {
+          const g = await db.prepare("SELECT slug, titre, description, image_url, owner_user_id, est_publiee, visibilite FROM cagnottes WHERE slug=?").get(String(parsed.query.slug));
+          if (g && g.est_publiee && g.visibilite !== 'privee') {
+            const prop = await db.prepare("SELECT photo_url FROM users WHERE id=?").get(g.owner_user_id);
+            meta = {
+              titre: `${g.titre} — Cagnotte | Diaspo'Actif`,
+              description: brut(g.description).slice(0, 200) || "Soutenez cette cagnotte sur Diaspo'Actif.",
+              image: imageAbs(g.image_url) || imageAbs(prop && prop.photo_url),
+              url: `${base}/cagnotte.html?slug=${encodeURIComponent(g.slug)}`,
+            };
+          }
+        }
+        if (meta) html = apercuLien(html, { ...meta, image: meta.image || `${base}/assets/og-image.png` });
+      } catch (e) { console.error('[apercu-lien ' + pathname + ']', e.message); }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate' });
       res.end(html);
       return;

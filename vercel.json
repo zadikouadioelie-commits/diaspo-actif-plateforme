@@ -46,7 +46,10 @@
     { "source": "/evenements.html", "destination": "/api/index" },
     { "source": "/videos-tutoriels.html", "destination": "/api/index" },
     { "source": "/fil-actualite.html", "destination": "/api/index" },
-    { "source": "/compte-rendu.html", "destination": "/api/index" }
+    { "source": "/compte-rendu.html", "destination": "/api/index" },
+    { "source": "/initiative.html", "destination": "/api/index" },
+    { "source": "/profil-collectivite.html", "destination": "/api/index" },
+    { "source": "/cagnotte.html", "destination": "/api/index" }
   ],
   "headers": [
     {

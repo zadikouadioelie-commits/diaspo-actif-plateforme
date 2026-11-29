@@ -4,7 +4,7 @@
    personne choisisse elle-même son image ; si elle manque, en créer une automatiquement en prenant un passage de la vidéo »).
 
    MiniatureVideo.monter(hote, fichierVideo) → { obtenir() , detruire() }
-     • affiche une miniature PRISE AUTOMATIQUEMENT dans la vidéo (image à 20 % de la durée), un curseur pour choisir un autre passage,
+     • affiche une miniature PRISE AUTOMATIQUEMENT dans la vidéo (la plus parlante parmi 5 images prises à 10, 25, 40, 55 et 70 % de la durée), un curseur pour choisir un autre passage,
        et un bouton pour envoyer SA propre image (photo, affiche…) ;
      • obtenir() envoie l'image retenue (si besoin) et renvoie son adresse, ou null : la publication part alors sans miniature perso et
        l'hébergeur vidéo fournit la sienne (il en génère une pour chaque vidéo) — la miniature ne bloque donc jamais la publication.
@@ -33,29 +33,49 @@
     document.head.appendChild(s);
   }
 
-  /* Image JPEG prise dans la vidéo à l'instant t (secondes). null si l'appareil ne sait pas la décoder. */
+  /* Image JPEG prise dans la vidéo. Avec t (secondes) : l'image exacte à cet instant. Sans t : plusieurs images candidates (10, 25, 40, 55, 70 % de la durée)
+     et on garde la plus « parlante » — ni noire ni uniforme (2026-11-29 : une capture à un instant fixe tombait souvent sur un écran noir ou un titre).
+     null si l'appareil ne sait pas décoder la vidéo. */
+  function note(c) {
+    try {
+      var p = document.createElement('canvas'); p.width = 48; p.height = 48;
+      var x = p.getContext('2d'); x.drawImage(c, 0, 0, 48, 48);
+      var d = x.getImageData(0, 0, 48, 48).data, n = d.length / 4, m = 0, i, l;
+      for (i = 0; i < d.length; i += 4) m += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      m /= n;
+      var v = 0; for (i = 0; i < d.length; i += 4) { l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; v += (l - m) * (l - m); }
+      var ecart = Math.sqrt(v / n);
+      return ecart * (m < 25 ? 0.25 : (m > 235 ? 0.4 : 1));   /* écran presque noir ou blanc : fortement pénalisé */
+    } catch (e) { return 0; }
+  }
   function capturer(fichier, t) {
     return new Promise(function (resolve) {
-      var url = null, v = document.createElement('video'), fini = false, minuteur = null;
+      var url = null, v = document.createElement('video'), fini = false, minuteur = null, cibles = [], k = 0, meilleur = null, meilleurNote = -1;
       function fin(blob) { if (fini) return; fini = true; clearTimeout(minuteur); try { if (url) URL.revokeObjectURL(url); } catch (e) { /* ignoré */ } v.removeAttribute('src'); try { v.load(); } catch (e) { /* ignoré */ } resolve(blob || null); }
       try { url = URL.createObjectURL(fichier); } catch (e) { return resolve(null); }
       v.muted = true; v.playsInline = true; v.preload = 'auto'; v.setAttribute('playsinline', ''); v.crossOrigin = 'anonymous';
-      minuteur = setTimeout(function () { fin(null); }, 10000);
-      v.onerror = function () { fin(null); };
+      minuteur = setTimeout(function () { fin(meilleur); }, 15000);
+      v.onerror = function () { fin(meilleur); };
+      function aller() { try { v.currentTime = cibles[k]; } catch (e) { fin(meilleur); } }
       v.onloadedmetadata = function () {
-        var d = v.duration;
-        var cible = (typeof t === 'number') ? t : (isFinite(d) && d > 0 ? d * 0.2 : 0.5);
-        if (isFinite(d) && d > 0) cible = Math.min(Math.max(cible, 0), Math.max(d - 0.1, 0));
-        try { v.currentTime = cible; } catch (e) { fin(null); }
+        var d = v.duration, ok = isFinite(d) && d > 0;
+        if (typeof t === 'number') cibles = [ok ? Math.min(Math.max(t, 0), Math.max(d - 0.1, 0)) : Math.max(t, 0)];
+        else if (ok) cibles = [0.1, 0.25, 0.4, 0.55, 0.7].map(function (f) { return Math.min(d * f, Math.max(d - 0.1, 0)); });
+        else cibles = [0.5];
+        aller();
       };
       v.onseeked = function () {
         try {
-          var w = v.videoWidth, h = v.videoHeight; if (!w || !h) return fin(null);
-          var k = Math.min(1, LARGEUR_MAX / w), c = document.createElement('canvas');
-          c.width = Math.round(w * k); c.height = Math.round(h * k);
+          var w = v.videoWidth, h = v.videoHeight; if (!w || !h) return fin(meilleur);
+          var q = Math.min(1, LARGEUR_MAX / w), c = document.createElement('canvas');
+          c.width = Math.round(w * q); c.height = Math.round(h * q);
           c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-          c.toBlob(function (b) { fin(b); }, 'image/jpeg', QUALITE);
-        } catch (e) { fin(null); }
+          var sc = cibles.length > 1 ? note(c) : 1, suite = ++k < cibles.length;
+          if (sc > meilleurNote) {
+            meilleurNote = sc;
+            c.toBlob(function (b) { if (b) meilleur = b; if (suite) aller(); else fin(meilleur); }, 'image/jpeg', QUALITE);
+          } else if (suite) aller(); else fin(meilleur);
+        } catch (e) { fin(meilleur); }
       };
       v.src = url;
     });

@@ -95,3 +95,39 @@ test('A8 client : module de miniature, branché sur le téléphone et sur les Re
   assert.ok(r.includes('miniature_url: miniatureUrl') && r.includes('id=\\"rc-miniature\\"') || r.includes('rc-miniature'));
   for (const f of ['assets/m.js', 'assets/media-viewer.js', 'assets/profil-accueil.js', 'assets/reels-profil.js']) assert.ok(lire(f).includes('reels-creer.js?v=20261129a'), f);
 });
+
+test('A9 le relais fabrique une image 1200×630 sans bande noire à partir de l\'image brute de la vidéo (vidéo petite dans un grand cadre noir vertical)', async () => {
+  const sharp = require('sharp');
+  const a = SRC.indexOf('async function composerApercuVideo'), b = SRC.indexOf('route("GET", "/api/fil/:id/apercu.jpg"');
+  assert.ok(a > 0 && b > a);
+  const composer = new Function('require', SRC.slice(a, b) + '; return composerApercuVideo;')(require);
+  /* 1080×1920 noir, avec un rectangle clair 1000×500 au milieu (comme le Reel de la capture) */
+  const clair = await sharp({ create: { width: 1000, height: 500, channels: 3, background: '#d9a066' } }).jpeg().toBuffer();
+  const brute = await sharp({ create: { width: 1080, height: 1920, channels: 3, background: '#000' } }).composite([{ input: clair, left: 40, top: 700 }]).jpeg().toBuffer();
+  const sortie = await composer(brute);
+  const m = await sharp(sortie).metadata();
+  assert.equal(m.format, 'jpeg'); assert.equal(m.width, 1200); assert.equal(m.height, 630);
+  /* le centre porte la couleur du contenu (et non le noir), les coins gardent un fond flou issu du contenu, pas du noir pur */
+  const { data } = await sharp(sortie).raw().toBuffer({ resolveWithObject: true });
+  const px = (x, y) => { const i = (y * 1200 + x) * 3; return [data[i], data[i + 1], data[i + 2]]; };
+  const centre = px(600, 315), coin = px(10, 10);
+  assert.ok(centre[0] > 150, 'centre = contenu clair : ' + centre);
+  assert.ok(coin[0] > 30, 'fond flou tiré du contenu, pas noir : ' + coin);
+  /* une image illisible ne fait pas planter la composition : l'erreur remonte et le relais renvoie l'image brute */
+  await assert.rejects(() => composer(Buffer.from('pas une image')));
+  assert.ok(SRC.includes('try { buf = await composerApercuVideo(buf); type = "image/jpeg"; }'), 'repli sur l\'image brute si la composition échoue');
+});
+
+test('A10 initiative, collectivité, cagnotte : aperçu dédié (pages servies depuis -app.html + réécritures Vercel), refus des comptes masqués/privés', () => {
+  for (const f of ['initiative', 'profil-collectivite', 'cagnotte']) {
+    assert.ok(fs.existsSync(path.join(RACINE, f + '-app.html')), f + '-app.html');
+    assert.ok(!fs.existsSync(path.join(RACINE, f + '.html')), f + '.html ne doit plus exister (Vercel le servirait sans passer par le serveur)');
+    assert.ok(SRC.includes(`'${f}-app.html'`), 'route ' + f);
+  }
+  const v = JSON.parse(lire('vercel.json')).rewrites.map(r => r.source);
+  for (const s of ['/initiative.html', '/profil-collectivite.html', '/cagnotte.html']) assert.ok(v.includes(s), s);
+  const i = SRC.indexOf("if (pathname === '/initiative.html'");
+  const bloc = SRC.slice(i, i + 5200);
+  assert.ok(bloc.includes('compte_masque') && bloc.includes("g.visibilite !== 'privee'") && bloc.includes('g.est_publiee'));
+  assert.ok(bloc.includes('apercuLien(html'));
+});
