@@ -1485,10 +1485,19 @@ const Posts = {
     const routes = { image: '/api/upload/post', video: '/api/upload/video', document: '/api/upload/document' };
     const fieldNames = { image: 'image', video: 'video', document: 'document' };
     try {
+      /* Une photo d'appareil pèse souvent 4 à 12 Mo : au-delà de 4,5 Mo l'hébergeur refuse l'envoi (413) avant même
+         d'atteindre le serveur. On la réduit donc ici (1600 px, JPEG) ; un GIF léger reste tel quel pour garder son animation. */
+      let aEnvoyer = file;
+      if (type === 'image' && !(file.type === 'image/gif' && file.size <= 4 * 1024 * 1024) && typeof compressIfImage === 'function') aEnvoyer = await compressIfImage(file, 1600, 1600, 0.85);
+      if (type === 'image' && aEnvoyer.size > 4 * 1024 * 1024) throw new Error('Cette photo est trop lourde pour être envoyée. Choisissez-en une plus légère ou recadrée.');
       const fd = new FormData();
-      fd.append(fieldNames[type] || 'file', file);
+      fd.append(fieldNames[type] || 'file', aEnvoyer);
       const resp = await fetch(routes[type], { method: 'POST', credentials: 'include', body: fd });
-      const data = await resp.json();
+      /* Un refus de l'hébergeur (413/504) répond en texte brut, pas en JSON : on l'explique au lieu d'un « Unexpected token ». */
+      let data = null;
+      try { data = await resp.json(); } catch (_) { data = null; }
+      if (!data && (resp.status === 413 || resp.status === 504)) throw new Error(type === 'image' ? 'La photo n’a pas pu être envoyée (trop lourde). Réessayez avec une photo plus légère.' : 'Le fichier n’a pas pu être envoyé (trop lourd). Réessayez avec un fichier plus léger.');
+      if (!data) throw new Error('Échec de l\'envoi.');
       if (!resp.ok || data.error) throw new Error(data.error || 'Échec de l\'envoi.');
       item.url = data.url;
       item._uploading = false;

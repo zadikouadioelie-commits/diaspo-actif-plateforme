@@ -820,7 +820,7 @@
     const photoInput = $('#comp-photo'), apercu = $('#comp-apercu');
     photoInput.onchange = () => {
       const f = photoInput.files[0]; if (!f) return;
-      if (f.size > 10 * 1024 * 1024) { toast('Photo trop lourde (max 10 Mo).', true); photoInput.value = ''; return; }
+      if (f.size > 30 * 1024 * 1024) { toast('Photo trop lourde (max 30 Mo).', true); photoInput.value = ''; return; }
       photoFile = f;
       const reader = new FileReader();
       reader.onload = () => { apercu.innerHTML = `<img src="${reader.result}" style="width:100%;border-radius:10px;max-height:260px;object-fit:cover;display:block;margin-top:10px">`; };
@@ -836,14 +836,23 @@
         let mediaUrl = null;
         if (photoFile) {
           if (typeof uploadMedia !== 'function') throw new Error('Envoi de photo indisponible pour le moment.');
-          mediaUrl = await uploadMedia(photoFile, 'post');
+          /* Une photo de téléphone pèse souvent 4 à 12 Mo : au-delà de 4,5 Mo l'hébergeur refuse l'envoi avant même d'atteindre le serveur
+             (la photo s'affichait pourtant dans l'aperçu). On la réduit donc ici (1600 px, JPEG) comme les autres envois du téléphone ; un GIF léger reste tel quel. */
+          let aEnvoyer = photoFile;
+          if (!(photoFile.type === 'image/gif' && photoFile.size <= 4 * 1024 * 1024) && typeof compressIfImage === 'function') aEnvoyer = await compressIfImage(photoFile, 1600, 1600, 0.85);
+          if (aEnvoyer.size > 4 * 1024 * 1024) throw new Error('Cette photo est trop lourde pour être envoyée. Choisissez-en une plus légère ou recadrée.');
+          mediaUrl = await uploadMedia(aEnvoyer, 'post');
         }
         await api('/api/fil', { method: 'POST', body: {
           contenu: texte, pub_type: mediaUrl ? 'photo' : 'texte', media_url: mediaUrl,
           medias: mediaUrl ? [{ type: 'image', url: mediaUrl }] : [], visibilite: 'public',
         } });
         close(); toast('Publié ✓'); refreshTab('accueil');
-      } catch (e) { toast(e.message, true); go.disabled = false; go.textContent = 'Publier'; }
+      } catch (e) {
+        /* « Erreur upload (413) » = photo refusée pour sa taille : un texte clair plutôt qu'un code. */
+        toast(/((413|504))/.test(e.message || '') ? 'La photo n’a pas pu être envoyée (trop lourde). Réessayez avec une photo plus légère.' : e.message, true);
+        go.disabled = false; go.textContent = 'Publier';
+      }
     };
   }
 
