@@ -21,7 +21,7 @@
   window.MMods = window.MMods || {};
 
   const $ = (s, r) => (r || document).querySelector(s);
-  const VERSION_REELS = '20261102i';
+  const VERSION_REELS = '20261129a';   /* reels-creer.js (miniature) ; reels-upload.js inchangé mais même clé */
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   /* Pictogrammes (traits, jamais d'émoji — charte « Nuit dorée »). */
@@ -173,7 +173,7 @@
   /* Vidéo ordinaire (légende) ou ARTICLE VIDÉO (titre + texte) : même envoi direct, même vérification serveur. Si l'envoi a réussi mais
      que la publication est refusée (texte trop court…), la vidéo reste prête : « Publier » repart sans renvoyer le fichier. */
   function etapeVideo(article) {
-    let fichier = null, diag = null, envPret = null;
+    let fichier = null, diag = null, envPret = null, mini = null;
     const champs = article
       ? `<label class="pr-lab" for="pr-titre">Titre</label>
       <input type="text" id="pr-titre" class="pr-champ" maxlength="150" placeholder="Le titre de votre article vidéo" autocomplete="off">
@@ -186,6 +186,7 @@
       <input type="file" id="pr-fichier" accept="video/mp4,video/quicktime,.mp4,.mov" hidden>
       <div id="pr-apercu" class="pr-apercu" hidden></div>
       <p class="pr-info" id="pr-info" hidden></p>
+      <div id="pr-miniature"></div>
       ${champs}
       <div class="pr-prog" id="pr-prog" hidden><div class="pr-prog-b"><i id="pr-prog-i"></i></div><span id="pr-prog-t" role="status"></span></div>
       ${pied(article ? 'Publier l’article vidéo' : 'Publier la vidéo')}`;
@@ -198,7 +199,7 @@
     const progres = (pct, txt) => { $('#pr-prog').hidden = false; $('#pr-prog-i').style.width = Math.max(0, Math.min(100, pct)) + '%'; $('#pr-prog-t').textContent = txt; };
     $('#pr-fichier').onchange = async e => {
       const f = e.target.files[0]; if (!f) return;
-      erreur(''); fichier = null; diag = null; envPret = null; maj();
+      erreur(''); fichier = null; diag = null; envPret = null; if (mini) { mini.detruire(); mini = null; } maj();
       try {
         await chargerScript('/assets/reels-upload.js?v=' + VERSION_REELS, () => !!window.ReelsUpload);
         const d = await ReelsUpload.inspecter(f, 'evenement');
@@ -207,6 +208,8 @@
         const ap = $('#pr-apercu'); ap.hidden = false; ap.innerHTML = `<video src="${URL.createObjectURL(f)}#t=0.3" controls playsinline preload="metadata"></video>`;
         const inf = $('#pr-info'); const lignes = [d.duree ? Math.round(d.duree) + ' s' : ''].concat(d.avertissements || []).filter(Boolean);
         inf.hidden = !lignes.length; inf.textContent = lignes.join(' · ');
+        /* Miniature (2026-11-29) : prise automatiquement dans la vidéo, au choix de la personne — c'est l'image de l'aperçu quand le lien est partagé. */
+        chargerScript('/assets/miniature-video.js?v=20261129a', () => !!window.MiniatureVideo).then(() => { mini = MiniatureVideo.monter($('#pr-miniature'), f); }).catch(() => { /* sans miniature perso : celle de l'hébergeur */ });
         maj();
       } catch (err) { erreur(err.message || 'Impossible de lire cette vidéo.'); }
     };
@@ -223,10 +226,11 @@
           envPret = env;
         }
         progres(100, 'Publication…');
+        const miniatureUrl = mini ? await mini.obtenir() : null;   /* null = pas de miniature perso : l'hébergeur fournit la sienne */
         const preuve = { guid: envPret.guid, jeton: envPret.jeton };
         await publierFil(article
-          ? { video_direct: preuve, pub_type: 'article_video', article_titre: $('#pr-titre').value.trim(), article_contenu: $('#pr-texte').value.trim(), visibilite: 'public' }
-          : { video_direct: preuve, contenu: $('#pr-leg').value.trim(), pub_type: 'video', visibilite: 'public' });
+          ? { video_direct: preuve, pub_type: 'article_video', article_titre: $('#pr-titre').value.trim(), article_contenu: $('#pr-texte').value.trim(), visibilite: 'public', miniature_url: miniatureUrl }
+          : { video_direct: preuve, contenu: $('#pr-leg').value.trim(), pub_type: 'video', visibilite: 'public', miniature_url: miniatureUrl });
         succes(article ? 'Article vidéo publié ✓' : 'Vidéo publiée ✓');
       } catch (e) {
         erreur(e.message || 'Publication impossible.');

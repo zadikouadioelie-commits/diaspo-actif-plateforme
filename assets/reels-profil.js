@@ -55,7 +55,7 @@
   }
   function createur() {
     if (window.ReelsCreer) return Promise.resolve();
-    return new Promise(function (resolve) { var s = document.createElement('script'); s.src = '/assets/reels-creer.js?v=' + VERSION; s.onload = resolve; s.onerror = resolve; document.head.appendChild(s); });
+    return new Promise(function (resolve) { var s = document.createElement('script'); s.src = '/assets/reels-creer.js?v=20261129a'; s.onload = resolve; s.onerror = resolve; document.head.appendChild(s); });
   }
 
   function monter(el, o) {

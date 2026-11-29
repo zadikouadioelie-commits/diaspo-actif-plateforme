@@ -806,7 +806,7 @@
   function ouvrirCreerReel() {
     const lancer = () => window.ReelsCreer.ouvrir({ onPublie: () => refreshTab('accueil') });
     if (window.ReelsCreer) { lancer(); return; }
-    const sc = document.createElement('script'); sc.src = '/assets/reels-creer.js?v=20261102i'; sc.onload = lancer;
+    const sc = document.createElement('script'); sc.src = '/assets/reels-creer.js?v=20261129a'; sc.onload = lancer;
     sc.onerror = () => toast('Impossible d’ouvrir la création pour le moment.', true);
     document.head.appendChild(sc);
   }

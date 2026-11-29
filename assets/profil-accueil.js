@@ -133,7 +133,7 @@
     return visionneur().then(function () { if (window.MediaViewer && window.MediaViewer.openReels) window.MediaViewer.openReels(postId ? { postId: postId } : {}); });
   }
   function creerReel(apres) {
-    var charge = window.ReelsCreer ? Promise.resolve() : new Promise(function (resolve) { var sc = document.createElement('script'); sc.src = '/assets/reels-creer.js?v=' + VERSION; sc.onload = resolve; sc.onerror = resolve; document.head.appendChild(sc); });
+    var charge = window.ReelsCreer ? Promise.resolve() : new Promise(function (resolve) { var sc = document.createElement('script'); sc.src = '/assets/reels-creer.js?v=20261129a'; sc.onload = resolve; sc.onerror = resolve; document.head.appendChild(sc); });
     return charge.then(function () {
       if (!window.ReelsCreer) return;
       window.ReelsCreer.ouvrir({ onPublie: function (r) { if (apres) apres(); if (r && r.post_id && !r.silencieux) ouvrirReels(r.post_id); } });

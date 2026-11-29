@@ -106,7 +106,7 @@
       });
     };
     if (window.ReelsCreer) { lancer(); return; }
-    var sc = document.createElement('script'); sc.src = '/assets/reels-creer.js?v=20261102i'; sc.onload = lancer;
+    var sc = document.createElement('script'); sc.src = '/assets/reels-creer.js?v=20261129a'; sc.onload = lancer;
     sc.onerror = function () { toast('Impossible d’ouvrir la création pour le moment.'); };
     document.head.appendChild(sc);
   }

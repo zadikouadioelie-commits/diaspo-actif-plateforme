@@ -68,6 +68,12 @@
       document.head.appendChild(s);
     });
   }
+  function chargerMiniature() {
+    if (window.MiniatureVideo) return Promise.resolve();
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script'); s.src = '/assets/miniature-video.js?v=' + VERSION; s.onload = resolve; s.onerror = reject; document.head.appendChild(s);
+    });
+  }
   function postJson(url, corps) {
     return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(j.error || 'Erreur ' + r.status); e.status = r.status; e.data = j; throw e; } return j; });
@@ -81,7 +87,7 @@
     css();
     if (racine) racine.remove();
     precedent = document.activeElement;
-    var E = { fichier: null, diag: null, url: null, envoi: null, annule: false, occupe: false, ctrl: null };
+    var E = { fichier: null, diag: null, url: null, envoi: null, annule: false, occupe: false, ctrl: null, mini: null };
 
     racine = document.createElement('div'); racine.className = 'rc-fond';
     racine.innerHTML = '<div class="rc-fen" role="dialog" aria-modal="true" aria-labelledby="rc-t"><div class="rc-tete"><span class="rc-ic">' + CAM + '</span><h2 id="rc-t">Créer un Reel</h2><button type="button" class="rc-x" aria-label="Fermer">✕</button></div><div class="rc-corps"></div></div>';
@@ -148,6 +154,7 @@
         + '<span class="rc-pastille">' + (E.fichier.size / 1048576 < 10 ? (E.fichier.size / 1048576).toFixed(1) : Math.round(E.fichier.size / 1048576)) + ' Mo</span></div>'
         + (d.avertissements && d.avertissements.length ? d.avertissements.map(function (a) { return message(esc(a), 'rc-avis'); }).join('') : '')
         + (erreur ? message(esc(erreur)) : '')
+        + '<div id="rc-miniature"></div>'
         + '<label for="rc-leg">Légende <small style="font-weight:500;letter-spacing:0">(facultative — vous pouvez ajouter des #mots-clés)</small></label>'
         + '<textarea id="rc-leg" maxlength="300" placeholder="Dites en quelques mots de quoi parle votre Reel…"></textarea><span class="rc-cpt" id="rc-cpt">0/300</span>'
         + '<button type="button" class="rc-bout" data-a="publier">' + CAM + ' Publier le Reel</button>'
@@ -158,6 +165,9 @@
       var leg = corps.querySelector('#rc-leg'), cpt = corps.querySelector('#rc-cpt');
       if (E.legende) { leg.value = E.legende; cpt.textContent = leg.value.length + '/300'; }
       leg.oninput = function () { E.legende = leg.value; cpt.textContent = leg.value.length + '/300'; };
+      /* Miniature (2026-11-29) : prise automatiquement dans la vidéo, au choix de la personne — image de l'aperçu quand le lien du Reel est partagé. */
+      if (E.mini) { try { E.mini.detruire(); } catch (e) { /* ignoré */ } E.mini = null; }
+      chargerMiniature().then(function () { var h = corps.querySelector('#rc-miniature'); if (h && E.fichier) E.mini = window.MiniatureVideo.monter(h, E.fichier); }, function () { /* sans miniature perso : celle de l'hébergeur */ });
       corps.querySelector('[data-a="publier"]').onclick = publier;
       corps.querySelector('[data-a="changer"]').onclick = function () { E.fichier = null; E.envoi = null; ecranChoix(); };
     }
@@ -193,7 +203,9 @@
       }).then(function () {
         if (E.annule) throw new Error('Envoi annulé.');
         majProgres('Publication…', 100);
-        return postJson('/api/fil', { reel: { guid: E.envoi.guid, jeton: E.envoi.jeton }, contenu: legende, pub_type: 'video' });
+        return (E.mini ? E.mini.obtenir() : Promise.resolve(null)).then(function (miniatureUrl) {
+          return postJson('/api/fil', { reel: { guid: E.envoi.guid, jeton: E.envoi.jeton }, contenu: legende, pub_type: 'video', miniature_url: miniatureUrl });
+        });
       }).then(function (r) {
         E.occupe = false;
         if (!racine) return;

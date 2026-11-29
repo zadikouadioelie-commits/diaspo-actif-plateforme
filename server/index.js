@@ -15788,6 +15788,7 @@ route("POST", "/api/fil", async (req, res, params, body) => {
     if (!etatReel || etatReel.etat !== "pret") return sendJSON(res, 409, { error: etatReel && etatReel.erreur ? etatReel.erreur : "Votre vidéo n’est pas encore prête. Patientez quelques instants puis réessayez.", etat: etatReel && etatReel.etat });
     body.pub_type = "video"; body.visibilite = "public"; body.statut = "publie";
     body.medias = [{ type: "video", url: etatReel.urls.mp4, poster: etatReel.urls.miniature, hls: etatReel.urls.hls, apercu: etatReel.urls.apercu, reel: true, guid: etatReel.guid, duree: Math.min(etatReel.duree, R.SPEC.duree_reel), duree_source: etatReel.duree, fin_lecture: etatReel.duree > R.SPEC.duree_reel + 0.5 ? R.SPEC.duree_reel : null, largeur: etatReel.largeur, hauteur: etatReel.hauteur }];
+    { const mp = miniaturePersoValide(body.miniature_url); if (mp) { body.medias[0].poster = mp; body.medias[0].miniature_perso = true; } }   /* miniature choisie par la personne (2026-11-29) ; sinon celle que l'hébergeur a prise dans la vidéo */
     body.media_url = null; body.video_duree = Math.round(Math.min(etatReel.duree, R.SPEC.duree_reel)) || null; /* 2026-11-02 : un Reel dure 33 s au plus ; une vidéo plus longue est coupée à la lecture (fin_lecture), le fichier d'origine reste chez Bunny */
     body.categorie = body.categorie || "Reels";
     body.contenu = String(body.contenu || "").trim().slice(0, 600) || "Nouveau Reel";
@@ -15816,6 +15817,7 @@ route("POST", "/api/fil", async (req, res, params, body) => {
     const veutArticleVideo = body.pub_type === "article_video";
     body.pub_type = "video"; body.visibilite = "public"; body.statut = "publie";
     body.medias = [{ type: "video", url: etatV.urls.mp4, poster: etatV.urls.miniature, hls: etatV.urls.hls, apercu: etatV.urls.apercu, guid: etatV.guid, duree: etatV.duree, largeur: etatV.largeur, hauteur: etatV.hauteur }];
+    { const mp = miniaturePersoValide(body.miniature_url); if (mp) { body.medias[0].poster = mp; body.medias[0].miniature_perso = true; } }   /* miniature choisie (2026-11-29) ; sinon celle de l'hébergeur */
     body.media_url = null; body.video_duree = Math.round(etatV.duree) || null;
     body.categorie = body.categorie || "Vidéo";
     body.contenu = String(body.contenu || "").trim().slice(0, 600);
@@ -23871,6 +23873,79 @@ async function urlImagePartageEvenement(row) {
   }
   return defaut;
 }
+/* MINIATURE DE PARTAGE D'UNE PUBLICATION (2026-11-29, demande explicite : « pour toutes les publications vidéo, Reels ou autre, une miniature
+   automatique — une partie de la vidéo — pour que l'aperçu du lien donne envie de cliquer, pas le logo de Diaspo'Actif »).
+   Chaîne : miniature choisie par la personne (poster perso) → image de la vidéo prise automatiquement par l'hébergeur vidéo (Bunny génère
+   thumbnail.jpg pour chaque vidéo : on la retrouve par le guid, même pour les anciennes publications) → première photo → photo du compte
+   auteur → image générique du site en tout dernier recours. Une image servie par l'hébergeur vidéo exige une adresse d'appel (Referer) que
+   les robots de WhatsApp/Facebook n'envoient pas : elle passe donc par notre propre adresse /api/fil/<id>/apercu.jpg (voir plus bas). */
+const CDN_MEDIAS_URL = () => String(process.env.BUNNY_CDN_URL || "https://diaspoactif-media.b-cdn.net").replace(/\/+$/, "");
+const hoteStreamBunny = () => String(process.env.BUNNY_STREAM_HOSTNAME || "").trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
+/* Une miniature choisie par la personne n'est acceptée que si elle vient de NOTRE envoi d'image (CDN des médias ou /uploads) : jamais une adresse libre. */
+function miniaturePersoValide(v) {
+  const s = String(v || "").trim();
+  if (!s || s.length > 500 || s.includes("..")) return null;
+  if (/^\/uploads\/[\w\-./]+$/.test(s)) return s;
+  const cdn = CDN_MEDIAS_URL();
+  if (s.startsWith(cdn + "/posts/") && /^[\w:/.\-]+$/.test(s)) return s;
+  return null;
+}
+function imageBruteApercuPost(p) {
+  let medias = []; try { medias = JSON.parse(p.medias || "[]"); } catch (_) {}
+  if (!Array.isArray(medias)) medias = [];
+  if (p.media_url) medias.unshift({ type: p.media_type || "", url: p.media_url });
+  const hote = hoteStreamBunny();
+  const estVideo = m => m && typeof m === "object" && (m.type === "video" || /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(m.url || ""));
+  for (const m of medias) {
+    if (!estVideo(m)) continue;
+    if (typeof m.poster === "string" && m.poster) return m.poster;
+    if (typeof m.thumbnail === "string" && m.thumbnail) return m.thumbnail;
+    let guid = m.guid;
+    if (!guid && hote && typeof m.url === "string" && m.url.includes(hote)) { const x = m.url.match(/\/([0-9a-f]{8}-[0-9a-f-]{27})\//i); if (x) guid = x[1]; }
+    if (guid && hote && /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(String(guid))) return `https://${hote}/${guid}/thumbnail.jpg`;
+  }
+  for (const m of medias) {
+    const u = typeof m === "string" ? m : (m && typeof m === "object" && (!m.type || m.type === "image" || m.type === "photo") ? m.url : null);
+    if (u && typeof u === "string") return u;
+  }
+  return null;
+}
+async function urlApercuPost(p, base) {
+  const defaut = `${base}/assets/og-image.png`;
+  const raw = imageBruteApercuPost(p);
+  if (raw) {
+    const hote = hoteStreamBunny();
+    let hoteRaw = ""; try { hoteRaw = new URL(raw).hostname; } catch (_) {}
+    if (hote && hoteRaw === hote) return `${base}/api/fil/${p.id}/apercu.jpg`;
+    if (/^https?:\/\//i.test(raw)) return raw;
+    if (raw.startsWith("/") && !raw.startsWith("//")) return base + raw;
+  }
+  try {
+    const u = await db.prepare("SELECT photo_url, role FROM users WHERE id=?").get(p.auteur_id);
+    let photo = u ? u.photo_url : null;
+    if (u && u.role === "initiative") { const init = await db.prepare("SELECT logo_url FROM initiatives WHERE owner_user_id=?").get(p.auteur_id); if (init && init.logo_url) photo = init.logo_url; }
+    if (photo && /^https?:\/\//i.test(photo)) return photo;
+    if (photo && photo.startsWith("/") && !photo.startsWith("//")) return base + photo;
+  } catch (_) { /* repli ci-dessous */ }
+  return defaut;
+}
+route("GET", "/api/fil/:id/apercu.jpg", async (req, res, params) => {
+  const base = "https://diaspoactif.com";
+  const repli = () => { res.writeHead(302, { Location: `${base}/assets/og-image.png`, "Cache-Control": "public, max-age=300" }); res.end(); };
+  try {
+    const p = await db.prepare("SELECT * FROM fil_posts WHERE id=?").get(params.id);
+    if (!p || ["archive", "brouillon", "programme"].includes(p.statut) || (p.visibilite || "public") !== "public") return repli();
+    const raw = imageBruteApercuPost(p), hote = hoteStreamBunny();
+    let hoteRaw = ""; try { hoteRaw = new URL(raw).hostname; } catch (_) {}
+    if (!raw || !hote || hoteRaw !== hote) return repli();   /* uniquement l'hébergeur vidéo configuré : pas un relais vers n'importe quelle adresse */
+    const r = await fetch(raw, { headers: { Referer: base + "/" } });
+    if (!r.ok) return repli();
+    const buf = Buffer.from(await r.arrayBuffer());
+    if (!buf.length || buf.length > 3 * 1024 * 1024) return repli();
+    res.writeHead(200, { "Content-Type": r.headers.get("content-type") || "image/jpeg", "Cache-Control": "public, max-age=3600", "Content-Length": buf.length });
+    res.end(buf);
+  } catch (e) { console.error("[apercu-post]", e.message); repli(); }
+});
 /* Pose les balises d'aperçu de lien (WhatsApp, réseaux) dans une page : remplace celles qui existent, ajoute les absentes. */
 function apercuLien(html, { titre, description, image, url }) {
   const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -36478,7 +36553,7 @@ async function handleRequest(req, res) {
   if (pathname === '/profil.html') {
     try {
       const uid = parsed.query.id;
-      const u = uid ? await db.prepare("SELECT id, nom, prenom, role, nom_institution, photo_url, titre_pro, ville, pays, compte_masque FROM users WHERE id=?").get(uid) : null;
+      const u = uid ? await db.prepare("SELECT id, nom, prenom, role, nom_institution, photo_url, banner_url, titre_pro, ville, pays, compte_masque FROM users WHERE id=?").get(uid) : null;
       const init = u ? await db.prepare("SELECT * FROM initiatives WHERE owner_user_id=?").get(u.id) : null;
       const filePath = path.join(ROOT, 'profil-app.html');
       let html = await fs.promises.readFile(filePath, 'utf8');
@@ -36504,7 +36579,7 @@ async function handleRequest(req, res) {
       } else if (init && init.vitrine_active === 1) {
         title = `${init.nom} — Boutique | Diaspo'Actif`;
         description = (init.description || `Découvrez ${init.nom} et ses produits sur Diaspo'Actif.`).slice(0, 160);
-        image = init.vitrine_banniere_url || `${base}/assets/logo.png`;
+        image = imageAbs(init.vitrine_banniere_url) || imageAbs(init.logo_url) || imageAbs(u && u.photo_url) || `${base}/assets/logo.png`;   /* 2026-11-29 : bannière → logo → photo du compte, le logo du site seulement en dernier recours */
         const adresseParts = [init.vitrine_ville, init.vitrine_region, init.vitrine_pays].filter(Boolean);
         jsonLd = `<script type="application/ld+json">${JSON.stringify({
           "@context": "https://schema.org", "@type": "LocalBusiness",
@@ -36516,7 +36591,7 @@ async function handleRequest(req, res) {
            la page reste hors des moteurs de recherche (noindex). */
         title = `${init.nom} — Diaspo'Actif`;
         description = (sansHtml(init.description || init.mission) || `Découvrez ${init.nom} sur Diaspo'Actif, la plateforme de la diaspora.`).slice(0, 160);
-        image = imageAbs(init.vitrine_banniere_url) || imageAbs(init.logo_url) || `${base}/assets/logo.png`;
+        image = imageAbs(init.vitrine_banniere_url) || imageAbs(init.logo_url) || imageAbs(u && u.photo_url) || `${base}/assets/logo.png`;
         noindex = true;
       } else if (u) {
         // Comptes organisme (collectivité/administrateur) : le nom de la structure prime en SEO aussi.
@@ -36525,7 +36600,7 @@ async function handleRequest(req, res) {
           : [u.prenom, u.nom].filter(Boolean).join(' ');
         title = `${nomAffiche} — Diaspo'Actif`;
         description = `Profil de ${nomAffiche}${u.titre_pro ? ', ' + sansHtml(u.titre_pro) : ''}${u.ville ? ' (' + u.ville + ')' : ''} sur Diaspo'Actif, la plateforme de la diaspora.`.slice(0, 160);
-        image = imageAbs(u.photo_url) || `${base}/assets/logo.png`;
+        image = imageAbs(u.photo_url) || imageAbs(u.banner_url) || `${base}/assets/logo.png`;
       } else {
         title = `Diaspo'Actif — Profil`;
         description = `Rejoignez Diaspo'Actif, la plateforme de la diaspora.`;
@@ -36716,9 +36791,8 @@ ${jsonLd}
             const titrePost = brut(p.titre) || brut(p.corps != null ? p.corps : p.contenu).slice(0, 90);
             let reste = brut(p.corps != null ? p.corps : p.contenu);
             if (titrePost && reste.startsWith(titrePost)) reste = reste.slice(titrePost.length).trim();
-            let medias = []; try { medias = JSON.parse(p.medias || '[]'); } catch (_) {}
-            const u = medias.map(m => (m && typeof m === 'object') ? (m.type && m.type !== 'image' ? null : m.url) : m).filter(Boolean)[0] || p.media_url || '';
-            const image = /^https?:\/\//i.test(u) ? u : (u.startsWith('/') && !u.startsWith('//') ? base + u : `${base}/assets/og-image.png`);
+            /* 2026-11-29 : une publication vidéo montre sa miniature (image de la vidéo), plus le logo — voir urlApercuPost(). */
+            const image = await urlApercuPost(p, base);
             html = apercuLien(html, {
               titre: `${(titrePost || 'Publication').slice(0, 90)} — ${p.auteur_nom || "Diaspo'Actif"}`,
               description: reste.slice(0, 200) || "Une publication sur Diaspo'Actif, la plateforme mondiale de la diaspora engagée.",
