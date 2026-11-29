@@ -49,6 +49,16 @@ html body.nd .gd-accueil h2{font-size:clamp(26px,3vw,36px);margin:0 0 8px}
 .gd-puces li{display:flex;align-items:center;gap:9px;color:var(--nd-texte);font-weight:600;font-size:14px}
 .gd-puces .gd-i{color:var(--nd-or);width:1.4em;height:1.4em}
 .gd-prudence{font-style:italic;color:var(--nd-faible)!important;font-size:13px!important;margin:0!important}
+.gd-partager{margin-top:14px;min-height:44px}
+/* Partage et accueil par invitation (2026-11-29) */
+.gd-lien-ligne{display:flex;gap:8px;margin:12px 0}
+html body.nd .gd-lien-ligne input[type=text]{flex:1;min-width:0;height:44px;padding:0 12px;border-radius:12px;font-size:13px}
+.gd-reseaux{display:flex;flex-wrap:wrap;gap:8px}
+.gd-reseaux .gd-btn{text-decoration:none}
+.gd-copie{min-height:20px;margin:10px 0 0;color:#B8EDD0;font-size:13px}
+.gd-bienvenue h3{font-family:"Bodoni Moda","Didot",Georgia,serif;font-weight:500;font-size:22px;color:#fff;margin:0 0 8px}
+.gd-bienvenue p{color:var(--nd-texte);line-height:1.55;margin:0 0 12px}
+.gd-bienvenue .gd-prudence{margin:6px 0 0!important}
 .gd-accueil-replier{display:none}
 
 /* ── Onglets, tri, filtres ── */
@@ -260,7 +270,7 @@ html body.nd .gd-table td{color:var(--nd-texte);background:transparent!important
   .gd-accueil{grid-template-columns:auto 1fr;gap:14px;padding:16px;align-items:start}
   .gd-accueil-ico{width:40px;height:40px;border:0;padding:0}
   html body.nd .gd-accueil h2{font-size:22px}
-  .gd-accueil.replie .gd-accueil-contenu>:not(h2):not(.gd-accueil-replier){display:none}
+  .gd-accueil.replie .gd-accueil-contenu>:not(h2):not(.gd-accueil-replier):not(.gd-partager){display:none}
   .gd-accueil.replie p{margin:0}
   .gd-accueil-replier{display:inline-flex;margin:0;padding:0}
   .gd-barre{margin-top:18px}

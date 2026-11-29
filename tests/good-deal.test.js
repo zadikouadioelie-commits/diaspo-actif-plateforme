@@ -84,7 +84,7 @@ test('fusion de catégories : la chaîne est suivie, sans boucle infinie', () =>
 });
 
 test('page et accès : fichiers présents, bouton dans la barre et le menu téléphone, formulaire visiteur protégé', () => {
-  const html = lire('good-deal.html');
+  const html = lire('good-deal-app.html');
   assert.match(html, /m-redirect\.js/);
   assert.match(html, /class="nd"/);
   assert.match(html, /Ouvert à toutes et à tous/);
@@ -106,7 +106,7 @@ test('serveur : le module est branché et la messagerie accepte l\'origine Good 
 });
 
 test('recherche par ville : champ dans la barre du haut avec suggestions, et le serveur accepte un morceau du nom', () => {
-  const html = lire('good-deal.html');
+  const html = lire('good-deal-app.html');
   assert.match(html, /id="gd-ville-haut"/);
   assert.ok(html.indexOf('gd-pays-haut') < html.indexOf('gd-ville-haut'), 'la ville vient après le pays');
   const js = lire('assets/good-deal.js');
@@ -130,7 +130,7 @@ test('cinq types d\'annonce : vente, don, échange de bons procédés, recherche
 });
 
 test('cinq types : onglets, formulaire et mots de la page', () => {
-  const html = lire('good-deal.html');
+  const html = lire('good-deal-app.html');
   for (const t of ['vends', 'don', 'echange', 'recherche', 'benevoles']) assert.ok(html.includes('data-type="' + t + '"'), t);
   assert.match(html, /ça se passe toujours pareil/);
   const js = lire('assets/good-deal.js');
@@ -144,7 +144,7 @@ test('cinq types : onglets, formulaire et mots de la page', () => {
 });
 
 test('rayon et villes multiples : jauge 0-100 km, puces sans limite, pays du compte proposé, distance affichée', () => {
-  const html = lire('good-deal.html');
+  const html = lire('good-deal-app.html');
   assert.match(html, /id="gd-rayon"[^>]*min="0"[^>]*max="100"/, 'jauge de 0 à 100 km');
   assert.match(html, /id="gd-villes"/, 'les villes choisies s\'affichent en puces');
   const js = lire('assets/good-deal.js');
@@ -171,4 +171,19 @@ test('géographie : distance (haversine), pays reconnu, meilleur résultat', () 
   assert.ok(geo.memePays(fr, 'france') && geo.memePays(fr, 'FR') && !geo.memePays(us, 'France') && geo.memePays(us, ''));
   assert.equal(geo.meilleur([us, fr], 'toulouse'), fr, 'la plus peuplée avec le nom exact');
   assert.equal(geo.meilleur([{ nom: 'Toulon', pop: 9e9 }, { nom: 'Toulouse', pop: 1 }], 'Toulouse').nom, 'Toulouse', 'le nom exact passe avant la population');
+});
+
+test('lien de partage Good Deal : bouton dans le bandeau, fenêtre de partage, accueil par invitation, aperçu de lien dédié', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'good-deal-app.html')) && !fs.existsSync(path.join(__dirname, '..', 'good-deal.html')), 'la page est servie depuis good-deal-app.html (sinon Vercel la sert sans aperçu dédié)');
+  assert.match(lire('vercel.json'), /"source": "\/good-deal\.html", "destination": "\/api\/index"/, 'rewrite Vercel');
+  const html = lire('good-deal-app.html');
+  assert.match(html, /id="gd-partager"/, 'bouton « Partager ce message » dans le bandeau');
+  const js = lire('assets/good-deal.js');
+  assert.ok(js.includes("'?invitation=1'") && js.includes("'&via=' + S.user.id") && js.includes('Date.now().toString(36)'), 'lien = invitation + via + jeton neuf');
+  assert.ok(js.includes('navigator.share({ title: TITRE_PARTAGE, url: url })') && !/navigator\.share\(\{[^}]*text:/.test(js), 'partage natif sans « text » (sinon WhatsApp perd la carte d\'aperçu)');
+  assert.ok(js.includes("p.get('invitation') === '1'") && js.includes('accueilInvitation(publier)'), 'arrivée par le lien : message d\'accueil puis publier');
+  assert.ok(js.includes('wa.me/?text=') && js.includes('facebook.com/sharer'), 'WhatsApp et Facebook');
+  const idx = lire('server/index.js');
+  assert.ok(idx.includes("pathname === '/good-deal.html'") && idx.includes("path.join(ROOT, 'good-deal-app.html')") && idx.includes('gd-invitant'), 'aperçu de lien dédié côté serveur');
 });

@@ -126,6 +126,53 @@
   });
   function tete(titre) { return '<div class="gd-f-tete"><h2>' + esc(titre) + '</h2><button type="button" class="gd-fermer" data-fermer aria-label="Fermer">' + ico('x') + '</button></div>'; }
 
+  /* ── Lien de partage « Good Deal » (2026-11-29, demande explicite) : le message « Ouvert à toutes et à tous » s'envoie aux personnes qui ont des produits ou des besoins.
+     Lien = good-deal.html?invitation=1&via=<mon id>&r=<jeton> : un jeton neuf à chaque partage (WhatsApp garde l'aperçu de chaque adresse exacte) ; aperçu dédié construit par
+     le serveur (server/index.js, bloc /good-deal.html). Pas de « text » dans navigator.share : WhatsApp ne ferait plus la carte d'aperçu. ── */
+  var TITRE_PARTAGE = 'Good Deal : vendez, donnez, échangez, cherchez, trouvez des bénévoles';
+  function lienInvitation() {
+    return location.origin + location.pathname + '?invitation=1' + (S.user && S.user.id ? '&via=' + S.user.id : '') + '&r=' + Date.now().toString(36);
+  }
+  function partagerInvitation() {
+    var url = lienInvitation();
+    if (navigator.share && window.matchMedia && matchMedia('(pointer:coarse)').matches) {
+      navigator.share({ title: TITRE_PARTAGE, url: url }).catch(function (e) { if (!e || e.name !== 'AbortError') fenetrePartage(url); });
+      return;
+    }
+    fenetrePartage(url);
+  }
+  function fenetrePartage(url) {
+    var u = encodeURIComponent(url);
+    var fond = ouvrirFenetre(tete('Partager Good Deal') +
+      '<div class="gd-f-corps"><p>Envoyez ce lien aux personnes qui ont des produits, des services ou des besoins : il leur présente Good Deal (ouvert à toutes et à tous, sans commission) et leur permet de publier leur annonce.</p>' +
+      '<div class="gd-lien-ligne"><input type="text" id="gd-lien-champ" readonly value="' + esc(url) + '" aria-label="Lien de partage"><button type="button" class="gd-btn or" id="gd-copier">Copier</button></div>' +
+      '<div class="gd-reseaux"><a class="gd-btn" target="_blank" rel="noopener" href="https://wa.me/?text=' + u + '">WhatsApp</a>' +
+      '<a class="gd-btn" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=' + u + '">Facebook</a>' +
+      '<a class="gd-btn" href="mailto:?subject=' + encodeURIComponent(TITRE_PARTAGE) + '&body=' + u + '">E-mail</a></div>' +
+      '<p class="gd-copie" id="gd-copie" role="status"></p></div>', 'petite');
+    var champ = fond.querySelector('#gd-lien-champ'), ok = fond.querySelector('#gd-copie');
+    champ.addEventListener('focus', function () { champ.select(); });
+    fond.querySelector('#gd-copier').addEventListener('click', function () {
+      function fait() { ok.textContent = 'Lien copié. Collez-le dans votre message.'; }
+      function repli() { champ.select(); try { if (document.execCommand('copy')) fait(); else ok.textContent = 'Sélectionnez le lien puis copiez-le.'; } catch (e) { ok.textContent = 'Sélectionnez le lien puis copiez-le.'; } }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(fait, repli); else repli();
+    });
+  }
+  /* Arrivée par ce lien : message d'accueil (le même que le bandeau) puis « Publier mon annonce » (formulaire si connecté, sinon connexion / création de compte avec retour ici). */
+  function accueilInvitation(publier) {
+    try { history.replaceState(null, '', location.pathname); } catch (e) { /* sans importance */ }
+    var m = document.querySelector('meta[name="gd-invitant"]'), qui = m ? m.getAttribute('content') : '';
+    var src = $('gd-accueil').querySelector('.gd-accueil-contenu');
+    var corps = '<h3>Ouvert à toutes et à tous</h3>' + src.querySelector('p').outerHTML + src.querySelector('.gd-puces').outerHTML + src.querySelector('.gd-prudence').outerHTML;
+    var retour = encodeURIComponent('good-deal.html?publier=1');
+    var fond = ouvrirFenetre(tete(qui ? qui + ' vous invite sur Good Deal' : 'Bienvenue sur Good Deal') +
+      '<div class="gd-f-corps gd-bienvenue">' + corps + '</div>' +
+      '<div class="gd-f-pied"><button type="button" class="gd-btn" data-fermer>Voir les annonces</button>' +
+      (S.user ? '' : '<a class="gd-btn" href="inscription.html?redirect=' + retour + '">Créer un compte</a>') +
+      '<button type="button" class="gd-btn or" id="gd-bienv-publier">' + ico('plus') + 'Publier mon annonce</button></div>', 'petite');
+    fond.querySelector('#gd-bienv-publier').addEventListener('click', function () { fermerFenetre(fond); publier(); });
+  }
+
   /* ── Suggestions pendant la frappe (catégorie, pays, ville) ── */
   function brancherSuggestions(input, champ, extra, apresChoix) {
     var liste = document.createElement('div'); liste.className = 'gd-sugg'; liste.setAttribute('role', 'listbox');
@@ -636,6 +683,7 @@
     });
     function publier() { if (!S.user) { /* pas de session : connexion puis retour sur le formulaire */ var r = location.pathname.split('/').pop() + '?publier=1'; location.href = 'login.html?redirect=' + encodeURIComponent(r); } else ouvrirFormulaire(null); }
     $('gd-publier').addEventListener('click', publier); $('gd-fab').addEventListener('click', publier);
+    $('gd-partager').addEventListener('click', partagerInvitation);
     $('gd-mes').addEventListener('click', function () { montrerMes(); });
     $('gd-vue-mes').addEventListener('click', function (e) {
       var b = e.target.closest('[data-act]'); if (!b) return; var a = b.getAttribute('data-act');
@@ -659,6 +707,7 @@
         var h = location.hash;
         if (h === '#mes-annonces') montrerMes(); else if (h === '#mes-messages') montrerMes('messages'); else if (h === '#moderation') montrerMod(); else { chargerFiltres(); charger(false); }
         if (p.get('publier') === '1') { history.replaceState(null, '', location.pathname); if (S.user) ouvrirFormulaire(null); }
+        if (p.get('invitation') === '1') accueilInvitation(publier);
         var id = Number(p.get('annonce')); if (id) ouvrirDetail(id);
       });
     };

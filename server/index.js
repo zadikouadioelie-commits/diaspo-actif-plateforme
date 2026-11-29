@@ -36829,6 +36829,34 @@ ${jsonLd}
     }
   }
 
+  /* Good Deal (2026-11-29, demande explicite : « partager ce message auprès des personnes qui soumettent leurs produits ou leurs besoins ») : la page est servie depuis
+     good-deal-app.html (un fichier good-deal.html physique serait servi tel quel par Vercel, sans passer ici ; le rewrite de vercel.json fait le reste, l'adresse publique ne change pas).
+     Lien d'invitation = good-deal.html?invitation=1&via=<id de la personne qui partage>&r=<jeton> : aperçu WhatsApp/Facebook dédié (titre, description, « X vous invite »),
+     et le nom de la personne est glissé dans une balise <meta name="gd-invitant"> que la page lit pour son message d'accueil. Sans ?invitation : balises génériques du fichier. */
+  if (pathname === '/good-deal.html') {
+    try {
+      /* Chemin écrit EN TOUTES LETTRES : Vercel n'embarque dans la fonction que les fichiers qu'il repère ainsi. */
+      let html = await fs.promises.readFile(path.join(ROOT, 'good-deal-app.html'), 'utf8');
+      if (parsed.query.invitation) {
+        try {
+          const nomInviteur = parsed.query.via ? await nomCompteAffichage(parsed.query.via) : '';
+          const titre = nomInviteur ? `${nomInviteur} vous invite sur Good Deal : publiez vos annonces` : "Good Deal : publiez vos annonces sur Diaspo'Actif";
+          const description = "Particuliers comme professionnels : vendez, donnez, échangez de bons procédés, cherchez un objet ou un service, trouvez des bénévoles. Gratuit, sans aucune commission : on se contacte directement.";
+          html = apercuLien(html, { titre, description, image: 'https://diaspoactif.com/assets/og-image.png', url: 'https://diaspoactif.com/good-deal.html?invitation=1' });
+          if (nomInviteur) html = html.replace('</head>', () => `<meta name="gd-invitant" content="${String(nomInviteur).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}">\n</head>`);
+        } catch (e) { console.error('[good-deal-og]', e.message); }
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(html);
+      return;
+    } catch (e) {
+      console.error('[good-deal.html]', e.message);
+      res.writeHead(500, { 'Content-Type': 'text/plain' });
+      res.end('Erreur serveur.');
+      return;
+    }
+  }
+
   /* Aperçu des liens d'une initiative (initiative.html?id=), d'une collectivité (profil-collectivite.html?id=) et d'une cagnotte (cagnotte.html?slug=)
      (2026-11-29, demande explicite : « quand je partage une initiative, une information, un événement, une vidéo, je veux la miniature de l'élément, pas
      l'affiche de la plateforme »). Même mécanique que evenements.html : les trois pages sont servies depuis initiative-app.html, profil-collectivite-app.html,

@@ -49,7 +49,8 @@
     { "source": "/compte-rendu.html", "destination": "/api/index" },
     { "source": "/initiative.html", "destination": "/api/index" },
     { "source": "/profil-collectivite.html", "destination": "/api/index" },
-    { "source": "/cagnotte.html", "destination": "/api/index" }
+    { "source": "/cagnotte.html", "destination": "/api/index" },
+    { "source": "/good-deal.html", "destination": "/api/index" }
   ],
   "headers": [
     {
