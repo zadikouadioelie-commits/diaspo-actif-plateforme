@@ -36835,9 +36835,9 @@ ${jsonLd}
      cagnotte-app.html (un fichier physique de ce nom serait servi tel quel par Vercel, sans passer ici ; le rewrite de vercel.json fait le reste, l'adresse
      publique ne change pas). Lecture seule, repli silencieux sur les balises génériques si l'élément est introuvable, masqué, privé ou non publié. */
   if (pathname === '/initiative.html' || pathname === '/profil-collectivite.html' || pathname === '/cagnotte.html') {
-    const fichierApp = pathname === '/initiative.html' ? 'initiative-app.html' : pathname === '/profil-collectivite.html' ? 'profil-collectivite-app.html' : 'cagnotte-app.html';
+    /* Chemins écrits EN TOUTES LETTRES (pas de variable) : Vercel n'embarque dans la fonction que les fichiers qu'il repère ainsi (constaté : 500 en production avec un nom construit). */
     try {
-      let html = await fs.promises.readFile(path.join(ROOT, fichierApp), 'utf8');
+      let html = await fs.promises.readFile(pathname === '/initiative.html' ? path.join(ROOT, 'initiative-app.html') : pathname === '/profil-collectivite.html' ? path.join(ROOT, 'profil-collectivite-app.html') : path.join(ROOT, 'cagnotte-app.html'), 'utf8');
       try {
         const base = 'https://diaspoactif.com';
         const brut = s => String(s == null ? '' : s).replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\*\*|__|`/g, '').replace(/\s+/g, ' ').trim();
