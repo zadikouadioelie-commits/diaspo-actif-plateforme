@@ -104,3 +104,16 @@ test('serveur : le module est branché et la messagerie accepte l\'origine Good 
   assert.ok(idx.includes('=== "good_deal"'));
   assert.match(idx, /aAnnonceActive/);
 });
+
+test('recherche par ville : champ dans la barre du haut avec suggestions, et le serveur accepte un morceau du nom', () => {
+  const html = lire('good-deal.html');
+  assert.match(html, /id="gd-ville-haut"/);
+  assert.ok(html.indexOf('gd-pays-haut') < html.indexOf('gd-ville-haut'), 'la ville vient après le pays');
+  const js = lire('assets/good-deal.js');
+  assert.ok(js.includes("brancherSuggestions(vilHaut, 'ville'"), 'suggestions de villes');
+  assert.ok(js.includes('S.ville = vilHaut.value.trim()'), 'le texte tapé lance la recherche');
+  assert.ok(js.includes("$('gd-pays-haut').addEventListener('change'") && js.includes("vilHaut.value = ''"), 'changer de pays vide la ville');
+  const srv = lire('server/good-deal.js');
+  assert.ok(srv.includes('ville_cle LIKE ?'), 'un début ou un morceau de nom est accepté');
+  assert.ok(srv.includes('"SELECT 1 AS x FROM good_deal_annonces WHERE ville_cle=? LIMIT 1"'), 'nom exact en premier');
+});

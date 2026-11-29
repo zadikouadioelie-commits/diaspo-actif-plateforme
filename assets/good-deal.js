@@ -199,6 +199,7 @@
     options($('gd-pays'), 'Pays', f.pays || [], S.pays);
     options($('gd-pays-haut'), 'Tous les pays', f.pays || [], S.pays);
     options($('gd-ville'), 'Ville', f.villes || [], S.ville);
+    var vh = $('gd-ville-haut'); if (vh && document.activeElement !== vh) vh.value = S.ville;
   }
 
   function appliquer() { chargerFiltres(); charger(false); majUrl(); }
@@ -547,18 +548,22 @@
   function init() {
     var p = new URLSearchParams(location.search);
     S.q = p.get('q') || ''; S.type = ['vends', 'recherche'].indexOf(p.get('type')) >= 0 ? p.get('type') : ''; S.categorie = p.get('categorie') || ''; S.pays = p.get('pays') || ''; S.ville = p.get('ville') || ''; S.photo = p.get('photo') === '1';
-    $('gd-q').value = S.q; $('gd-photo').checked = S.photo;
-    if (window.innerWidth <= 640) $('gd-q').placeholder = 'Je recherche…';
+    $('gd-q').value = S.q; $('gd-photo').checked = S.photo; $('gd-ville-haut').value = S.ville;
+    if (window.innerWidth <= 640) { $('gd-q').placeholder = 'Je recherche…'; $('gd-ville-haut').placeholder = 'Ville'; }
 
-    $('gd-form-recherche').addEventListener('submit', function (e) { e.preventDefault(); S.q = $('gd-q').value.trim(); S.pays = $('gd-pays-haut').value; S.ville = ''; appliquer(); });
-    $('gd-pays-haut').addEventListener('change', function () { S.pays = this.value; S.ville = ''; appliquer(); });
+    /* Recherche par ville (2026-11-29, demande explicite) : en plus du pays. Texte libre avec suggestions des villes déjà utilisées (dans le pays choisi s'il y en a un) ;
+       « Rechercher » prend ce qui est tapé (le serveur accepte un début ou un morceau de nom), un choix dans la liste lance la recherche tout de suite. */
+    var vilHaut = $('gd-ville-haut');
+    brancherSuggestions(vilHaut, 'ville', function () { return { pays: $('gd-pays-haut').value }; }, function (s) { S.q = $('gd-q').value.trim(); S.ville = s.libelle; appliquer(); });
+    $('gd-form-recherche').addEventListener('submit', function (e) { e.preventDefault(); S.q = $('gd-q').value.trim(); S.pays = $('gd-pays-haut').value; S.ville = vilHaut.value.trim(); vilHaut.blur(); appliquer(); });
+    $('gd-pays-haut').addEventListener('change', function () { S.pays = this.value; S.ville = ''; vilHaut.value = ''; appliquer(); });
     $('gd-tabs').addEventListener('click', function (e) { var b = e.target.closest('.gd-tab'); if (!b) return; S.type = b.getAttribute('data-type'); appliquer(); });
     $('gd-chips').addEventListener('click', function (e) { var b = e.target.closest('.gd-chip'); if (!b) return; S.categorie = b.getAttribute('data-cat'); appliquer(); });
     $('gd-tri').addEventListener('change', function () { S.tri = this.value; charger(false); });
     $('gd-pays').addEventListener('change', function () { S.pays = this.value; S.ville = ''; appliquer(); });
     $('gd-ville').addEventListener('change', function () { S.ville = this.value; appliquer(); });
     $('gd-photo').addEventListener('change', function () { S.photo = this.checked; appliquer(); });
-    $('gd-reinit').addEventListener('click', function () { S.q = ''; S.type = ''; S.categorie = ''; S.pays = ''; S.ville = ''; S.photo = false; S.tri = 'recent'; $('gd-q').value = ''; $('gd-photo').checked = false; $('gd-tri').value = 'recent'; appliquer(); });
+    $('gd-reinit').addEventListener('click', function () { S.q = ''; S.type = ''; S.categorie = ''; S.pays = ''; S.ville = ''; S.photo = false; S.tri = 'recent'; $('gd-q').value = ''; $('gd-ville-haut').value = ''; $('gd-photo').checked = false; $('gd-tri').value = 'recent'; appliquer(); });
     $('gd-plus').addEventListener('click', function () { if (!S.aSuite) return; S.page++; charger(true); });
     $('gd-grille').addEventListener('click', function (e) {
       var c = e.target.closest('.gd-carte'); if (c) { ouvrirDetail(Number(c.getAttribute('data-id'))); return; }

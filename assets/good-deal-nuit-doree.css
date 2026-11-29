@@ -16,8 +16,13 @@ html body.nd .gd-main :is(.gd-ligne h3,.gd-msg h3,.gd-bloc-contact h3,.gd-commen
 html body.nd .gd-titre{font-size:clamp(54px,7.4vw,96px);line-height:1;letter-spacing:-.01em;margin:0 0 8px}
 html body.nd .gd-titre em{font-style:italic;background:var(--nd-degore);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;padding-right:.08em}
 .gd-sous{color:var(--nd-doux);font-size:clamp(17px,1.7vw,21px);line-height:1.45;margin:0 0 22px;max-width:30em}
-.gd-recherche{display:flex;align-items:center;gap:8px;background:var(--nd-verre2);border:1px solid var(--nd-bord);border-radius:999px;padding:6px 6px 6px 18px;max-width:640px;box-shadow:0 18px 40px -26px #000}
-.gd-recherche>.gd-i{color:var(--nd-doux)}
+.gd-recherche{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--nd-verre2);border:1px solid var(--nd-bord);border-radius:30px;padding:6px 8px 8px 18px;max-width:640px;box-shadow:0 18px 40px -26px #000}
+.gd-rech-q{flex:1 1 100%;display:flex;align-items:center;gap:8px;min-width:0}
+.gd-rech-q .gd-i,.gd-rech-ville .gd-i{color:var(--nd-doux)}
+.gd-rech-ville{position:relative;flex:1 1 170px;display:flex;align-items:center;gap:6px;min-width:0;height:40px;padding:0 12px;background:rgba(255,255,255,.07);border:1px solid var(--nd-bord2);border-radius:999px}
+.gd-rech-ville:focus-within{border-color:rgba(227,192,110,.7)}
+.gd-rech-ville .gd-sugg{min-width:240px;top:calc(100% + 4px);margin-top:0}
+html body.nd .gd-recherche input[type=text]{flex:1;min-width:0;width:auto;background:transparent!important;background-image:none!important;border:0!important;outline:none;color:#fff!important;-webkit-text-fill-color:#fff;font-size:13.5px;height:38px;box-shadow:none!important;padding:0 2px;border-radius:0}
 html body.nd .gd-recherche input[type=search]{flex:1;min-width:0;width:auto;background:transparent!important;background-image:none!important;border:0!important;outline:none;color:#fff!important;-webkit-text-fill-color:#fff;font-size:15px;height:44px;box-shadow:none!important;padding:0 6px;border-radius:0}
 html body.nd .gd-recherche input[type=search]::-webkit-search-cancel-button{filter:invert(1)}
 html body.nd .gd-recherche input::placeholder{color:var(--nd-faible);-webkit-text-fill-color:var(--nd-faible)}
@@ -125,6 +130,7 @@ html body.nd .gd-fenetre ::placeholder{color:#8E9AB8;-webkit-text-fill-color:#8E
 .gd-sugg{position:absolute;left:0;right:0;top:100%;z-index:5;margin-top:4px;background:#101c3e;border:1px solid rgba(227,192,110,.4);border-radius:14px;overflow:hidden;box-shadow:0 20px 40px -20px #000;display:none}
 .gd-sugg.on{display:block}
 .gd-sugg button{display:flex;width:100%;justify-content:space-between;gap:10px;align-items:center;background:none;border:0;color:#E8ECF6;padding:11px 14px;font:600 14px var(--nd-sans,Manrope);cursor:pointer;text-align:left;min-height:44px}
+.gd-sugg button>span{display:inline-flex;align-items:center;gap:8px;min-width:0}
 .gd-sugg button:hover,.gd-sugg button.actif{background:rgba(227,192,110,.14)}
 .gd-sugg small{color:#8E9AB8;font-weight:500}
 .gd-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
@@ -210,10 +216,14 @@ html body.nd .gd-table td{color:var(--nd-texte);background:transparent!important
 @media (max-width:640px){
   html body.nd .gd-main{padding:10px 16px 100px}
   .gd-surtitre{font-size:11px;letter-spacing:.22em}
-  .gd-recherche{flex-wrap:wrap;border-radius:26px;padding:8px 12px}
-  html body.nd .gd-recherche input[type=search]{flex:1 1 70%}
+  .gd-recherche{border-radius:26px;padding:8px 12px}
   .gd-recherche select{flex:1 1 45%;max-width:none}
-  .gd-recherche .gd-btn{flex:1 1 40%}
+  .gd-rech-ville{flex:1 1 45%;height:auto;padding:0;background:none;border:0}
+  .gd-rech-ville:focus-within{border:0}
+  .gd-rech-ville>.gd-i{position:absolute;left:12px;top:50%;margin-top:-.575em;z-index:1;pointer-events:none}
+  html.m-site body.nd .gd-recherche .gd-rech-ville input[type=text]{width:100%;padding:0 10px 0 34px!important;height:46px}
+  .gd-rech-ville .gd-sugg{left:auto;right:0}
+  .gd-recherche .gd-btn{flex:1 1 100%}
   .gd-illus{display:none}
   .gd-t-long{display:none}.gd-t-court{display:inline}
   .gd-actions .gd-btn{flex:1 1 calc(50% - 6px);padding:0 12px}

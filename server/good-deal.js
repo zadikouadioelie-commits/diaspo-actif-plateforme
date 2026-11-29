@@ -215,7 +215,14 @@ function register(ctx) {
       w.push(`categorie_cle IN (${src.map(() => "?").join(",")})`); p.push(...src);
     }
     if (q.pays) { w.push("pays_cle=?"); p.push(cleLieu(q.pays)); }
-    if (q.ville) { w.push("ville_cle=?"); p.push(cleLieu(q.ville)); }
+    if (q.ville) {
+      /* Ville : le nom exact d'une ville publiée d'abord (choix dans la liste) ; sinon un morceau du nom (« lyo » retrouve Lyon). */
+      const kv = cleLieu(q.ville);
+      if (kv) {
+        const exacte = await db.prepare("SELECT 1 AS x FROM good_deal_annonces WHERE ville_cle=? LIMIT 1").get(kv);
+        if (exacte) { w.push("ville_cle=?"); p.push(kv); } else { w.push("ville_cle LIKE ?"); p.push("%" + kv + "%"); }
+      }
+    }
     if (q.photo === "1") w.push("photos_json<>'[]'");
     const mots = normaliser(q.q || "").split(" ").filter(Boolean).slice(0, 6);
     mots.forEach(m => { w.push("recherche LIKE ?"); p.push("%" + singulier(m) + "%"); });

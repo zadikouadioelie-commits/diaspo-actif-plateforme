@@ -26,7 +26,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,500;0,6..96,600;1,6..96,500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/theme-nuit-doree.css?v=8">
-<link rel="stylesheet" href="/assets/good-deal-nuit-doree.css?v=1">
+<link rel="stylesheet" href="/assets/good-deal-nuit-doree.css?v=5">
 </head>
 <body class="nd">
 
@@ -100,9 +100,15 @@
           <h1 class="gd-titre" id="gd-h1">Good <em>Deal</em></h1>
           <p class="gd-sous">Vendez, cherchez, échangez entre nous. Gratuit, sans commission.</p>
           <form class="gd-recherche" id="gd-form-recherche" role="search" autocomplete="off">
-            <svg class="gd-i"><use href="#gdi-search"/></svg>
-            <input type="search" id="gd-q" placeholder="Je recherche… chaussures, cours de maths, covoiturage, traiteur" aria-label="Rechercher une annonce" maxlength="80">
+            <div class="gd-rech-q">
+              <svg class="gd-i"><use href="#gdi-search"/></svg>
+              <input type="search" id="gd-q" placeholder="Je recherche… chaussures, cours de maths, covoiturage, traiteur" aria-label="Rechercher une annonce" maxlength="80">
+            </div>
             <select id="gd-pays-haut" aria-label="Pays"><option value="">Tous les pays</option></select>
+            <div class="gd-rech-ville">
+              <svg class="gd-i"><use href="#gdi-pin"/></svg>
+              <input type="text" id="gd-ville-haut" placeholder="Ville (Lyon, Abidjan…)" aria-label="Ville" maxlength="60" autocomplete="off">
+            </div>
             <button type="submit" class="gd-btn or sm">Rechercher</button>
           </form>
           <div class="gd-actions">
@@ -218,7 +224,7 @@
 <script src="assets/app.js?v=14"></script>
 <script src="assets/ds.js"></script>
 <script src="assets/chatbot.js"></script>
-<script src="assets/good-deal.js?v=1"></script>
+<script src="assets/good-deal.js?v=3"></script>
 <script src="/assets/cookies-banner.js"></script>
 <script src="/assets/theme-manager.js"></script>
 <script src="assets/back-button.js"></script>
