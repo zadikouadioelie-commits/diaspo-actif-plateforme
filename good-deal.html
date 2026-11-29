@@ -26,7 +26,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,500;0,6..96,600;1,6..96,500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/theme-nuit-doree.css?v=8">
-<link rel="stylesheet" href="/assets/good-deal-nuit-doree.css?v=7">
+<link rel="stylesheet" href="/assets/good-deal-nuit-doree.css?v=11">
 </head>
 <body class="nd">
 
@@ -107,9 +107,18 @@
             <select id="gd-pays-haut" aria-label="Pays"><option value="">Tous les pays</option></select>
             <div class="gd-rech-ville">
               <svg class="gd-i"><use href="#gdi-pin"/></svg>
-              <input type="text" id="gd-ville-haut" placeholder="Ville (Lyon, Abidjan…)" aria-label="Ville" maxlength="60" autocomplete="off">
+              <input type="text" id="gd-ville-haut" placeholder="Ajouter une ville (Toulouse…)" aria-label="Ajouter une ville" maxlength="60" autocomplete="off">
             </div>
             <button type="submit" class="gd-btn or sm">Rechercher</button>
+            <div class="gd-zone" id="gd-zone" hidden>
+              <div class="gd-villes" id="gd-villes" role="list" aria-label="Villes choisies"></div>
+              <label class="gd-rayon" for="gd-rayon">
+                <span class="gd-rayon-l">Rayon autour de chaque ville : <b id="gd-rayon-val">ville seule</b></span>
+                <input type="range" id="gd-rayon" min="0" max="100" step="5" value="0" aria-valuetext="ville seule">
+                <span class="gd-rayon-echelle" aria-hidden="true"><span>0</span><span>50</span><span>100 km</span></span>
+              </label>
+            </div>
+            <p class="gd-zone-note" id="gd-zone-note" role="status" hidden></p>
           </form>
           <div class="gd-actions">
             <button type="button" class="gd-btn or" id="gd-publier"><svg class="gd-i"><use href="#gdi-plus"/></svg>Publier une annonce</button>
@@ -200,7 +209,7 @@
       <div class="gd-filtres">
         <div class="gd-chips" id="gd-chips" role="group" aria-label="Catégories"></div>
         <select id="gd-pays" aria-label="Pays"><option value="">Pays</option></select>
-        <select id="gd-ville" aria-label="Ville"><option value="">Ville</option></select>
+        <select id="gd-ville" aria-label="Ajouter une ville"><option value="">Ajouter une ville</option></select>
         <label class="gd-check"><input type="checkbox" id="gd-photo"> Avec photo</label>
         <button type="button" class="gd-lien" id="gd-reinit">Réinitialiser</button>
       </div>
@@ -227,7 +236,7 @@
 <script src="assets/app.js?v=14"></script>
 <script src="assets/ds.js"></script>
 <script src="assets/chatbot.js"></script>
-<script src="assets/good-deal.js?v=4"></script>
+<script src="assets/good-deal.js?v=6"></script>
 <script src="/assets/cookies-banner.js"></script>
 <script src="/assets/theme-manager.js"></script>
 <script src="assets/back-button.js"></script>

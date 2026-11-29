@@ -111,11 +111,11 @@ test('recherche par ville : champ dans la barre du haut avec suggestions, et le 
   assert.ok(html.indexOf('gd-pays-haut') < html.indexOf('gd-ville-haut'), 'la ville vient après le pays');
   const js = lire('assets/good-deal.js');
   assert.ok(js.includes("brancherSuggestions(vilHaut, 'ville'"), 'suggestions de villes');
-  assert.ok(js.includes('S.ville = vilHaut.value.trim()'), 'le texte tapé lance la recherche');
+  assert.ok(js.includes('ajouterVille(vilHaut.value)'), 'le texte tapé est ajouté comme ville puis lance la recherche');
   assert.ok(js.includes("$('gd-pays-haut').addEventListener('change'") && js.includes("vilHaut.value = ''"), 'changer de pays vide la ville');
   const srv = lire('server/good-deal.js');
   assert.ok(srv.includes('ville_cle LIKE ?'), 'un début ou un morceau de nom est accepté');
-  assert.ok(srv.includes('"SELECT 1 AS x FROM good_deal_annonces WHERE ville_cle=? LIMIT 1"'), 'nom exact en premier');
+  assert.ok(srv.includes('SELECT DISTINCT ville_cle FROM good_deal_annonces WHERE ville_cle IN'), 'nom exact en premier');
 });
 
 test('cinq types d\'annonce : vente, don, échange de bons procédés, recherche, bénévoles — mêmes règles, prix selon le type', () => {
@@ -141,4 +141,34 @@ test('cinq types : onglets, formulaire et mots de la page', () => {
   const srv = lire('server/good-deal.js');
   assert.ok(srv.includes('const TYPES = ["vends", "don", "echange", "recherche", "benevoles"]'));
   assert.ok(srv.includes('CONCLU[a.type]'));
+});
+
+test('rayon et villes multiples : jauge 0-100 km, puces sans limite, pays du compte proposé, distance affichée', () => {
+  const html = lire('good-deal.html');
+  assert.match(html, /id="gd-rayon"[^>]*min="0"[^>]*max="100"/, 'jauge de 0 à 100 km');
+  assert.match(html, /id="gd-villes"/, 'les villes choisies s\'affichent en puces');
+  const js = lire('assets/good-deal.js');
+  assert.ok(js.includes("villes: S.villes.join('|')") && js.includes('rayon: S.villes.length ? S.rayon'), 'villes et rayon partent au serveur');
+  assert.ok(js.includes('S.villes.push(nom)') && !/S\.villes\.length\s*>=?\s*\d/.test(js), 'aucune limite du nombre de villes');
+  assert.ok(js.includes('S.pays = pc') && js.includes('paysCompte(S.user.pays)'), 'pays de résidence du compte proposé dans la recherche et la publication');
+  assert.ok(js.includes("p.has('pays')"), 'une adresse partagée avec son pays prime sur la proposition');
+  assert.ok(js.includes('a.distance_km > 0'), 'distance affichée sur les cartes');
+  const srv = lire('server/good-deal.js');
+  assert.ok(srv.includes('entier(q.rayon, 0, 0, 100)'), 'rayon plafonné à 100 km');
+  assert.ok(srv.includes("(pays_cle || '|' || ville_cle) IN"), 'les villes proches sont retrouvées par leur clé');
+  assert.ok(srv.includes('zone.villes.length && zone.rayon > 0'), 'un rayon franchit les frontières (pays non imposé)');
+  assert.match(lire('server/db.js'), /CREATE TABLE IF NOT EXISTS good_deal_lieux/);
+});
+
+test('géographie : distance (haversine), pays reconnu, meilleur résultat', () => {
+  const geo = require('../server/good-deal-geo.js');
+  const toulouseBlagnac = geo.haversine(43.60426, 1.44367, 43.6371, 1.3903);
+  assert.ok(toulouseBlagnac > 4 && toulouseBlagnac < 8, 'Toulouse-Blagnac ≈ 5-6 km, obtenu ' + toulouseBlagnac);
+  const toulouseParis = geo.haversine(43.60426, 1.44367, 48.8566, 2.3522);
+  assert.ok(toulouseParis > 580 && toulouseParis < 600, 'Toulouse-Paris ≈ 590 km, obtenu ' + toulouseParis);
+  assert.equal(geo.haversine(10, 10, 10, 10), 0);
+  const fr = { nom: 'Toulouse', pays: 'France', code: 'FR', pop: 500000 }, us = { nom: 'Toulouse', pays: 'États-Unis', code: 'US', pop: 10 };
+  assert.ok(geo.memePays(fr, 'france') && geo.memePays(fr, 'FR') && !geo.memePays(us, 'France') && geo.memePays(us, ''));
+  assert.equal(geo.meilleur([us, fr], 'toulouse'), fr, 'la plus peuplée avec le nom exact');
+  assert.equal(geo.meilleur([{ nom: 'Toulon', pop: 9e9 }, { nom: 'Toulouse', pop: 1 }], 'Toulouse').nom, 'Toulouse', 'le nom exact passe avant la population');
 });

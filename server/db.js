@@ -6461,6 +6461,16 @@ db.exec(`
     created_at TEXT
   );
   CREATE INDEX IF NOT EXISTS idx_gd_messages_dest ON good_deal_messages(destinataire_id);
+  CREATE TABLE IF NOT EXISTS good_deal_lieux (
+    cle TEXT PRIMARY KEY,
+    pays_cle TEXT,
+    ville_cle TEXT,
+    lat REAL,
+    lon REAL,
+    trouve INTEGER DEFAULT 0,
+    maj TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_gd_lieux_pos ON good_deal_lieux(lat, lon);
 `);
 
 /* Influenceur Diaspo'Actif (IDA) — demande d'accès créateur (2026-11-09, demande explicite).

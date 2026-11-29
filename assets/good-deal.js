@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var API = '/api/good-deal';
-  var S = { q: '', type: '', categorie: '', pays: '', ville: '', photo: false, tri: 'recent', page: 1, user: null, filtres: null, aSuite: false, req: 0, ouvert: null, vue: 'liste' };
+  var S = { q: '', type: '', categorie: '', pays: '', paysAuto: '', villes: [], rayon: 0, photo: false, tri: 'recent', page: 1, user: null, filtres: null, aSuite: false, req: 0, ouvert: null, vue: 'liste' };
   var DEVISES = [['EUR', '€ EUR'], ['XOF', 'FCFA (XOF)'], ['XAF', 'FCFA (XAF)'], ['USD', '$ USD'], ['CAD', '$ CAD'], ['GBP', '£ GBP'], ['CHF', 'CHF'], ['MAD', 'MAD'], ['DZD', 'DZD'], ['TND', 'TND'], ['GNF', 'GNF'], ['CDF', 'CDF']];
   var MOTIFS = [['arnaque', 'Arnaque ou demande de paiement suspecte'], ['interdit', 'Objet ou service interdit'], ['doublon', 'Annonce en double'], ['inapproprie', 'Contenu inapproprié'], ['autre', 'Autre motif']];
 
@@ -54,7 +54,14 @@
     var j = Math.round(h / 24); if (j < 31) return 'il y a ' + j + ' j';
     return 'il y a ' + Math.round(j / 30) + ' mois';
   }
-  function lieu(a) { return [a.ville, a.pays].filter(Boolean).join(' · '); }
+  function lieu(a) { return [a.ville, a.pays].filter(Boolean).join(' · ') + (a.distance_km > 0 ? ' · à ' + a.distance_km + ' km' : ''); }
+  function norm(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+  /* Pays de résidence du compte (« France », ou un code « FR » écrit comme tel dans un ancien profil) → nom français. */
+  function paysCompte(p) {
+    p = String(p || '').trim();
+    if (/^[A-Za-z]{2}$/.test(p)) { try { var n = new Intl.DisplayNames(['fr'], { type: 'region' }).of(p.toUpperCase()); if (n && n !== p.toUpperCase()) return n; } catch (e) { /* navigateur ancien */ } return ''; }
+    return p;
+  }
   /* Les cinq types d'annonce : tous fonctionnent pareil (contact, commentaires, 30 jours). Seuls changent les mots, la couleur et le prix (vente et recherche seulement). */
   var TYPES = [
     { k: 'vends', nom: 'Vente', badge: 'Vente', court: 'Vente', prix: true, aide: 'Vous vendez un objet ou un service.', ph: 'Ex. : Lot de chaussettes en coton', fait: 'Vendu', action: 'Marquer comme vendu', msg: 'votre annonce' },
@@ -129,7 +136,7 @@
     function rendre() {
       if (!items.length) return fermer();
       liste.innerHTML = items.map(function (s, i) {
-        return '<button type="button" role="option" data-i="' + i + '" class="' + (i === actif ? 'actif' : '') + '"><span>' + ico(champ === 'categorie' ? 'tag' : 'pin') + ' ' + esc(s.libelle) + '</span><small>' + (s.n ? s.n + (s.n > 1 ? ' annonces' : ' annonce') : 'nouveau') + '</small></button>';
+        return '<button type="button" role="option" data-i="' + i + '" class="' + (i === actif ? 'actif' : '') + '"><span>' + ico(champ === 'categorie' ? 'tag' : 'pin') + ' ' + esc(s.libelle) + '</span><small>' + (s.n ? s.n + (s.n > 1 ? ' annonces' : ' annonce') : (s.detail ? esc(s.detail) : 'nouveau')) + '</small></button>';
       }).join('');
       liste.classList.add('on');
     }
@@ -166,14 +173,15 @@
   function charger(ajout) {
     var mon = ++S.req; var grille = $('gd-grille');
     if (!ajout) { S.page = 1; grille.innerHTML = squelettes(); grille.setAttribute('aria-busy', 'true'); }
-    var params = { q: S.q, type: S.type, categorie: S.categorie, pays: S.pays, ville: S.ville, photo: S.photo, tri: S.tri === 'recent' ? '' : S.tri, page: S.page };
+    var params = { q: S.q, type: S.type, categorie: S.categorie, pays: S.pays, villes: S.villes.join('|'), rayon: S.villes.length ? S.rayon : '', photo: S.photo, tri: S.tri === 'recent' ? '' : S.tri, page: S.page };
     appel('GET', '/annonces' + qs(params)).then(function (r) {
       if (mon !== S.req) return;
       var html = r.annonces.map(carteHtml).join('');
       if (ajout) grille.insertAdjacentHTML('beforeend', html);
-      else if (!r.annonces.length) grille.innerHTML = '<div class="gd-vide" style="grid-column:1/-1"><h3>Aucune annonce pour le moment</h3><p>' + (S.q || S.categorie || S.pays || S.ville || S.type || S.photo ? 'Essayez avec d\'autres mots ou réinitialisez les filtres.' : 'Soyez la première personne à publier : un objet, un service, un coup de main…') + '</p><button type="button" class="gd-btn or" data-act="publier">' + ico('plus') + 'Publier une annonce</button></div>';
+      else if (!r.annonces.length) grille.innerHTML = '<div class="gd-vide" style="grid-column:1/-1"><h3>Aucune annonce pour le moment</h3><p>' + (S.q || S.categorie || S.pays || S.villes.length || S.type || S.photo ? 'Essayez avec d\'autres mots, agrandissez le rayon ou réinitialisez les filtres.' : 'Soyez la première personne à publier : un objet, un service, un coup de main…') + '</p>' + (S.pays ? '<button type="button" class="gd-btn" data-act="tous-pays">' + ico('pin') + 'Voir tous les pays</button> ' : '') + '<button type="button" class="gd-btn or" data-act="publier">' + ico('plus') + 'Publier une annonce</button></div>';
       else grille.innerHTML = html;
       grille.setAttribute('aria-busy', 'false');
+      if (!ajout) noteZone(r.zone);
       S.aSuite = !!r.a_suite; $('gd-plus').style.display = S.aSuite ? '' : 'none';
     }).catch(function (e) {
       if (mon !== S.req) return;
@@ -208,16 +216,44 @@
       if (!trouve) h += '<option value="' + esc(courant) + '" selected>' + esc(courant) + '</option>';
       sel.innerHTML = h;
     }
+    /* le pays proposé / choisi prend l'orthographe des annonces (« Cote d'Ivoire » → « Côte d'Ivoire ») */
+    (f.pays || []).forEach(function (l) { if (S.pays && l.libelle !== S.pays && norm(l.libelle) === norm(S.pays)) { if (S.paysAuto === S.pays) S.paysAuto = l.libelle; S.pays = l.libelle; } });
     options($('gd-pays'), 'Pays', f.pays || [], S.pays);
     options($('gd-pays-haut'), 'Tous les pays', f.pays || [], S.pays);
-    options($('gd-ville'), 'Ville', f.villes || [], S.ville);
-    var vh = $('gd-ville-haut'); if (vh && document.activeElement !== vh) vh.value = S.ville;
+    options($('gd-ville'), 'Ajouter une ville', f.villes || [], '');
+    rendreZone();
+  }
+
+  /* ── Villes choisies (sans limite) + rayon (2026-11-29) ── */
+  function ajouterVille(nom) {
+    nom = String(nom || '').trim(); if (!nom) return false;
+    if (S.villes.some(function (v) { return norm(v) === norm(nom); })) return false;
+    S.villes.push(nom); return true;
+  }
+  function libelleRayon(km) { return km > 0 ? km + ' km' : 'ville seule'; }
+  function rendreZone() {
+    var z = $('gd-zone'); if (!z) return;
+    z.hidden = !S.villes.length;
+    $('gd-villes').innerHTML = S.villes.map(function (v, i) {
+      return '<span class="gd-ville-puce" role="listitem">' + ico('pin') + esc(v) + '<button type="button" data-retirer="' + i + '" aria-label="Retirer ' + esc(v) + '">×</button></span>';
+    }).join('');
+    $('gd-rayon').value = String(S.rayon); $('gd-rayon').style.setProperty('--p', S.rayon + '%'); $('gd-rayon-val').textContent = libelleRayon(S.rayon); $('gd-rayon').setAttribute('aria-valuetext', libelleRayon(S.rayon));
+    var n = $('gd-zone-note');
+    if (!n.getAttribute('data-zone') && S.paysAuto && S.pays === S.paysAuto) { n.hidden = false; n.textContent = 'Pays proposé d\'après votre compte : ' + S.paysAuto + '. Vous pouvez le changer, ou choisir « Tous les pays ».'; }
+    else if (!n.getAttribute('data-zone')) n.hidden = true;
+  }
+  /* Message sous la recherche : ville impossible à situer (le rayon ne peut pas s'appliquer à elle). */
+  function noteZone(zone) {
+    var n = $('gd-zone-note'); if (!n) return;
+    var perdues = ((zone && zone.villes) || []).filter(function (v) { return !v.ok; }).map(function (v) { return v.nom; });
+    if (perdues.length) { n.setAttribute('data-zone', '1'); n.hidden = false; n.textContent = 'Impossible de situer ' + perdues.map(function (x) { return '« ' + x + ' »'; }).join(', ') + ' sur la carte : le rayon ne s\'applique pas, seules les annonces portant exactement ce nom de ville sont affichées.'; }
+    else { n.removeAttribute('data-zone'); rendreZone(); }
   }
 
   function appliquer() { chargerFiltres(); charger(false); majUrl(); }
   function majUrl() {
     try {
-      var p = qs({ q: S.q, type: S.type, categorie: S.categorie, pays: S.pays, ville: S.ville, photo: S.photo });
+      var p = qs({ q: S.q, type: S.type, categorie: S.categorie, pays: S.pays, villes: S.villes.join('|'), rayon: S.villes.length ? S.rayon : '', photo: S.photo });
       var a = S.ouvert ? (p ? p + '&' : '?') + 'annonce=' + S.ouvert : p;
       history.replaceState(null, '', location.pathname + a);
     } catch (e) { /* sans importance */ }
@@ -374,7 +410,7 @@
   function ouvrirFormulaire(a) {
     if (!S.user) { versConnexion(); return; }
     var edition = !!(a && a.id);
-    var v = a || { type: 'vends', titre: '', description: '', categorie: '', prix_mode: 'discuter', prix: null, devise: 'EUR', pays: S.user.pays || '', ville: S.user.ville || '', photos: [] };
+    var v = a || { type: 'vends', titre: '', description: '', categorie: '', prix_mode: 'discuter', prix: null, devise: 'EUR', pays: paysCompte(S.user.pays), ville: S.user.ville || '', photos: [] };
     var mode = v.prix_mode || (v.prix === null || v.prix === undefined ? 'discuter' : (Number(v.prix) === 0 ? 'gratuit' : 'montant'));
     var photos = (v.photos || []).slice();
     var corps = '<form id="gd-f-pub" novalidate><div class="gd-f-corps">' +
@@ -569,28 +605,34 @@
   /* ═══════════════ Démarrage ═══════════════ */
   function init() {
     var p = new URLSearchParams(location.search);
-    S.q = p.get('q') || ''; S.type = TYPES.some(function (t) { return t.k === p.get('type'); }) ? p.get('type') : ''; S.categorie = p.get('categorie') || ''; S.pays = p.get('pays') || ''; S.ville = p.get('ville') || ''; S.photo = p.get('photo') === '1';
-    $('gd-q').value = S.q; $('gd-photo').checked = S.photo; $('gd-ville-haut').value = S.ville;
+    S.q = p.get('q') || ''; S.type = TYPES.some(function (t) { return t.k === p.get('type'); }) ? p.get('type') : ''; S.categorie = p.get('categorie') || ''; S.pays = p.get('pays') || ''; S.photo = p.get('photo') === '1';
+    String(p.get('villes') || p.get('ville') || '').split('|').forEach(ajouterVille);
+    S.rayon = Math.min(100, Math.max(0, parseInt(p.get('rayon'), 10) || 0));
+    $('gd-q').value = S.q; $('gd-photo').checked = S.photo;
     if (window.innerWidth <= 640) { $('gd-q').placeholder = 'Je recherche…'; $('gd-ville-haut').placeholder = 'Ville'; }
 
     /* Recherche par ville (2026-11-29, demande explicite) : en plus du pays. Texte libre avec suggestions des villes déjà utilisées (dans le pays choisi s'il y en a un) ;
        « Rechercher » prend ce qui est tapé (le serveur accepte un début ou un morceau de nom), un choix dans la liste lance la recherche tout de suite. */
     var vilHaut = $('gd-ville-haut');
-    brancherSuggestions(vilHaut, 'ville', function () { return { pays: $('gd-pays-haut').value }; }, function (s) { S.q = $('gd-q').value.trim(); S.ville = s.libelle; appliquer(); });
-    $('gd-form-recherche').addEventListener('submit', function (e) { e.preventDefault(); S.q = $('gd-q').value.trim(); S.pays = $('gd-pays-haut').value; S.ville = vilHaut.value.trim(); vilHaut.blur(); appliquer(); });
-    $('gd-pays-haut').addEventListener('change', function () { S.pays = this.value; S.ville = ''; vilHaut.value = ''; appliquer(); });
+    /* Plusieurs villes, sans limite : chaque choix (ou Entrée) ajoute une puce ; la jauge donne un rayon de 0 à 100 km autour de chacune. */
+    brancherSuggestions(vilHaut, 'ville', function () { return { pays: $('gd-pays-haut').value }; }, function (s) { S.q = $('gd-q').value.trim(); ajouterVille(s.libelle); vilHaut.value = ''; appliquer(); });
+    $('gd-form-recherche').addEventListener('submit', function (e) { e.preventDefault(); S.q = $('gd-q').value.trim(); S.pays = $('gd-pays-haut').value; ajouterVille(vilHaut.value); vilHaut.value = ''; vilHaut.blur(); appliquer(); });
+    $('gd-pays-haut').addEventListener('change', function () { S.pays = this.value; S.villes = []; S.rayon = 0; vilHaut.value = ''; appliquer(); });
+    $('gd-villes').addEventListener('click', function (e) { var b = e.target.closest('[data-retirer]'); if (!b) return; S.villes.splice(Number(b.getAttribute('data-retirer')), 1); if (!S.villes.length) S.rayon = 0; appliquer(); });
+    $('gd-rayon').addEventListener('input', function () { this.style.setProperty('--p', this.value + '%'); $('gd-rayon-val').textContent = libelleRayon(Number(this.value)); });
+    $('gd-rayon').addEventListener('change', function () { S.rayon = Number(this.value); appliquer(); });
     $('gd-tabs').addEventListener('click', function (e) { var b = e.target.closest('.gd-tab'); if (!b) return; S.type = b.getAttribute('data-type'); appliquer(); });
     $('gd-chips').addEventListener('click', function (e) { var b = e.target.closest('.gd-chip'); if (!b) return; S.categorie = b.getAttribute('data-cat'); appliquer(); });
     $('gd-tri').addEventListener('change', function () { S.tri = this.value; charger(false); });
-    $('gd-pays').addEventListener('change', function () { S.pays = this.value; S.ville = ''; appliquer(); });
-    $('gd-ville').addEventListener('change', function () { S.ville = this.value; appliquer(); });
+    $('gd-pays').addEventListener('change', function () { S.pays = this.value; S.villes = []; S.rayon = 0; appliquer(); });
+    $('gd-ville').addEventListener('change', function () { if (this.value) ajouterVille(this.value); this.value = ''; appliquer(); });
     $('gd-photo').addEventListener('change', function () { S.photo = this.checked; appliquer(); });
-    $('gd-reinit').addEventListener('click', function () { S.q = ''; S.type = ''; S.categorie = ''; S.pays = ''; S.ville = ''; S.photo = false; S.tri = 'recent'; $('gd-q').value = ''; $('gd-ville-haut').value = ''; $('gd-photo').checked = false; $('gd-tri').value = 'recent'; appliquer(); });
+    $('gd-reinit').addEventListener('click', function () { S.q = ''; S.type = ''; S.categorie = ''; S.pays = S.paysAuto; S.villes = []; S.rayon = 0; S.photo = false; S.tri = 'recent'; $('gd-q').value = ''; $('gd-ville-haut').value = ''; $('gd-photo').checked = false; $('gd-tri').value = 'recent'; appliquer(); });
     $('gd-plus').addEventListener('click', function () { if (!S.aSuite) return; S.page++; charger(true); });
     $('gd-grille').addEventListener('click', function (e) {
       var c = e.target.closest('.gd-carte'); if (c) { ouvrirDetail(Number(c.getAttribute('data-id'))); return; }
       var b = e.target.closest('[data-act]'); if (!b) return;
-      if (b.getAttribute('data-act') === 'publier') ouvrirFormulaire(null); else if (b.getAttribute('data-act') === 'recharger') charger(false);
+      if (b.getAttribute('data-act') === 'publier') ouvrirFormulaire(null); else if (b.getAttribute('data-act') === 'recharger') charger(false); else if (b.getAttribute('data-act') === 'tous-pays') { S.pays = ''; S.paysAuto = ''; S.villes = []; S.rayon = 0; appliquer(); }
     });
     function publier() { if (!S.user) { /* pas de session : connexion puis retour sur le formulaire */ var r = location.pathname.split('/').pop() + '?publier=1'; location.href = 'login.html?redirect=' + encodeURIComponent(r); } else ouvrirFormulaire(null); }
     $('gd-publier').addEventListener('click', publier); $('gd-fab').addEventListener('click', publier);
@@ -611,6 +653,9 @@
 
     var fin = function () {
       fetch('/api/auth/me', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) { S.user = r.user || null; }).catch(function () { S.user = null; }).then(function () {
+        /* Le pays de résidence du compte est proposé d'office dans la recherche (modifiable, « Tous les pays » existe) ; une adresse partagée avec son propre pays/ville prime. */
+        var pc = S.user ? paysCompte(S.user.pays) : '';
+        if (pc) { S.paysAuto = pc; if (!p.has('pays') && !p.has('ville') && !p.has('villes')) S.pays = pc; }
         var h = location.hash;
         if (h === '#mes-annonces') montrerMes(); else if (h === '#mes-messages') montrerMes('messages'); else if (h === '#moderation') montrerMod(); else { chargerFiltres(); charger(false); }
         if (p.get('publier') === '1') { history.replaceState(null, '', location.pathname); if (S.user) ouvrirFormulaire(null); }

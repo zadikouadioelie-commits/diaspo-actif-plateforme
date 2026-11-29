@@ -66,6 +66,15 @@ const entier = (v, defaut, min, max) => { const n = parseInt(v, 10); return Numb
 /* Pays courants : on remplace la saisie par le nom officiel (accents, majuscules) pour limiter les variantes. */
 const PAYS_PAR_CLE = new Map(PAYS_COURANTS.map(p => [cleLieu(p), p]));
 const paysCanonique = s => PAYS_PAR_CLE.get(cleLieu(s)) || s;
+const HAV = require("./good-deal-geo").haversine;
+const GEO = require("./good-deal-geo").creer(() => C.db, paysCanonique);
+const SEP_VILLES = "|"; /* « villes » = Toulouse|Albi|… dans l'adresse de la recherche (aucune limite de nombre côté produit ; 300 par prudence technique) */
+/* Zone demandée : une ou plusieurs villes (sans limite) et un rayon de 0 à 100 km autour de chacune. « ville » (une seule) reste accepté. */
+function zoneDe(q) {
+  const vus = new Set();
+  const villes = String(q.villes || q.ville || "").split(SEP_VILLES).map(s => texte(s, 60)).filter(n => { const k = cleLieu(n); if (!k || vus.has(k)) return false; vus.add(k); return true; }).slice(0, 300);
+  return { villes, rayon: entier(q.rayon, 0, 0, 100) };
+}
 
 /* ── Règles de catégories (administration) ─────────────────── */
 async function regles() {
@@ -220,14 +229,29 @@ function register(ctx) {
       const src = toutes.map(r => r.cle).filter(c => resoudre(c, regl) === cle); if (!src.length) src.push(cle);
       w.push(`categorie_cle IN (${src.map(() => "?").join(",")})`); p.push(...src);
     }
-    if (q.pays) { w.push("pays_cle=?"); p.push(cleLieu(q.pays)); }
-    if (q.ville) {
-      /* Ville : le nom exact d'une ville publiée d'abord (choix dans la liste) ; sinon un morceau du nom (« lyo » retrouve Lyon). */
-      const kv = cleLieu(q.ville);
-      if (kv) {
-        const exacte = await db.prepare("SELECT 1 AS x FROM good_deal_annonces WHERE ville_cle=? LIMIT 1").get(kv);
-        if (exacte) { w.push("ville_cle=?"); p.push(kv); } else { w.push("ville_cle LIKE ?"); p.push("%" + kv + "%"); }
+    /* Lieu : pays ; une ou plusieurs villes (nom exact d'une ville publiée, sinon un morceau du nom : « lyo » retrouve Lyon) ; avec un rayon, toutes les villes
+       situées à moins de N km d'une des villes choisies (Toulouse + 50 km = Toulouse et ses environs). Un rayon franchit les frontières : le pays n'est alors plus imposé. */
+    const zone = zoneDe(q); const centres = []; const etat = [];
+    if (q.pays && !(zone.villes.length && zone.rayon > 0)) { w.push("pays_cle=?"); p.push(cleLieu(q.pays)); }
+    if (zone.villes.length) {
+      const cles = zone.villes.map(cleLieu);
+      const existantes = new Set((await db.prepare(`SELECT DISTINCT ville_cle FROM good_deal_annonces WHERE ville_cle IN (${cles.map(() => "?").join(",")})`).all(...cles)).map(r => r.ville_cle));
+      const ou = []; const lp = [];
+      cles.forEach(kv => { if (existantes.has(kv)) { ou.push("ville_cle=?"); lp.push(kv); } else { ou.push("ville_cle LIKE ?"); lp.push("%" + kv + "%"); } });
+      if (zone.rayon > 0) {
+        await GEO.completer(now, ACTIVE);
+        const lieux = new Set();
+        for (const nom of zone.villes) {
+          const c = await GEO.geocoder(nom, q.pays || "");
+          etat.push({ nom, ok: !!c });
+          if (!c) continue;
+          centres.push(c);
+          (await GEO.proches(c, zone.rayon)).forEach(k => lieux.add(k));
+        }
+        const l = [...lieux].slice(0, 2000);
+        if (l.length) { ou.push(`(pays_cle || '|' || ville_cle) IN (${l.map(() => "?").join(",")})`); lp.push(...l); }
       }
+      w.push("(" + ou.join(" OR ") + ")"); p.push(...lp);
     }
     if (q.photo === "1") w.push("photos_json<>'[]'");
     const mots = normaliser(q.q || "").split(" ").filter(Boolean).slice(0, 6);
@@ -237,7 +261,16 @@ function register(ctx) {
     const total = Number(((await db.prepare(`SELECT COUNT(*) AS n FROM good_deal_annonces WHERE ${w.join(" AND ")}`).get(...p)) || {}).n) || 0;
     const lignes = await db.prepare(`SELECT * FROM good_deal_annonces WHERE ${w.join(" AND ")} ORDER BY ${ordre} LIMIT ? OFFSET ?`).all(...p, PAR_PAGE, (page - 1) * PAR_PAGE);
     const [aut, lib] = await Promise.all([auteurs(lignes.map(a => a.auteur_id)), mapLibelles(now)]);
-    sendJSON(res, 200, { annonces: lignes.map(a => carte(a, aut, lib, now)), total, page, par_page: PAR_PAGE, a_suite: page * PAR_PAGE < total });
+    const cartes = lignes.map(a => carte(a, aut, lib, now));
+    if (centres.length) {
+      /* distance jusqu'à la ville choisie la plus proche : « à 23 km » sur la carte */
+      const coord = await GEO.coordonnees(lignes.map(a => (a.pays_cle || "") + "|" + (a.ville_cle || "")));
+      cartes.forEach((c, i) => {
+        const pt = coord.get((lignes[i].pays_cle || "") + "|" + (lignes[i].ville_cle || ""));
+        if (pt) c.distance_km = Math.round(Math.min(...centres.map(z => HAV(z.lat, z.lon, pt.lat, pt.lon))));
+      });
+    }
+    sendJSON(res, 200, { annonces: cartes, total, page, par_page: PAR_PAGE, a_suite: page * PAR_PAGE < total, zone: { villes: etat, rayon: zone.rayon } });
   });
 
   /* ── Filtres automatiques : construits d'après ce qui est publié ── */
@@ -272,7 +305,13 @@ function register(ctx) {
     } else return sendJSON(res, 400, { error: "Champ inconnu." });
     const sel = frappe ? liste.filter(l => l.cle.includes(frappe) || mots(l.libelle).includes(frappe)) : liste;
     sel.sort((a, b) => (b.cle.startsWith(frappe) ? 1 : 0) - (a.cle.startsWith(frappe) ? 1 : 0) || b.n - a.n);
-    sendJSON(res, 200, { suggestions: sel.slice(0, 8).map(l => ({ libelle: l.libelle, n: l.n })) });
+    const sortie = sel.slice(0, 8).map(l => ({ libelle: l.libelle, n: l.n }));
+    if (champ === "ville" && frappe.length >= 3) {
+      /* villes du monde (Toulouse même sans annonce là-bas) : on peut chercher « autour » d'une ville où personne n'a encore publié */
+      const deja = new Set(sortie.map(s => cleLieu(s.libelle)));
+      (await GEO.suggerer(q.q || "", q.pays || "")).forEach(v => { if (sortie.length < 10 && !deja.has(cleLieu(v.nom))) { deja.add(cleLieu(v.nom)); sortie.push({ libelle: v.nom, n: 0, detail: v.detail }); } });
+    }
+    sendJSON(res, 200, { suggestions: sortie });
   });
 
   /* ── Détail ── */
@@ -308,6 +347,7 @@ function register(ctx) {
     const r = await db.prepare(`INSERT INTO good_deal_annonces (auteur_id,type,titre,description,categorie,categorie_cle,prix,devise,pays,pays_cle,ville,ville_cle,photos_json,recherche,statut,expire_le,nb_vues,created_at,updated_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active',?,0,?,?)`).run(Number(me.id), v.type, v.titre, v.description, v.categorie, v.categorie_cle, v.prix, v.devise, v.pays, v.pays_cle, v.ville, v.ville_cle,
       JSON.stringify(v.photos), v.recherche, dansJours(JOURS), now, now);
+    GEO.geocoder(v.ville, v.pays);
     sendJSON(res, 201, { ok: true, id: Number(r.lastInsertRowid), message: `Annonce publiée pour ${JOURS} jours.` });
   });
 
@@ -320,6 +360,7 @@ function register(ctx) {
     const v = l.v;
     await db.prepare(`UPDATE good_deal_annonces SET type=?,titre=?,description=?,categorie=?,categorie_cle=?,prix=?,devise=?,pays=?,pays_cle=?,ville=?,ville_cle=?,photos_json=?,recherche=?,updated_at=? WHERE id=?`)
       .run(v.type, v.titre, v.description, v.categorie, v.categorie_cle, v.prix, v.devise, v.pays, v.pays_cle, v.ville, v.ville_cle, JSON.stringify(v.photos), v.recherche, maintenant(), a.id);
+    GEO.geocoder(v.ville, v.pays);
     sendJSON(res, 200, { ok: true, message: "Annonce modifiée." });
   });
 
