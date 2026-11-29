@@ -52082,10 +52082,42 @@ route("GET", "/api/crm/dashboard", async (req, res, params) => {
   const tachesAujourdhui = (await db.prepare("SELECT COUNT(*) n FROM crm_taches WHERE initiative_id=? AND statut='a_faire' AND date_echeance=date('now')").get(oid))?.n || 0;
   if (tachesAujourdhui) aFaire.push({ niveau: "vert", label: `${tachesAujourdhui} tâche(s) aujourd'hui` });
 
+  /* Évolution (8 dernières semaines) + tendances 30j (2026-11-29, demande explicite : « améliore
+     le rendu CRM », graphique + badges de croissance du tableau de bord). Bucketing fait en JS
+     (jamais strftime : cette requête doit rester portable SQLite/Postgres, voir server/db-pg.js —
+     toPg() ne traduit que le schéma, pas les fonctions de date dans une requête arbitraire). */
+  const HUIT_SEM_MS = 56 * 86400000;
+  const debut8sem = Date.now() - HUIT_SEM_MS;
+  const versISO = t => new Date(t).toISOString();
+  const bucketIndex = dateStr => {
+    const t = new Date(String(dateStr).replace(" ", "T") + (String(dateStr).includes("Z") ? "" : "Z")).getTime();
+    return Math.min(7, Math.max(0, Math.floor((t - debut8sem) / (7 * 86400000))));
+  };
+  const buckets = Array.from({ length: 8 }, (_, i) => ({ contacts: 0, prospects: 0, opportunites: 0, debut: new Date(debut8sem + i * 7 * 86400000) }));
+  (await db.prepare("SELECT created_at FROM crm_contacts WHERE initiative_id=? AND created_at >= ?").all(oid, versISO(debut8sem))).forEach(r => buckets[bucketIndex(r.created_at)].contacts++);
+  (await db.prepare("SELECT created_at FROM crm_pipeline WHERE initiative_id=? AND created_at >= ?").all(oid, versISO(debut8sem))).forEach(r => buckets[bucketIndex(r.created_at)].prospects++);
+  (await db.prepare("SELECT created_at FROM crm_opportunites WHERE initiative_id=? AND created_at >= ?").all(oid, versISO(debut8sem))).forEach(r => buckets[bucketIndex(r.created_at)].opportunites++);
+  const evolution = buckets.map(b => ({ semaine: b.debut.toLocaleDateString("fr-FR", { day: "2-digit", month: "short" }), contacts: b.contacts, prospects: b.prospects, opportunites: b.opportunites }));
+
+  const j30 = versISO(Date.now() - 30 * 86400000), j60 = versISO(Date.now() - 60 * 86400000);
+  const pctDelta = (avant, maintenant) => avant === 0 ? (maintenant > 0 ? null : 0) : Math.round((maintenant - avant) / avant * 100);
+  const periode = async (table, filtreInit) => {
+    const actuelle = (await db.prepare(`SELECT COUNT(*) n FROM ${table} WHERE ${filtreInit}=? AND created_at >= ?`).get(oid, j30))?.n || 0;
+    const precedente = (await db.prepare(`SELECT COUNT(*) n FROM ${table} WHERE ${filtreInit}=? AND created_at >= ? AND created_at < ?`).get(oid, j60, j30))?.n || 0;
+    return pctDelta(precedente, actuelle);
+  };
+  const tendances = {
+    contacts: await periode("crm_contacts", "initiative_id"),
+    prospects: await periode("crm_pipeline", "initiative_id"),
+    opportunites: await periode("crm_opportunites", "initiative_id"),
+    demandes: await periode("devis_demandes", "vitrine_id"),
+  };
+
   sendJSON(res, 200, {
     compteurs: { contacts: nbContacts, prospects: nbProspects, opportunites: nbOpportunites, demandes: nbDemandes, campagnes: nbCampagnes, evenements: nbEvenements, messages_non_lus: nbMessagesNonLus, taches: nbTaches },
     activite_recente: activites.slice(0, 10),
     a_faire: aFaire,
+    evolution, tendances,
   });
 });
 
