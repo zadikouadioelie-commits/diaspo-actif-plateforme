@@ -33,6 +33,7 @@
     article: SVG('<path d="M6 3.5h9l3.5 3.5v13.5H6z"/><path d="M14.5 3.5V7.5h4M9 12h6.5M9 15.5h6.5M9 9h2.5"/>'),
     articlevideo: SVG('<path d="M5 3.5h8.5l3 3V12"/><path d="M5 3.5v17h6.5M8 8h4M8 11.5h3"/><rect x="12.5" y="14" width="8" height="6.5" rx="1.4"/><path d="M20.5 16.2l2-1.2v5l-2-1.2" transform="translate(-1 0)"/>'),
     reel: SVG('<rect x="6.5" y="2.8" width="11" height="18.4" rx="2.6"/><path d="M10.6 9.2l4 2.8-4 2.8z"/>'),
+    actus: SVG('<path d="M5 4.5h11.5V19a1.5 1.5 0 0 0 1.5 1.5H6.5A2.5 2.5 0 0 1 4 18V5.5a1 1 0 0 1 1-1z"/><path d="M16.5 8.5H20V18a2 2 0 0 1-2 2.5"/><path d="M7.5 8.5h6M7.5 12h6M7.5 15.5h4"/>'),
     retour: SVG('<path d="M15 5l-7 7 7 7"/>'),
     chevron: SVG('<path d="M9 5l7 7-7 7"/>'),
   };
@@ -45,8 +46,11 @@
   /* ---------- le bouton de l'accueil ---------- */
   function monter(hote) {
     if (!hote) return;
-    hote.innerHTML = `<button type="button" class="pr-bouton" id="pr-ouvrir" aria-haspopup="dialog" aria-label="Publier : photo, vidéo, article ou Reel">
-      <span class="pr-plume">${PLUME}</span><b>Publier</b></button>`;
+    /* « Actualités » à côté de « Publier » (2026-11-29, demande explicite) : mène à l'écran Actualités (#/actualites), où l'on parcourt tout le fil
+       — publications, vidéos, articles, comptes-rendus — avec ses filtres (Tout, Photos, Vidéos, Articles, Événements, Abonnements). */
+    hote.innerHTML = `<div class="pr-rangee"><button type="button" class="pr-bouton" id="pr-ouvrir" aria-haspopup="dialog" aria-label="Publier : photo, vidéo, article ou Reel">
+      <span class="pr-plume">${PLUME}</span><b>Publier</b></button>
+      <a class="pr-bouton pr-actu" id="pr-actu" href="#/actualites" aria-label="Actualités : parcourir les publications, vidéos et articles"><span class="pr-plume">${IC.actus}</span><b>Actualités</b></a></div>`;
     $('#pr-ouvrir', hote).onclick = ouvrir;
   }
 

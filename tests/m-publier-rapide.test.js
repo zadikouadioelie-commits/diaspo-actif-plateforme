@@ -137,3 +137,19 @@ test('P9 article vidéo : titre + texte exigés, vidéo vérifiée, SANS marqueu
   assert.ok(lire('server/fil-accueil.js').includes("p.pub_type IN ('article','article_video') OR p.type='article'"));
   assert.ok(lire('assets/app.js').includes('article_video:"🎬"'));
 });
+
+test('P10 « Actualités » à côté de « Publier » : accueil téléphone (#/actualites) et barre du haut du site (fil-actualite.html)', () => {
+  const { sandbox, hote } = monter('initiative');
+  hote.querySelector = () => ({ set onclick(f) { } });
+  sandbox.window.MMods.publierRapide.monter(hote);
+  assert.match(hote.innerHTML, /id="pr-actu" href="#\/actualites"/);
+  assert.match(hote.innerHTML, /<b>Actualités<\/b>/);
+  assert.match(hote.innerHTML, /aria-label="Actualités/);
+  assert.ok(hote.innerHTML.indexOf('pr-ouvrir') < hote.innerHTML.indexOf('pr-actu'), 'Actualités vient après Publier');
+  assert.ok(lire('assets/m.js').includes("else if (a === 'actualites') paneActus();"), 'la route #/actualites existe');
+  assert.match(lire('assets/m-publier-rapide.css'), /\.pr-rangee\s*\{[^}]*display:\s*flex/s);
+  const app = lire('assets/app.js');
+  assert.match(app, /id="tb-actus" href="fil-actualite\.html"/);
+  assert.ok(app.indexOf('${creerPubBtnHtml}') < app.indexOf('${actusBtnHtml}'), 'à côté de « Créer une publication »');
+  assert.match(app, /\.tb-creer-pub,\.tb-actus\{display:none!important\}/);
+});

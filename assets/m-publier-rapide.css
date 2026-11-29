@@ -23,6 +23,12 @@
 }
 .pr-bouton::before { content: ''; position: absolute; inset: -8px -6px; }
 .pr-bouton:active { transform: scale(.96); box-shadow: 0 1px 5px rgba(67, 10, 29, .55), inset 0 1px 0 rgba(255, 255, 255, .1); }
+/* « Actualités » à côté de « Publier » (2026-11-29) : même pastille, mais or sur nuit (le bordeaux plein reste réservé à l'action de publier). */
+.pr-rangee { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.pr-rangee .pr-bouton { margin: 0; }
+a.pr-actu { text-decoration: none; padding: 0 15px 0 9px; color: var(--pr-or); background: rgba(221, 184, 101, .1); border-color: rgba(221, 184, 101, .6); box-shadow: 0 3px 10px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .08); }
+a.pr-actu b { font-family: 'Bodoni Moda', Georgia, serif; font-size: 14px; font-weight: 600; letter-spacing: .02em; line-height: 1; color: var(--nd-texte, #F5ECDD); }
+a.pr-actu:active { background: rgba(221, 184, 101, .2); }
 .pr-bouton:focus-visible, .pr-tuile:focus-visible, .pr-go:focus-visible, .pr-retour:focus-visible, .pr-choix:focus-within { outline: 3px solid var(--nd-or, #E3C06E); outline-offset: 2px; }
 .pr-bouton b { font-family: 'Bodoni Moda', Georgia, serif; font-size: 14px; font-weight: 600; letter-spacing: .02em; line-height: 1; }
 .pr-plume { flex: 0 0 auto; width: 18px; height: 18px; display: grid; place-items: center; color: var(--pr-or); }

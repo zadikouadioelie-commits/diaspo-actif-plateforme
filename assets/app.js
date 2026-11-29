@@ -2255,7 +2255,9 @@ async function applyAuthState() {
         + '.tb-creer-pub:hover{filter:brightness(1.07)}.tb-creer-pub:focus-visible{outline:2px solid #fff;outline-offset:2px}.tb-creer-pub[disabled]{opacity:.7;cursor:progress}'
         + '.tb-creer-pub .tb-cp-court{display:none}'
         + '@media (max-width:1500px){.tb-creer-pub .tb-cp-long{display:none}.tb-creer-pub .tb-cp-court{display:inline}}'
-        + '@media (max-width:900px){.tb-creer-pub{display:none!important}}';
+        + '.tb-actus{display:inline-flex;align-items:center;gap:7px;flex:0 0 auto;white-space:nowrap;cursor:pointer;text-decoration:none;font:800 13px Manrope,system-ui,sans-serif;color:#F6D879;background:rgba(246,216,121,.1);border:1px solid rgba(246,216,121,.65);border-radius:999px;padding:9px 16px}'
+        + '.tb-actus:hover{background:rgba(246,216,121,.2)}.tb-actus:focus-visible{outline:2px solid #fff;outline-offset:2px}'
+        + '@media (max-width:900px){.tb-creer-pub,.tb-actus{display:none!important}}';
       document.head.appendChild(st);
     }
     window.topbarCreerPublication = async function (btn) {
@@ -2278,10 +2280,13 @@ async function applyAuthState() {
       }
     };
     const creerPubBtnHtml = `<button type="button" class="tb-creer-pub" id="tb-creer-pub" onclick="topbarCreerPublication(this)" aria-label="Créer une publication" title="Créer une publication"><span aria-hidden="true">✍️</span><span class="tb-cp-long">Créer une publication</span><span class="tb-cp-court">Publier</span></button>`;
+    /* Bouton « Actualités » à côté de « Publier » (2026-11-29, demande explicite) : mène au fil d'actualité (publications, vidéos, articles, comptes-rendus, avec ses filtres). */
+    const actusBtnHtml = `<a class="tb-actus" id="tb-actus" href="fil-actualite.html" aria-label="Actualités : publications, vidéos et articles" title="Actualités : publications, vidéos et articles"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h11.5V19a1.5 1.5 0 0 0 1.5 1.5H6.5A2.5 2.5 0 0 1 4 18V5.5a1 1 0 0 1 1-1z"/><path d="M16.5 8.5H20V18a2 2 0 0 1-2 2.5"/><path d="M7.5 8.5h6M7.5 12h6M7.5 15.5h4"/></svg><span>Actualités</span></a>`;
     el.innerHTML = `
       ${demoBtnHtml}
       ${premiumBtnHtml}
       ${creerPubBtnHtml}
+      ${actusBtnHtml}
       <a href="messagerie.html" class="topbar-icon-btn" title="Messagerie">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="vertical-align:middle;"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
         <span id="msg-topbar-badge" style="display:none;position:absolute;top:-6px;right:-8px;background:var(--orange);color:#fff;border-radius:50%;width:16px;height:16px;font-size:10px;font-weight:700;align-items:center;justify-content:center;"></span>
