@@ -6,8 +6,10 @@
   --pr-texte: #FFF6F0;
   --pr-or: #DDB865;
 }
-#home-pubrapide:empty { display: none; }
+#home-pubrapide:empty, #moi-pubrapide:empty { display: none; }
 #home-pubrapide { padding: 8px 16px 2px; }
+/* Sur le profil « Moi » : sous l'en-tête, avant « Partager mon profil » (la page a déjà ses marges latérales). */
+#moi-pubrapide { padding: 2px 0 12px; }
 
 /* Pastille discrète (2026-11-29) : ~3 fois moins large et 2 fois moins haute que l'ancien bandeau pleine largeur ;
    la zone tactile reste de 44 px grâce au ::before invisible. */

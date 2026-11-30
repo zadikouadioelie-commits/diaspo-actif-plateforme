@@ -48,10 +48,12 @@
     if (!hote) return;
     /* « Actualités » à côté de « Publier » (2026-11-29, demande explicite) : mène à l'écran Actualités (#/actualites), où l'on parcourt tout le fil
        — publications, vidéos, articles, comptes-rendus — avec ses filtres (Tout, Photos, Vidéos, Articles, Événements, Abonnements). */
-    hote.innerHTML = `<div class="pr-rangee"><button type="button" class="pr-bouton" id="pr-ouvrir" aria-haspopup="dialog" aria-label="Publier : photo, vidéo, article ou Reel">
+    /* Deux emplacements possibles (accueil et profil « Moi »), tous deux dans la page : les identifiants du second portent un suffixe pour rester uniques. */
+    const sfx = hote.id === 'moi-pubrapide' ? '-moi' : '';
+    hote.innerHTML = `<div class="pr-rangee"><button type="button" class="pr-bouton" id="pr-ouvrir${sfx}" aria-haspopup="dialog" aria-label="Publier : photo, vidéo, article ou Reel">
       <span class="pr-plume">${PLUME}</span><b>Publier</b></button>
-      <a class="pr-bouton pr-actu" id="pr-actu" href="#/actualites" aria-label="Actualités : parcourir les publications, vidéos et articles"><span class="pr-plume">${IC.actus}</span><b>Actualités</b></a></div>`;
-    $('#pr-ouvrir', hote).onclick = ouvrir;
+      <a class="pr-bouton pr-actu" id="pr-actu${sfx}" href="#/actualites" aria-label="Actualités : parcourir les publications, vidéos et articles"><span class="pr-plume">${IC.actus}</span><b>Actualités</b></a></div>`;
+    $('#pr-ouvrir' + sfx, hote).onclick = ouvrir;
   }
 
   /* ---------- la feuille ---------- */
@@ -93,7 +95,9 @@
     const r = await api('/api/fil', { method: 'POST', body: charge });
     return r;
   }
-  function succes(msg) { if (fermer) fermer(); toast(msg || 'Publié ✓'); refreshTab('accueil'); }
+  /* Après une publication : l'accueil est rafraîchi, et le profil « Moi » aussi si c'est là que la personne se trouve (son fil montre sa nouvelle publication). */
+  const apresPublication = () => { refreshTab('accueil'); if (S.tab === 'moi') refreshTab('moi'); };
+  function succes(msg) { if (fermer) fermer(); toast(msg || 'Publié ✓'); apresPublication(); }
 
   /* ---------- PHOTO ---------- */
   function etapePhoto() {
@@ -245,11 +249,13 @@
 
   /* ---------- RÉEL : le module existant ---------- */
   function lancerReel() {
-    const go = () => { if (fermer) fermer(); window.ReelsCreer.ouvrir({ onPublie: () => refreshTab('accueil') }); };
+    const go = () => { if (fermer) fermer(); window.ReelsCreer.ouvrir({ onPublie: apresPublication }); };
     chargerScript('/assets/reels-creer.js?v=' + VERSION_REELS, () => !!window.ReelsCreer).then(go).catch(e => toast(e.message || 'Impossible d’ouvrir la création pour le moment.', true));
   }
 
   window.MMods.publierRapide = { monter, ouvrir };
   const hote = document.getElementById('home-pubrapide');
   if (hote && !hote.firstChild) monter(hote);
+  const hoteMoi = document.getElementById('moi-pubrapide');
+  if (hoteMoi && !hoteMoi.firstChild) monter(hoteMoi);
 })();

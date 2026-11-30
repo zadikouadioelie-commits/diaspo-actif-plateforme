@@ -153,3 +153,17 @@ test('P10 « Actualités » à côté de « Publier » : accueil téléphone (#/
   assert.ok(app.indexOf('${creerPubBtnHtml}') < app.indexOf('${actusBtnHtml}'), 'à côté de « Créer une publication »');
   assert.match(app, /\.tb-creer-pub,\.tb-actus\{display:none!important\}/);
 });
+
+test('P11 « Publier » et « Actualités » aussi sur le profil public (onglet Moi), identifiants uniques, rafraîchi après publication', () => {
+  const m = lire('assets/m.js');
+  assert.match(m, /<div id="moi-pubrapide"><\/div><div class="moi-bar">/, "emplacement posé dans l'onglet Moi");
+  assert.match(m, /publierRapide\.monter\(\$\('#moi-pubrapide', el\)\)/, "bouton monté dans l'onglet Moi");
+  assert.match(m, /\[pub, barre, reels\]\.forEach/, "posé sous l'en-tête, avec la barre Partager et les Reels");
+  const mod = lire('assets/m-publier-rapide.js');
+  assert.match(mod, /const sfx = hote\.id === 'moi-pubrapide' \? '-moi' : ''/, 'identifiants du second emplacement suffixés (page à deux hôtes)');
+  assert.match(mod, /const apresPublication = \(\) => \{ refreshTab\('accueil'\); if \(S\.tab === 'moi'\) refreshTab\('moi'\); \}/);
+  assert.match(mod, /function succes\(msg\) \{[^}]*apresPublication\(\)/);
+  assert.match(mod, /onPublie: apresPublication/);
+  assert.match(lire('assets/m-publier-rapide.css'), /#moi-pubrapide:empty/);
+  assert.match(lire('m.html'), /assets\/m-publier-rapide\.js\?v=20261130a/, 'version anti-cache changée pour que les téléphones rechargent');
+});

@@ -2751,20 +2751,22 @@
     const m0 = S.me, nom0 = m0.nom_affichage || [m0.prenom, m0.nom].filter(Boolean).join(' ') || m0.email;
     /* 2026-11-15 (demande explicite) : plus de bouton « Mes outils et modules » (déjà dans « Menu ») ni « Changer de compte » (déjà en haut, bouton de bascule) : seul « Partager mon profil » reste sous l'en-tête. */
     const avecFil = m0.role !== 'collectivite' && !m0.relais_invite_fiche_id;
-    el.innerHTML = `${avecFil ? '<div id="moi-reels" class="fil-reels-box"></div>' : ''}<div class="moi-bar"><button type="button" class="btn out sm block" id="moi-part">${ic('share', 's')} Partager mon profil</button></div>
+    el.innerHTML = `${avecFil ? '<div id="moi-reels" class="fil-reels-box"></div>' : ''}<div id="moi-pubrapide"></div><div class="moi-bar"><button type="button" class="btn out sm block" id="moi-part">${ic('share', 's')} Partager mon profil</button></div>
       <div id="moi-profil"><div class="sk" style="height:140px;margin-bottom:12px"></div><div class="sk skc"></div></div>`;
     $('#moi-part').onclick = () => partagerLien(location.origin + '/profil.html?id=' + encodeURIComponent(m0.id) + '&r=' + jetonPartage(), nom0);
     if (avecFil) filReels('moi-reels');
+    /* Boutons « Publier » et « Actualités » aussi sur le profil public (2026-11-30, demande explicite) : c'est là qu'arrive la personne déjà connectée. Posés sous l'en-tête avec la barre « Partager ». */
+    if (window.MMods && window.MMods.publierRapide) window.MMods.publierRapide.monter($('#moi-pubrapide', el));
     if (window.MMods && MMods.profilTab) {
       /* 2026-11-15 (demande explicite) : d'abord la visibilité du profil (en-tête : photo, nom, statistiques), PUIS les outils, les Reels et le fil des
          actualités en dessous — avant, l'onglet s'ouvrait sur les Reels et les boutons d'outils, et la personne ne savait plus où elle se trouvait. */
       /* Les éléments de CET affichage sont retenus tout de suite : si l'écran est redessiné entre-temps (deuxième appel), le déplacement de l'ancien appel est ignoré au lieu de perdre la barre et les Reels du nouveau. */
-      const profilEl = $('#moi-profil'), barre = $('.moi-bar', el), reels = $('#moi-reels', el);
+      const profilEl = $('#moi-profil'), barre = $('.moi-bar', el), reels = $('#moi-reels', el), pub = $('#moi-pubrapide', el);
       Promise.resolve(MMods.profilTab(profilEl, m0)).then(() => {
         if (!profilEl.isConnected || !el.contains(profilEl)) return;
         const tete = $('.pf-hero', profilEl); if (!tete) return;
         let ancre = tete;
-        [barre, reels].forEach(n => { if (n && el.contains(n)) { ancre.after(n); ancre = n; } });
+        [pub, barre, reels].forEach(n => { if (n && el.contains(n)) { ancre.after(n); ancre = n; } });
       }).catch(() => { });
     } else $('#moi-profil').innerHTML = `<a class="btn out block" href="#/profil/${encodeURIComponent(m0.id)}">Voir mon profil public</a>`;
   }
