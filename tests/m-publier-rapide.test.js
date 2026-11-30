@@ -167,3 +167,27 @@ test('P11 « Publier » et « Actualités » aussi sur le profil public (onglet 
   assert.match(lire('assets/m-publier-rapide.css'), /#moi-pubrapide:empty/);
   assert.match(lire('m.html'), /assets\/m-publier-rapide\.js\?v=20261130a/, 'version anti-cache changée pour que les téléphones rechargent');
 });
+
+test('P12 « Publier » et « Actualités » aussi sur le profil public du SITE (les deux pages de profil), seulement sur son propre profil', () => {
+  const pa = lire('assets/profil-accueil.js');
+  assert.match(pa, /function monterBoutons\(el, o\)/);
+  assert.match(pa, /monterBoutons: monterBoutons/, 'exporté dans window.ProfilAccueil');
+  assert.match(pa, /data-pa-pub="publier"/);
+  assert.match(pa, /href="fil-actualite\.html"[\s\S]{0,300}Actualités<\/span>/, 'Actualités mène au fil d\'actualité');
+  assert.match(pa, /window\.Posts\.openModal\(\)/, 'Publier ouvre le compositeur du site');
+  assert.match(pa, /sc\.src = '\/assets\/posts\.js'/, 'charge le compositeur s\'il manque');
+  assert.match(pa, /\.pa-pub-btn\{[^']*min-height:44px/, 'cible tactile de 44 px');
+  assert.match(pa, /prefers-reduced-motion:reduce\)\{\.pa-pub-btn/, 'mouvement réduit respecté');
+  /* Page de profil des utilisateurs (carte-diaspoactif.js) : hôte créé au-dessus de la bande de Reels, dans le mode « son profil » seulement. */
+  const carte = lire('assets/carte-diaspoactif.js');
+  assert.match(carte, /mBtn\.id = 'cda-accueil-boutons'/);
+  assert.match(carte, /monterBoutons\(mBtn, \{ moi \}\)/);
+  assert.ok(carte.indexOf('monterBoutons(mBtn') < carte.indexOf('window.ProfilAccueil.monterReels(mReels'), 'les boutons passent avant les Reels');
+  assert.ok(carte.indexOf('monterBoutons(mBtn') > carte.indexOf('if (modeAccueil) {'), 'seulement quand modeAccueil (son propre profil)');
+  /* Page de profil des initiatives et organismes (profil-app.html) : hôte avant la bande de Reels, seulement pour le titulaire. */
+  const app = lire('profil-app.html');
+  assert.match(app, /isOwn && window\.ProfilAccueil \? '<div id="pa-boutons-top"><\/div><div id="pa-reels-top"><\/div>'/);
+  assert.match(app, /monterBoutons\(document\.getElementById\('pa-boutons-top'\), \{ moi: CU \}\)/);
+  assert.match(app, /profil-accueil\.js\?v=20261130a/);
+  assert.match(app, /carte-diaspoactif\.js\?v=9/);
+});

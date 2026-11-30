@@ -66,6 +66,17 @@
       '@media (hover:hover) and (min-width:760px){.pa-flech{display:flex}.pa-flech[hidden]{display:none}}',
       /* --- compositeur --- */
       '.pa-hub{display:flex;flex-direction:column;gap:14px;min-width:0}',
+      /* --- boutons « Publier » et « Actualités » en haut du profil (2026-11-30) --- */
+      '.pa-pub-rangee{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin:0 0 16px}',
+      '.pa-pub-btn{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 20px 0 14px;border-radius:999px;cursor:pointer;text-decoration:none;font:700 15px Manrope,system-ui,sans-serif;color:#FFF6F0!important;background:linear-gradient(135deg,#8C2043 0%,#6E1230 55%,#430A1D 100%);border:1px solid rgba(221,184,101,.6);box-shadow:0 3px 10px rgba(67,10,29,.5),inset 0 1px 0 rgba(255,255,255,.16);transition:transform .18s ease,box-shadow .18s ease}',
+      '.pa-pub-btn svg{width:20px;height:20px;flex:none;color:#DDB865}',
+      '.pa-pub-btn:hover{transform:translateY(-1px);box-shadow:0 5px 14px rgba(67,10,29,.6),inset 0 1px 0 rgba(255,255,255,.2)}',
+      '.pa-pub-btn:active{transform:scale(.97)}',
+      '.pa-pub-btn:focus-visible{outline:3px solid var(--pa-or);outline-offset:2px}',
+      '.pa-pub-btn[disabled]{opacity:.7;cursor:progress}',
+      '.pa-pub-btn.pa-pub-actu{color:var(--pa-or)!important;background:rgba(221,184,101,.1);box-shadow:0 3px 10px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.08);font-family:"Bodoni Moda",Georgia,serif;font-weight:600;letter-spacing:.02em}',
+      '.pa-pub-btn.pa-pub-actu:hover{background:rgba(221,184,101,.2)}',
+      '@media (prefers-reduced-motion:reduce){.pa-pub-btn{transition:none}}',
       '.pa-compo{padding:14px 16px;border-radius:18px;background:var(--pa-verre);border:1px solid var(--pa-bord2);display:flex;flex-direction:column;gap:12px}',
       '.pa-compo-haut{display:flex;align-items:center;gap:12px}',
       '.pa-moi{flex:none;width:44px;height:44px;border-radius:50%;overflow:hidden;background:#1d2b55;border:2px solid var(--pa-or);display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:15px}',
@@ -379,5 +390,25 @@
     return { rafraichir: recharger };
   }
 
-  window.ProfilAccueil = { monterReels: monterReels, monterFil: monterFil, rafraichirReels: function () { return rafraichirBande ? rafraichirBande() : Promise.resolve(false); }, version: VERSION };
+  /* Boutons « Publier » (ouvre le compositeur du site) et « Actualités » (fil-actualite.html) en haut du profil public du connecté (2026-11-30, demande explicite) :
+     même paire que sur l'accueil du téléphone — c'est là qu'arrive la personne déjà connectée. */
+  var ACTUS = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h11.5V19a1.5 1.5 0 0 0 1.5 1.5H6.5A2.5 2.5 0 0 1 4 18V5.5a1 1 0 0 1 1-1z"/><path d="M16.5 8.5H20V18a2 2 0 0 1-2 2.5"/><path d="M7.5 8.5h6M7.5 12h6M7.5 15.5h4"/></svg>';
+  function ouvrirComposeur(btn, o) {
+    var moi = (o && o.moi) || {};
+    var ouvrir = function () { if (window.Posts._currentUserId == null && moi.id != null && window.Posts.init) window.Posts.init(moi.id); window.Posts.openModal(); };
+    if (window.Posts && window.Posts.openModal) return ouvrir();
+    if (btn) btn.disabled = true;
+    var sc = document.createElement('script'); sc.src = '/assets/posts.js';
+    sc.onload = function () { if (btn) btn.disabled = false; ouvrir(); };
+    sc.onerror = function () { location.href = 'fil-actualite.html'; };
+    document.head.appendChild(sc);
+  }
+  function monterBoutons(el, o) {
+    if (!el) return;
+    css();
+    el.innerHTML = '<div class="pa-pub-rangee"><button type="button" class="pa-pub-btn" data-pa-pub="publier" aria-haspopup="dialog" aria-label="Publier : photo, vidéo, article ou Reel">' + PLUME + '<span>Publier</span></button><a class="pa-pub-btn pa-pub-actu" href="fil-actualite.html" aria-label="Actualités : parcourir les publications, vidéos et articles">' + ACTUS + '<span>Actualités</span></a></div>';
+    el.querySelector('[data-pa-pub]').onclick = function (ev) { ouvrirComposeur(ev.currentTarget, o); };
+  }
+
+  window.ProfilAccueil = { monterReels: monterReels, monterFil: monterFil, monterBoutons: monterBoutons, rafraichirReels: function () { return rafraichirBande ? rafraichirBande() : Promise.resolve(false); }, version: VERSION };
 })();

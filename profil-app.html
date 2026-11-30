@@ -2522,12 +2522,14 @@ function renderVisitorProfile() {
 
   const dpBlock = (!isPremium && profil._decouverte_premium) ? window.decouvertePremiumBlockHtml(profil._decouverte_premium.date_expiration, 'pvz-dp-block') : '';
 
-  root.innerHTML = (isOwn && window.ProfilAccueil ? '<div id="pa-reels-top"></div>' : '') + hero + dpBlock + grid;
+  root.innerHTML = (isOwn && window.ProfilAccueil ? '<div id="pa-boutons-top"></div><div id="pa-reels-top"></div>' : '') + hero + dpBlock + grid;
   /* Le profil est rendu APRÈS le chargement de la page : sans cet appel, l'emplacement du
      bouton de mise en relation resterait vide, le composant ne balayant le DOM qu'au démarrage. */
   window.initBoutonsRelation && window.initBoutonsRelation(root);
   if (window.Soutenir) Soutenir.hydrate(root);
   if (isOwn && window.ProfilAccueil && CU) {
+    /* Boutons « Publier » et « Actualités » en haut du profil (2026-11-30, demande explicite). */
+    if (ProfilAccueil.monterBoutons) ProfilAccueil.monterBoutons(document.getElementById('pa-boutons-top'), { moi: CU });
     ProfilAccueil.monterReels(document.getElementById('pa-reels-top'), { moi: CU });
     ProfilAccueil.monterFil(document.getElementById('pa-hub-mount'), { moi: CU });
   } else {
@@ -9799,7 +9801,7 @@ init();
 <script src="assets/profile-qr.js"></script>
 <script src="assets/posts.js"></script>
 <script src="assets/reels-profil.js?v=20261102i"></script>
-<script src="assets/profil-accueil.js?v=20261102j"></script>
+<script src="assets/profil-accueil.js?v=20261130a"></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
 <script src="assets/gsap-animations.js" defer></script>
@@ -9809,7 +9811,7 @@ init();
 <script src="assets/avis-section.js"></script>
 <script src="assets/banner-presets.js"></script>
 <script src="assets/domaines-activite.js"></script>
-<script src="assets/carte-diaspoactif.js?v=8"></script>
+<script src="assets/carte-diaspoactif.js?v=9"></script>
 <script src="/assets/image-cropper.js"></script>
 <script src="/assets/widget-board.js"></script>
   <script src="/assets/theme-manager.js"></script>

@@ -498,6 +498,10 @@
         const grille = container.closest('.pp-3col');
         if (grille && grille.parentElement) { mReels = document.createElement('div'); mReels.id = 'cda-accueil-reels'; grille.parentElement.insertBefore(mReels, grille); }
       }
+      /* Boutons « Publier » et « Actualités » tout en haut (2026-11-30, demande explicite), au-dessus de la bande de Reels. */
+      let mBtn = document.getElementById('cda-accueil-boutons');
+      if (!mBtn && mReels && mReels.parentElement) { mBtn = document.createElement('div'); mBtn.id = 'cda-accueil-boutons'; mReels.parentElement.insertBefore(mBtn, mReels); }
+      if (window.ProfilAccueil.monterBoutons) window.ProfilAccueil.monterBoutons(mBtn, { moi });
       window.ProfilAccueil.monterReels(mReels, { moi });
       window.ProfilAccueil.monterFil(document.getElementById('cda-accueil-hub'), { moi });
     }
