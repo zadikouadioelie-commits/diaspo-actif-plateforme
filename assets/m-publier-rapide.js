@@ -60,6 +60,15 @@
   let fermer = null;
   const corps = () => $('#sheet .sb');
   const entete = (titre, retour) => `<div class="pr-tete">${retour ? `<button type="button" class="pr-retour" id="pr-retour" aria-label="Retour">${IC.retour}</button>` : ''}<h2 class="pr-h">${esc(titre)}</h2></div>`;
+  /* Une photo d'appareil pèse 4 à 12 Mo ; au-delà de 4,5 Mo l'hébergeur répond 413 avant même d'atteindre le serveur (la photo
+     s'affichait dans l'aperçu mais la publication échouait). On la réduit donc ici (1600 px, JPEG), un petit GIF reste tel quel. */
+  async function alleger(fichier) {
+    let f = fichier;
+    if (!(f.type === 'image/gif' && f.size <= 4 * 1024 * 1024) && typeof compressIfImage === 'function') f = await compressIfImage(f, 1600, 1600, 0.85);
+    if (f.size > 4 * 1024 * 1024) throw new Error('Cette photo est trop lourde pour être envoyée. Choisissez-en une plus légère ou recadrée.');
+    return f;
+  }
+  const messageEnvoi = e => (/\((413|504)\)/.test((e && e.message) || '') ? 'La photo n’a pas pu être envoyée (trop lourde). Réessayez avec une photo plus légère.' : ((e && e.message) || 'Publication impossible.'));
   const erreur = msg => { const e = $('#pr-err'); if (e) { e.textContent = msg || ''; e.hidden = !msg; } };
 
   async function ouvrir() {
@@ -114,7 +123,7 @@
     $('#pr-leg').oninput = maj;
     $('#pr-fichier').onchange = e => {
       const f = e.target.files[0]; if (!f) return;
-      if (f.size > 10 * 1024 * 1024) { erreur('Photo trop lourde (10 Mo au plus).'); e.target.value = ''; return; }
+      if (f.size > 30 * 1024 * 1024) { erreur('Photo trop lourde (30 Mo au plus).'); e.target.value = ''; return; }
       erreur(''); fichier = f;
       const url = URL.createObjectURL(f); const ap = $('#pr-apercu');
       ap.hidden = false; ap.innerHTML = `<img src="${url}" alt="Aperçu de la photo choisie">`;
@@ -127,11 +136,11 @@
       occupe(true, 'Publication…'); erreur('');
       try {
         if (typeof uploadMedia !== 'function') throw new Error('Envoi de photo indisponible pour le moment.');
-        const url = await uploadMedia(fichier, 'post');
+        const url = await uploadMedia(await alleger(fichier), 'post');
         if (!url) throw new Error('La photo n’a pas pu être envoyée. Réessayez.');
         await publierFil({ contenu: legende, pub_type: 'photo', media_url: url, medias: [{ type: 'image', url }], visibilite: 'public', categorie: 'Publication' });
         succes('Photo publiée ✓');
-      } catch (e) { erreur(e.message || 'Publication impossible.'); occupe(false); maj(); }
+      } catch (e) { erreur(messageEnvoi(e)); occupe(false); maj(); }
     };
   }
 
@@ -162,10 +171,10 @@
       occupe(true, 'Publication…'); erreur('');
       try {
         let url = null;
-        if (couverture) { if (typeof uploadMedia !== 'function') throw new Error('Envoi d’image indisponible pour le moment.'); url = await uploadMedia(couverture, 'post'); if (!url) throw new Error('L’image n’a pas pu être envoyée. Réessayez.'); }
+        if (couverture) { if (typeof uploadMedia !== 'function') throw new Error('Envoi d’image indisponible pour le moment.'); url = await uploadMedia(await alleger(couverture), 'post'); if (!url) throw new Error('L’image n’a pas pu être envoyée. Réessayez.'); }
         await publierFil({ pub_type: 'article', article_titre: titre, article_contenu: texte, contenu: texte.slice(0, 300), media_url: url, medias: url ? [{ type: 'image', url }] : [], visibilite: 'public', categorie: 'Article' });
         succes('Article publié ✓');
-      } catch (e) { erreur(e.message || 'Publication impossible.'); occupe(false); maj(); }
+      } catch (e) { erreur(messageEnvoi(e)); occupe(false); maj(); }
     };
   }
 

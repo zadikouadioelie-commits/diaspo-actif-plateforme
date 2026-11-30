@@ -51,3 +51,19 @@ test('PD3 ordinateur : un refus 413/504 en texte brut est expliqué au lieu d\'u
   assert.match(blocPosts, /resp\.status === 413 \|\| resp\.status === 504/);
   assert.match(blocPosts, /La photo n’a pas pu être envoyée \(trop lourde\)/);
 });
+
+/* ── Bouton bordeaux « Publier » du téléphone (assets/m-publier-rapide.js) : photo ET image d'article ── */
+const rapide = fs.readFileSync(path.join(__dirname, '..', 'assets', 'm-publier-rapide.js'), 'utf8');
+
+test('PR1 « Publier » : la photo et l\'image de couverture d\'un article sont réduites avant l\'envoi', () => {
+  assert.match(rapide, /uploadMedia\(await alleger\(fichier\), 'post'\)/);
+  assert.match(rapide, /uploadMedia\(await alleger\(couverture\), 'post'\)/);
+  assert.match(rapide, /compressIfImage\(f, 1600, 1600, 0\.85\)/);
+  assert.ok(!/uploadMedia\((fichier|couverture), 'post'\)/.test(rapide), 'envoi d\'une photo brute');
+});
+
+test('PR2 « Publier » : photo encore trop lourde refusée en clair, refus 413/504 expliqué, plafond brut large', () => {
+  assert.match(rapide, /f\.size > 4 \* 1024 \* 1024\) throw new Error\('Cette photo est trop lourde/);
+  assert.ok(rapide.includes('(413|504)'), 'refus 413/504 non expliqué');
+  assert.match(rapide, /f\.size > 30 \* 1024 \* 1024\) \{ erreur\('Photo trop lourde \(30 Mo au plus\)/);
+});
