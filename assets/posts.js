@@ -375,7 +375,9 @@ function renderMedias(post) {
   }
   if (auds.length) {
     auds.forEach(m => {
-      html += `<div class="post-media-audio" style="margin:8px 0;"><audio controls style="width:100%;"><source src="${escHtml(m.url)}"></audio></div>`;
+      /* Musique d'une publication (2026-12-01) : MP3 de 30 s au plus, ajouté depuis le tableau de bord (assets/pub-photo-musique.js). */
+      const etiquetteMusique = m.musique ? `<div style="font-size:12px;font-weight:700;color:var(--muted,#6b7280);margin-bottom:4px;">Musique${Number(m.duree) > 0 ? ' · ' + Math.round(Number(m.duree)) + ' s' : ''}${m.name ? ' · ' + escHtml(m.name) : ''}</div>` : '';
+      html += `<div class="post-media-audio" style="margin:8px 0;">${etiquetteMusique}<audio controls preload="none"${m.musique ? ' data-musique="1"' : ''} style="width:100%;"><source src="${escHtml(m.url)}" type="audio/mpeg"></audio></div>`;
     });
   }
   if (docs.length) {
@@ -1803,6 +1805,7 @@ const Posts = {
     this._suivreTemps(null);
     const modal = document.getElementById('posts-detail-modal');
     if (modal) { modal.style.display = 'none'; modal.classList.remove('pd-ad-mode'); }
+    document.querySelectorAll('#pd-media audio').forEach(a => { try { a.pause(); } catch (e) {} });   /* la musique s'arrête avec la fenêtre */
     document.body.style.overflow = '';
     this._detailPostId = null;
     this._detailSeqIdx = -1;
@@ -1934,6 +1937,9 @@ const Posts = {
       texteSurMedia = true;
     }
     document.getElementById('pd-media').innerHTML = mediaHtml;
+    /* Musique de la publication (2026-12-01, demande explicite : « une musique en fond ») : lancée à l'ouverture, en boucle (elle dure 30 s au plus),
+       arrêtée à la fermeture (closeDetail) et au changement de publication (la zone est vidée). Un navigateur qui refuse le départ automatique laisse le lecteur. */
+    { const musique = document.querySelector('#pd-media audio[data-musique]'); if (musique) { musique.loop = true; const p = musique.play(); if (p && p.catch) p.catch(() => {}); } }
     /* Visionneur plein écran (2026-10-08) : un clic sur la photo / le bouton « Plein écran » ouvre assets/media-viewer.js, qui permet
        de balayer vers les autres photos ou vidéos (de la personne ou de toute la plateforme). Chargé à la demande : aucune page à modifier. */
     if (!annonceDetail && !crDetail && aImageOuVideo(post)) {

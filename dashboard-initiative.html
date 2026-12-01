@@ -203,6 +203,8 @@
 <script src="assets/boutique-impact-contenus.js?v=1"></script>
 <script src="assets/boutique-finance-contenus.js?v=1"></script>
 <script src="assets/boutique-reglages-ui.js?v=1"></script>
+<script src="/assets/mp3-couper.js?v=1"></script>
+<script src="/assets/pub-photo-musique.js?v=1"></script>
 <script src="assets/soumission-da.js"></script>
 <script src="assets/retours-commun.js?v=1"></script>
 <script src="assets/retours-vendeur.js?v=1"></script>
@@ -788,6 +790,9 @@ async function initRelaisDiasporaWidget(me, api) {
             <span id="pub-video-pct" style="font-size:11px;color:var(--muted);">0%</span>
           </div>
           <div id="pub-video-name" style="margin-top:6px;font-size:12.5px;color:var(--muted);"></div>
+        <!-- Photo et musique MP3 (2026-12-01) : assets/pub-photo-musique.js ; la musique est coupée à 30 s (assets/mp3-couper.js) -->
+        <div id="pub-medias-zone"></div>
+
         </div>
 
         <!-- Contenu -->
@@ -2380,6 +2385,7 @@ async function initRelaisDiasporaWidget(me, api) {
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
         <h3 style="margin:0;">💳 Paiements de la boutique (Stripe Connect)</h3>
         <button class="btn btn-sm btn-outline" onclick="renderPaiementMarketplace()" style="font-size:12px;">↺ Actualiser</button>
+  if (window.PubMedias) window.PubMedias.monter(document.getElementById('pub-medias-zone'));   // photo + musique MP3 (2026-12-01)
       </div>
       <p style="font-size:13px;color:var(--muted);margin:0 0 14px;">Activez les paiements réels pour recevoir directement l'argent des ventes de votre boutique. La plateforme prélève une commission sur chaque vente. Vos documents d'entreprise sont vérifiés et hébergés par Stripe — Diaspo'Actif ne les stocke jamais.</p>
       <div id="paiement-marketplace-body"><div style="text-align:center;padding:20px;color:var(--muted);">Chargement…</div></div>
@@ -2558,6 +2564,9 @@ async function initRelaisDiasporaWidget(me, api) {
     tmpVid.onerror = () => { URL.revokeObjectURL(blobUrl); showToast('Fichier vidéo invalide.', 'warning'); };
   });
 
+    const supMedias = window.PubMedias ? window.PubMedias.lire() : { medias: [], enCours: false };
+    if (supMedias.enCours) { notify('Envoi de la photo ou de la musique en cours, patientez un instant.', 'warning'); return; }
+
   // Radio mode → UI
   document.querySelectorAll('input[name="pub-mode"]').forEach(r => {
     r.addEventListener('change', () => {
@@ -2579,7 +2588,9 @@ async function initRelaisDiasporaWidget(me, api) {
 
   // Publier / Programmer / Brouillon
   const pubBtn = document.getElementById("pub-btn");
+      if (supMedias.medias.length) payload.medias = JSON.stringify(supMedias.medias);   /* photo (image) et musique (audio, 30 s au plus) */
   if (pubBtn) pubBtn.addEventListener("click", async () => {
+      if (window.PubMedias) window.PubMedias.vider();
     const contenu   = document.getElementById("pub-contenu").value.trim();
     const categorie = document.getElementById("pub-categorie").value;
     const visibilite = document.querySelector('input[name="pub-visibilite"]:checked')?.value || 'public';

@@ -3203,6 +3203,32 @@ route("POST", "/api/upload/post", async (req, res) => {
   } catch (e) { sendJSON(res, 500, SEC.safeError(e, "upload post")); }
 });
 
+/* POST /api/upload/musique — musique MP3 d'une publication (2026-12-01, demande explicite : « 30 secondes au plus, tu la coupes toi-même »).
+   Le navigateur coupe déjà avant l'envoi ; le serveur recoupe et réécrit le fichier (server/musique-publication.js). */
+route("POST", "/api/upload/musique", async (req, res) => {
+  const user = await getCurrentUser(req);
+  if (!user) return sendJSON(res, 401, { error: "Connexion requise pour ajouter une musique." });
+  const Musique = require("./musique-publication");
+  const boundaryMatch = (req.headers["content-type"] || "").match(/boundary=([^\s;]+)/);
+  if (!boundaryMatch) return sendJSON(res, 400, { error: "Format invalide" });
+  const lim = SEC.rateLimit(`upload-musique:${user.id}`, 30, 3600000);
+  if (!lim.allowed) return sendJSON(res, 429, { error: "Trop de musiques envoyées en peu de temps. Réessayez dans un moment." });
+  const chunks = []; let taille = 0, tropGros = false;
+  await new Promise(r => { req.on("data", c => { taille += c.length; if (taille > Musique.ENTREE_MAX + 65536) tropGros = true; else chunks.push(c); }); req.on("end", r); req.on("error", r); });
+  if (tropGros) return sendJSON(res, 413, { error: "Ce fichier est trop lourd pour être envoyé. Choisissez un MP3 plus léger : il sera de toute façon coupé à 30 secondes." });
+  const { parseMultipart } = require("./upload");
+  const { files } = parseMultipart(Buffer.concat(chunks), boundaryMatch[1]);
+  const file = files["musique"] || files["file"] || files[Object.keys(files)[0]];
+  try {
+    const r = await Musique.recevoir(file && file.buffer, user.id);
+    SEC.logSecurity("upload", { uid: Number(user.id), kind: "musique", size: file.buffer.length, duree: r.duree, coupe: r.coupe });
+    sendJSON(res, 200, r);
+  } catch (e) {
+    if (e.publique) return sendJSON(res, e.status || 400, { error: e.message });
+    sendJSON(res, 500, SEC.safeError(e, "upload musique"));
+  }
+});
+
 /* POST /api/upload/produit — photo produit (Vitrine/Boutique), ou vidéo de couverture de
    catalogue (2026-09-04, ≤3 min). La durée réelle n'est vérifiable qu'en décodant la vidéo
    (ffprobe, absent de ce serveur) : elle est contrôlée côté client avant l'envoi (voir
@@ -36962,7 +36988,7 @@ ${jsonLd}
     const file = path.join(__dirname, safe);
     if (!file.startsWith(path.join(__dirname, 'uploads'))) return sendJSON(res, 403, { error: 'Accès interdit.' });
     if (!fs.existsSync(file)) return sendJSON(res, 404, { error: 'Fichier introuvable.' });
-    res.writeHead(200, { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes' });
+    res.writeHead(200, { 'Content-Type': path.extname(file).toLowerCase() === '.mp3' ? 'audio/mpeg' : 'video/mp4', 'Accept-Ranges': 'bytes' });   /* .mp3 : musiques de publication (poste sans Bunny) */
     fs.createReadStream(file).pipe(res);
     return;
   }
