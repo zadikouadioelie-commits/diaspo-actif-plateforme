@@ -8202,7 +8202,7 @@ document.addEventListener('load', function (e) {
     { href: 'evenements.html', label: 'Autres événements' },
     { href: 'vitrines.html', label: 'Boutiques' },
     { href: 'fil-actualite.html', label: "Fil d'actualité" },
-    { href: 'formations.html', label: 'Formations' },
+    { href: 'formations.html', label: 'Formations', fixe: true },
     /* Good Deal (2026-11-29, demande explicite) : petites annonces solidaires, juste après Accueil et en vert ;
        `fixe` = jamais retiré faute de place. */
     { href: 'good-deal.html', label: 'Good Deal', apres: 'index.html', fixe: true, vert: true, titre: 'Marché solidaire de la diaspora' }
@@ -8219,6 +8219,23 @@ document.addEventListener('load', function (e) {
       'html body .nav a.nav-gooddeal.nav-gooddeal.active{box-shadow:0 0 0 2px #fff,0 2px 10px rgba(31,164,90,.45)!important}';
     document.head.appendChild(s);
   }
+  /* Bouton doré « Formations » : posé sur le lien déjà présent dans la page (ou ajouté ci-dessus), même sélecteur renforcé. */
+  function styleFormations() {
+    if (document.getElementById('nav-formations-style')) return;
+    var s = document.createElement('style');
+    s.id = 'nav-formations-style';
+    s.textContent =
+      'html body .nav a.nav-formations.nav-formations{background:linear-gradient(135deg,#E8C879,#B98A2E)!important;color:#1A1204!important;' +
+      'font-weight:700!important;border:1px solid rgba(255,235,180,.55)!important;box-shadow:0 2px 10px rgba(227,192,110,.30)!important}' +
+      'html body .nav a.nav-formations.nav-formations:hover,html body .nav a.nav-formations.nav-formations:focus-visible{background:linear-gradient(135deg,#F0D48C,#C6963A)!important;color:#1A1204!important}' +
+      'html body .nav a.nav-formations.nav-formations.active{box-shadow:0 0 0 2px #fff,0 2px 10px rgba(227,192,110,.45)!important}';
+    document.head.appendChild(s);
+  }
+  function marquerFormations(nav) {
+    nav.querySelectorAll('a').forEach(function (l) {
+      if (nomPage(l.getAttribute('href')) === 'formations.html') { l.classList.add('nav-formations'); styleFormations(); }
+    });
+  }
   function nomPage(h) { return String(h || '').split('#')[0].split('?')[0]; }
 
   /* Ordre des accès (2026-11-14, demande explicite : « Accueil, Annuaire, puis Événements, Boutiques ensuite et tous
@@ -8227,7 +8244,9 @@ document.addEventListener('load', function (e) {
      tiroir latéral. Les quatre accès prioritaires passent devant ; tous les autres gardent l'ordre voulu par leur page.
      Aucun lien n'est ajouté, retiré ni renommé ; seul l'ordre change (les liens sont déplacés, pas recréés). */
   /* Good Deal (2026-11-29, demande explicite) : juste après Accueil. */
-  var PRIORITE = ['index.html', 'good-deal.html', 'annuaire.html', 'evenements.html', 'vitrines.html'];
+  /* Formations (2026-12-01, demande explicite : « un accès plus facile aux formations sur ordinateur, en plus des modules ») :
+     juste après les Boutiques, en bouton doré, et jamais retirée faute de place. */
+  var PRIORITE = ['index.html', 'good-deal.html', 'annuaire.html', 'evenements.html', 'vitrines.html', 'formations.html'];
   function rangPriorite(a) {
     var brut = a.getAttribute('href') || '';
     if (!brut || brut.charAt(0) === '#' || /^javascript:/i.test(brut)) return PRIORITE.length;
@@ -8275,6 +8294,7 @@ document.addEventListener('load', function (e) {
       if (!it.fixe) ajoutes.push(a);
     });
     ordonnerLiens(nav);
+    marquerFormations(nav);
     if (!ajoutes.length) return;
     try { if (typeof applyTranslations === 'function') applyTranslations(); } catch (e) { /* libellés en français */ }
 
