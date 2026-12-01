@@ -49,15 +49,18 @@
     const spec = await config(usage);
     const ext = (String(file.name || '').split('.').pop() || '').toLowerCase();
     const typeOk = spec.formats.includes(String(file.type || '').toLowerCase()) || (!file.type && spec.extensions.includes(ext));
-    if (!typeOk) return { ok: false, erreur: 'Format non pris en charge. Utilisez une vidéo MP4 ou MOV.' };
-    if (file.size > spec.taille_max_octets) return { ok: false, erreur: `Fichier trop volumineux (${Math.round(file.size / 1048576)} Mo, maximum ${spec.taille_max_mo} Mo). ${usage === 'evenement' ? 'Réduisez la définition (720p suffit) ou la durée de la vidéo.' : 'Exportez la vidéo en 1080×1920 : un reel de 90 s dépasse rarement 150 Mo.'}` };
+    /* Influenceur Diaspo'Actif (2026-12-01) : usages « ida_video » / « ida_podcast » — le podcast est un fichier AUDIO, les messages ne parlent donc ni de vidéo ni de reel. */
+    const audio = spec.formats.some(f => f.startsWith('audio/')), ida = /^ida_/.test(usage || '');
+    if (!typeOk) return { ok: false, erreur: audio ? 'Format non pris en charge. Utilisez un fichier audio MP3, M4A ou WAV.' : 'Format non pris en charge. Utilisez une vidéo MP4 ou MOV.' };
+    if (file.size > spec.taille_max_octets) return { ok: false, erreur: `Fichier trop volumineux (${Math.round(file.size / 1048576)} Mo, maximum ${spec.taille_max_mo} Mo). ${audio ? 'Exportez le podcast en MP3 (128 kbit/s suffisent pour la voix).' : usage === 'evenement' || ida ? 'Réduisez la définition (720p suffit) ou la durée de la vidéo.' : 'Exportez la vidéo en 1080×1920 : un reel de 90 s dépasse rarement 150 Mo.'}` };
     const m = await lireMetadonnees(file), avert = [];
     if (!m) return { ok: true, avertissements: ['Aperçu impossible sur cet appareil : la durée sera contrôlée après l’envoi.'], duree: null };
     const d = Math.round(m.duree * 10) / 10, cadre = cadreDe(m.largeur, m.hauteur);
-    if (d > spec.duree_max + 0.5) return { ok: false, erreur: spec.duree_reel ? `Vidéo trop longue pour un Reel (${Math.round(d)} s). Un Reel dure ${spec.duree_reel} secondes ; pour une vidéo plus longue, publiez-la comme une publication (bouton « Vidéo » de la fenêtre de publication).` : `Vidéo trop longue : ${Math.round(d)} s (maximum ${spec.duree_max} s).`, duree: d };
-    if (d && d < spec.duree_min) return { ok: false, erreur: `Vidéo trop courte : ${d} s (minimum ${spec.duree_min} s).`, duree: d };
+    if (d > spec.duree_max + 0.5) return { ok: false, erreur: spec.duree_reel ? `Vidéo trop longue pour un Reel (${Math.round(d)} s). Un Reel dure ${spec.duree_reel} secondes ; pour une vidéo plus longue, publiez-la comme une publication (bouton « Vidéo » de la fenêtre de publication).` : `${audio ? 'Fichier' : 'Vidéo'} trop long${audio ? '' : 'ue'} : ${Math.round(d)} s (maximum ${spec.duree_max} s).`, duree: d };
+    if (d && d < spec.duree_min) return { ok: false, erreur: `${audio ? 'Fichier' : 'Vidéo'} trop court${audio ? '' : 'e'} : ${d} s (minimum ${spec.duree_min} s).`, duree: d };
     if (Math.min(m.largeur, m.hauteur) < spec.cote_min_px) return { ok: false, erreur: `Définition trop faible (${m.largeur}×${m.hauteur}). Minimum ${spec.cote_min_px} px sur le plus petit côté.` };
-    if (usage !== 'evenement' && cadre && cadre !== 'vertical') avert.push('Cadre ' + (cadre === 'horizontal' ? 'horizontal' : cadre === 'carre' ? 'carré' : '4:5') + ' : un cadre vertical 9:16 (1080×1920) remplit tout l’écran du téléphone.');
+    /* L'avertissement « cadre vertical » ne vaut que pour les Reels (cadre conseillé 9:16) : événements, formations et IDA conseillent le 16:9. */
+    if (spec.cadre_recommande === '9:16' && cadre && cadre !== 'vertical') avert.push('Cadre ' + (cadre === 'horizontal' ? 'horizontal' : cadre === 'carre' ? 'carré' : '4:5') + ' : un cadre vertical 9:16 (1080×1920) remplit tout l’écran du téléphone.');
     /* Reel : 33 s au plus (2026-11-02). Au-delà, on prévient — la vidéo est coupée automatiquement, seul le début est gardé. */
     const coupe = !!(spec.duree_reel && d > spec.duree_reel + 0.5);
     if (coupe) avert.unshift(`Votre vidéo dure ${Math.round(d)} s : un Reel dure ${spec.duree_reel} secondes au maximum. Seules les ${spec.duree_reel} premières secondes seront gardées (coupe automatique). Pour la publier en entier, utilisez une publication vidéo.`);

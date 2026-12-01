@@ -46,6 +46,48 @@ html:has(.ida) { overflow-x:clip; }
 .ida-chip[hidden] { display:none; }
 .ida-chip.ex { color:#FFD7A3; border-color:rgba(255,170,80,.45); background:rgba(255,170,80,.10); }
 
+/* Bascule Vidéos / Podcasts (2026-11-21, demande explicite : « rajoute une rubrique podcast audio »)
+   — même page, mêmes colonnes (thématiques, À suivre, vedette), un seul jeu de données actif à la
+   fois (CONTENUS pointe vers VIDEOS ou PODCASTS selon l'onglet). */
+.ida-types { display:flex; gap:8px; margin:0 0 14px; }
+.ida-type-btn { display:inline-flex; align-items:center; gap:8px; padding:9px 18px; border-radius:999px; border:1px solid var(--nd-bord,rgba(227,192,110,.24)); background:rgba(255,255,255,.04); color:var(--nd-doux,#A9B4CC); font:inherit; font-size:14px; font-weight:700; cursor:pointer; }
+.ida-type-btn svg { width:18px; height:18px; }
+.ida-type-btn[aria-current="true"] { background:var(--nd-degore,linear-gradient(135deg,#F3DC9B,#E3C06E 38%,#B9893A)); color:#1a1405; border-color:transparent; }
+
+/* Podcast : le lecteur affiche la couverture au lieu d'un écran vidéo, avec un lecteur audio natif en dessous. */
+.ida-audio-cover { position:relative; aspect-ratio:1/1; max-width:280px; border-radius:14px; overflow:hidden; background:#0B1226; display:flex; align-items:center; justify-content:center; }
+.ida-audio-cover img { width:100%; height:100%; object-fit:cover; display:block; }
+.ida-audio-cover svg { width:44px; height:44px; opacity:.55; color:#fff; }
+.ida audio.ida-audio-el { width:100%; margin-top:10px; }
+
+/* Fiche « Publier » (2026-11-21) : remplace l'ancienne fiche de demande d'accès créateur. */
+.ida-upload-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.ida-upload-apercu { width:84px; height:84px; border-radius:10px; overflow:hidden; background:#0B1226; flex:0 0 auto; display:flex; align-items:center; justify-content:center; }
+.ida-upload-apercu img { width:100%; height:100%; object-fit:cover; }
+.ida-upload-apercu svg { width:28px; height:28px; opacity:.5; color:#fff; }
+.ida-progress { height:8px; border-radius:999px; background:rgba(255,255,255,.08); overflow:hidden; margin-top:8px; }
+.ida-progress > i { display:block; height:100%; width:0%; background:var(--nd-degore,linear-gradient(135deg,#F3DC9B,#E3C06E 38%,#B9893A)); transition:width .2s; }
+.ida-player-del { color:#FCA5A5 !important; }
+
+/* Lecteur réel (vidéo plein cadre, description à la ligne) */
+.ida-screen video { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#000; }
+.ida-info .ida-desc { white-space:pre-line; }
+.ida-left .ida-actions .ida-btn:only-child { grid-column:1 / -1; }
+
+/* Fiche « Publier » : la fenêtre est hors de .ida, ses champs sont donc stylés ici */
+#ida-dc-modal { background:#0E1630 !important; border-color:var(--nd-bord,rgba(227,192,110,.24)); box-shadow:0 30px 80px -20px rgba(0,0,0,.8); padding:22px; }
+#ida-dc-modal .pb-champs { border:0; padding:0; margin:0; min-width:0; }
+#ida-dc-modal .ida-oui-non label { color:#E7ECF7; }
+#ida-dc-modal .ida-field > label.ida-l, #ida-dc-modal .ida-l { color:#E7ECF7 !important; }
+#ida-dc-modal .pb-duo { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+#ida-dc-modal input[type="text"], #ida-dc-modal textarea, #ida-dc-modal select { width:100%; box-sizing:border-box; min-height:44px; padding:10px 12px; border-radius:10px; border:1px solid var(--nd-bord2,rgba(255,255,255,.14)); background-color:#0B1226 !important; color:#fff !important; font:inherit; font-size:14px; }
+#ida-dc-modal textarea { min-height:96px; resize:vertical; }
+#ida-dc-modal input[type="file"] { width:100%; box-sizing:border-box; padding:8px; border-radius:10px; border:1px dashed var(--nd-bord,rgba(227,192,110,.4)); background:#0B1226 !important; font:inherit; font-size:13px; color:var(--nd-doux,#A9B4CC) !important; }
+#ida-dc-modal .ida-upload-row input[type="file"] { width:auto; flex:1 1 200px; min-width:0; }
+#ida-dc-modal input[type="file"]::file-selector-button { margin-right:10px; padding:8px 14px; border-radius:999px; border:0; background:var(--nd-degore,linear-gradient(135deg,#F3DC9B,#E3C06E 38%,#B9893A)); color:#1a1405; font:inherit; font-weight:700; cursor:pointer; }
+#ida-dc-modal .ida-field small { color:var(--nd-faible,#7C88A4); }
+@media (max-width:520px) { #ida-dc-modal .pb-duo { grid-template-columns:minmax(0,1fr); } }
+
 /* Recherche : par mot ou par thématique */
 .ida-recherche { margin:0 0 18px; display:grid; grid-template-columns:minmax(0,1fr) 260px auto; gap:10px; align-items:center; padding:10px; }
 .ida-champ { position:relative; display:block; }
@@ -250,8 +292,14 @@ html body.nd .ida .ida-champ input[type="search"]::-webkit-search-cancel-button 
     </section>
     <div class="ida-chips">
       <span class="ida-chip">IDA</span>
-      <span class="ida-chip">Vidéos de 30 min à 1 h</span>
+      <span class="ida-chip" id="ida-chip-duree">Vidéos de 30 min à 1 h</span>
       <span class="ida-chip ex" id="ida-ex" hidden>Aperçu — contenus d'exemple</span>
+    </div>
+
+    <!-- Vidéos / Podcasts (2026-11-21, demande explicite) : un seul jeu de données affiché à la fois. -->
+    <div class="ida-types" role="tablist" aria-label="Type de contenu">
+      <button type="button" class="ida-type-btn" id="ida-type-video" data-type="video" aria-current="true" role="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 9l5 3-5 3z"/></svg>Vidéos</button>
+      <button type="button" class="ida-type-btn" id="ida-type-podcast" data-type="podcast" aria-current="false" role="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>Podcasts</button>
     </div>
 
     <form class="ida-card ida-recherche" id="ida-recherche" role="search" aria-label="Rechercher une vidéo" onsubmit="return false">
@@ -300,7 +348,7 @@ html body.nd .ida .ida-champ input[type="search"]::-webkit-search-cancel-button 
     <section class="ida-cta" aria-labelledby="ida-cta-t">
       <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="16" width="36" height="32" rx="6"/><path d="M42 28l16-8v24l-16-8z"/><circle cx="24" cy="32" r="5"/></svg>
       <div>
-        <h3 id="ida-cta-t">Devenez créateur sur Influenceur Diaspo'Actif</h3>
+        <h3 id="ida-cta-t">Publiez sur Influenceur Diaspo'Actif</h3>
         <ul>
           <li>Publiez vos podcasts et émissions</li>
           <li>Développez votre audience</li>
@@ -308,15 +356,16 @@ html body.nd .ida .ida-champ input[type="search"]::-webkit-search-cancel-button 
           <li>Valorisez vos idées, projets et initiatives</li>
         </ul>
       </div>
-      <a class="ida-btn principal" href="#" id="ida-cta-btn">Commencer maintenant →</a>
+      <a class="ida-btn principal" href="#" id="ida-cta-btn">Publier un contenu →</a>
     </section>
   </main>
 
-  <!-- Fiche de demande « Devenir créateur » -->
+  <!-- Fiche « Publier » (2026-11-21, demande explicite) : remplace l'ancienne fiche de demande
+       d'accès créateur — plus de passage par l'administration, voir dcCharger() dans le script. -->
   <div class="ida-modal-bg" id="ida-dc-bg" hidden>
     <div class="ida-card ida-modal" id="ida-dc-modal" role="dialog" aria-modal="true" aria-labelledby="ida-dc-t">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:16px;">
-        <h3 id="ida-dc-t" style="margin:0;font-size:20px;">Devenir créateur sur Influenceur Diaspo'Actif</h3>
+        <h3 id="ida-dc-t" style="margin:0;font-size:20px;">Publier sur Influenceur Diaspo'Actif</h3>
         <button type="button" class="ida-btn" id="ida-dc-close" aria-label="Fermer">✕</button>
       </div>
       <div id="ida-dc-corps"><p class="ida-desc">Chargement…</p></div>
@@ -344,55 +393,96 @@ html body.nd .ida .ida-champ input[type="search"]::-webkit-search-cancel-button 
 <script src="assets/geo.js?v=3"></script>
 <script src="assets/demo.js?v=2"></script>
 <script src="assets/app.js?v=15"></script>
+<script src="assets/reels-upload.js?v=3"></script>
 <script>
 /* ═══ Rubrique Influenceur Diaspo'Actif (IDA) ═══
-   VIDEOS : liste des vidéos publiées (30 min à 1 h). Vide tant que la publication n'est pas ouverte : la page affiche alors des
-   états vides, jamais de faux chiffres. ?apercu=1 charge APERCU, des exemples signalés « Aperçu », uniquement pour juger la composition. */
+   Deux jeux de contenus, vidéos et podcasts audio, lus sur GET /api/ida/contenus (server/ida-contenus.js). Un seul est affiché à la fois
+   (onglets Vidéos / Podcasts). Qui peut publier est décidé par le serveur à chaque envoi (GET /api/ida/eligibilite sert seulement à
+   afficher le bon message) : Administrateur, ou Initiative / Collectivité avec Premium actif. Tant qu'aucun contenu n'est publié, la page
+   affiche des états vides, jamais de faux chiffres. ?apercu=1 charge APERCU, des exemples signalés « Aperçu », uniquement pour juger la composition. */
 (function () {
   'use strict';
   var APERCU_ON = /(?:^|[?&])apercu=1(?:&|$)/.test(location.search);
-  var VIDEOS = [];
   var APERCU = [
-    { id: 1, titre: "Entreprendre en Afrique : opportunités, défis et clés de réussite", min: 52, vues: 14562, jours: 3, chaine: "Chaîne d'exemple", abonnes: 76400, theme: "Entrepreneuriat & Business", type: "Podcast Diaspo'Actif", desc: "Exemple de fiche : dans ce podcast, nous échangeons avec des entrepreneurs de la diaspora et du continent sur les secteurs porteurs, les obstacles à anticiper et les bonnes pratiques." },
-    { id: 2, titre: "Investir dans l'agroalimentaire en Afrique", min: 38, vues: 9300, jours: 5, chaine: "Chaîne d'exemple", abonnes: 76400, theme: "Entrepreneuriat & Business", type: "Interview", desc: "Exemple de fiche d'une interview." },
-    { id: 3, titre: "La puissance de la culture dans le développement", min: 47, vues: 12000, jours: 7, chaine: "Voix de la diaspora (exemple)", abonnes: 31200, theme: "Culture & Identité", type: "Débat", desc: "Exemple de fiche d'un débat." },
-    { id: 4, titre: "IA et opportunités pour la jeunesse africaine", min: 56, vues: 21000, jours: 14, chaine: "Tech Diaspora (exemple)", abonnes: 18900, theme: "Innovation & Technologie", type: "Podcast Diaspo'Actif", desc: "Exemple de fiche d'un podcast." },
-    { id: 5, titre: "Femmes de la diaspora : parcours et inspirations", min: 49, vues: 18000, jours: 21, chaine: "Chaîne d'exemple", abonnes: 76400, theme: "Leadership & Inspiration", type: "Récit inspirant", desc: "Exemple de fiche d'un récit." },
-    { id: 6, titre: "Énergies renouvelables : quelles solutions pour l'Afrique ?", min: 58, vues: 27000, jours: 30, chaine: "Impact Afrique (exemple)", abonnes: 9800, theme: "Développement & Impact", type: "Débat", desc: "Exemple de fiche d'un débat." },
-    { id: 7, titre: "Leadership et impact de la diaspora", min: 58, vues: 15000, jours: 4, chaine: "Chaîne d'exemple", abonnes: 76400, theme: "Leadership & Inspiration", type: "Interview", desc: "Exemple de fiche d'une interview." },
-    { id: 8, titre: "Réussir sa transition professionnelle en Europe", min: 45, vues: 11000, jours: 6, chaine: "Chaîne d'exemple", abonnes: 76400, theme: "Diaspora & Mobilité", type: "Podcast Diaspo'Actif", desc: "Exemple de fiche d'un podcast." },
-    { id: 9, titre: "Construire un projet à impact social", min: 52, vues: 8900, jours: 7, chaine: "Chaîne d'exemple", abonnes: 76400, theme: "Société & Citoyenneté", type: "Débat", desc: "Exemple de fiche d'un débat." },
-    { id: 10, titre: "Entre tradition et innovation : la mode africaine", min: 39, vues: 6400, jours: 7, chaine: "Chaîne d'exemple", abonnes: 76400, theme: "Culture & Identité", type: "Interview", desc: "Exemple de fiche d'une interview." }
+    { id: 1, titre: "Entreprendre en Afrique : opportunités, défis et clés de réussite", min: 52, vues: 14562, jours: 3, chaine: "Chaîne d'exemple", theme: "Entrepreneuriat & Business", type: "Podcast Diaspo'Actif", desc: "Exemple de fiche : dans ce podcast, nous échangeons avec des entrepreneurs de la diaspora et du continent sur les secteurs porteurs, les obstacles à anticiper et les bonnes pratiques." },
+    { id: 2, titre: "Investir dans l'agroalimentaire en Afrique", min: 38, vues: 9300, jours: 5, chaine: "Chaîne d'exemple", theme: "Entrepreneuriat & Business", type: "Interview", desc: "Exemple de fiche d'une interview." },
+    { id: 3, titre: "La puissance de la culture dans le développement", min: 47, vues: 12000, jours: 7, chaine: "Voix de la diaspora (exemple)", theme: "Culture & Identité", type: "Débat", desc: "Exemple de fiche d'un débat." },
+    { id: 4, titre: "IA et opportunités pour la jeunesse africaine", min: 56, vues: 21000, jours: 14, chaine: "Tech Diaspora (exemple)", theme: "Innovation & Technologie", type: "Podcast Diaspo'Actif", desc: "Exemple de fiche d'un podcast." },
+    { id: 5, titre: "Femmes de la diaspora : parcours et inspirations", min: 49, vues: 18000, jours: 21, chaine: "Chaîne d'exemple", theme: "Leadership & Inspiration", type: "Récit inspirant", desc: "Exemple de fiche d'un récit." },
+    { id: 6, titre: "Énergies renouvelables : quelles solutions pour l'Afrique ?", min: 58, vues: 27000, jours: 30, chaine: "Impact Afrique (exemple)", theme: "Développement & Impact", type: "Débat", desc: "Exemple de fiche d'un débat." },
+    { id: 7, titre: "Leadership et impact de la diaspora", min: 58, vues: 15000, jours: 4, chaine: "Chaîne d'exemple", theme: "Leadership & Inspiration", type: "Interview", desc: "Exemple de fiche d'une interview." },
+    { id: 8, titre: "Réussir sa transition professionnelle en Europe", min: 45, vues: 11000, jours: 6, chaine: "Chaîne d'exemple", theme: "Diaspora & Mobilité", type: "Podcast Diaspo'Actif", desc: "Exemple de fiche d'un podcast." },
+    { id: 9, titre: "Construire un projet à impact social", min: 52, vues: 8900, jours: 7, chaine: "Chaîne d'exemple", theme: "Société & Citoyenneté", type: "Débat", desc: "Exemple de fiche d'un débat." },
+    { id: 10, titre: "Entre tradition et innovation : la mode africaine", min: 39, vues: 6400, jours: 7, chaine: "Chaîne d'exemple", theme: "Culture & Identité", type: "Interview", desc: "Exemple de fiche d'une interview." }
   ];
-  if (APERCU_ON) { VIDEOS = APERCU; document.getElementById('ida-ex').hidden = false; }
 
+  /* Listes à garder synchronisées avec server/ida-contenus.js (THEMES, FORMATS). */
   var THEMES = ["Entrepreneuriat & Business", "Développement & Impact", "Culture & Identité", "Innovation & Technologie", "Éducation & Formation", "Diaspora & Mobilité", "Leadership & Inspiration", "Société & Citoyenneté"];
+  var FORMATS = ["Podcast Diaspo'Actif", "Interview", "Débat", "Webinaire", "Récit inspirant"];
+  var TYPES = {
+    video: { nom: 'Vidéos', un: 'vidéo', f: true, trouve: 'trouvée', pop: 'Vidéos populaires', nvle: 'Nouvelles vidéos', vedette: 'Vidéos en vedette', chip: 'Vidéos de 30 min à 1 h', rech: 'Rechercher une vidéo ou un sujet…', usage: 'ida_video', publier: 'Publier une vidéo', accept: '.mp4,.mov,video/mp4,video/quicktime' },
+    podcast: { nom: 'Podcasts', un: 'podcast', trouve: 'trouvé', pop: 'Podcasts populaires', nvle: 'Nouveaux podcasts', vedette: 'Podcasts en vedette', chip: 'Podcasts audio · MP3, M4A ou WAV', rech: 'Rechercher un podcast ou un sujet…', usage: 'ida_podcast', publier: 'Publier un podcast', accept: '.mp3,.m4a,.wav,audio/mpeg,audio/mp4,audio/x-m4a,audio/wav' }
+  };
   var MENU = [
     { k: 'accueil', t: "Accueil Influenceur", i: '<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>' },
     { k: 'abonnements', t: "Mes abonnements", i: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M17 6h5M17 10h5M17 14h5"/>', connexion: true },
-    { k: 'populaires', t: "Vidéos populaires", i: '<path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3 0-6 1-9z"/>' },
-    { k: 'nouvelles', t: "Nouvelles vidéos", i: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 9l5 3-5 3z"/>' },
+    { k: 'populaires', lib: 'pop', i: '<path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3 0-6 1-9z"/>' },
+    { k: 'nouvelles', lib: 'nvle', i: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 9l5 3-5 3z"/>' },
     { k: 'favoris', t: "Mes favoris", i: '<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/>', connexion: true },
     { k: 'plustard', t: "À regarder plus tard", i: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', connexion: true },
     { k: 'playlists', t: "Mes playlists", i: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', connexion: true }
   ];
-  var etat = { vue: 'accueil', courant: null, themes: {}, theme: '', q: '', like: {}, garde: {} };
-  var connecte = null;
 
-  function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); }
+  var depart = /(?:^|[?&])t=(video|podcast)(?:&|$)/.exec(location.search), departId = /(?:^|[?&])c=(\d+)(?:&|$)/.exec(location.search);
+  var etat = { type: depart ? depart[1] : 'video', vue: 'accueil', courant: departId ? Number(departId[1]) : null, themes: {}, theme: '', q: '' };
+  var DATA = { video: null, podcast: null };   // null = pas encore chargé
+  var ERR = { video: false, podcast: false };
+  var VUES = {};
+  var connecte = null;
+  var pub = { enCours: false, ctrl: null };
+
+  function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(); }
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function nb(n) { return n >= 1000 ? (Math.round(n / 100) / 10).toLocaleString('fr-FR') + ' k' : String(n); }
-  function duree(m) { return m >= 60 ? '1:' + ('0' + (m - 60)).slice(-2) + ':00' : m + ':00'; }
-  function il(j) { return j < 7 ? 'il y a ' + j + ' jour' + (j > 1 ? 's' : '') : j < 30 ? 'il y a ' + Math.round(j / 7) + ' semaine' + (Math.round(j / 7) > 1 ? 's' : '') : 'il y a ' + Math.round(j / 30) + ' mois'; }
+  function vuesTxt(n) { return nb(n) + (n > 1 ? ' vues' : ' vue'); }
+  function p2(n) { return ('0' + n).slice(-2); }
+  function fmtDuree(s) { s = Math.round(Number(s) || 0); if (!s) return ''; var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? h + ':' + p2(m) + ':' + p2(x) : m + ':' + p2(x); }
+  function il(j) { return j < 1 ? "aujourd'hui" : j < 7 ? 'il y a ' + j + ' jour' + (j > 1 ? 's' : '') : j < 30 ? 'il y a ' + Math.round(j / 7) + ' semaine' + (Math.round(j / 7) > 1 ? 's' : '') : 'il y a ' + Math.round(j / 30) + ' mois'; }
   function toast(m) { var t = $('ida-toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove('on'); }, 3200); }
   function teinte(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; }
-  function fond(v) { var h = teinte(v.titre); return '<span class="bg" style="background:linear-gradient(135deg,hsl(' + h + ' 45% 22%),hsl(' + ((h + 40) % 360) + ' 55% 12%))"></span>'; }
+  function urlOk(u) { return /^https?:\/\//i.test(u || '') ? u : ''; }
+  function T() { return TYPES[etat.type]; }
   var PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
-  function th(v) { return '<span class="ida-th">' + fond(v) + PLAY + '<span class="ida-dur">' + duree(v.min) + '</span></span>'; }
+  var MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>';
+
+  /* Fiche du serveur → fiche de la page. */
+  function adapter(c) {
+    var d = String(c.created_at || ''), jours = 0;
+    if (d) {
+      if (d.indexOf('T') < 0) d = d.replace(' ', 'T');
+      if (!/(?:[zZ]|[+-]\d\d:?\d\d)$/.test(d)) d += 'Z';
+      var t = new Date(d).getTime();
+      if (isFinite(t)) jours = Math.max(0, Math.floor((Date.now() - t) / 86400000));
+    }
+    return { id: Number(c.id), media_type: c.media_type, titre: c.titre || '', secondes: Number(c.duree_secondes) || 0, vues: Number(c.vues) || 0, jours: jours,
+      chaine: c.auteur || 'Un compte', theme: c.theme || '', type: c.format || '', desc: c.description || '', cover: urlOk(c.image_couverture), url: urlOk(c.media_url), peutSupprimer: !!c.peut_supprimer };
+  }
+  function adapterApercu(a) { return { id: a.id, media_type: 'video', titre: a.titre, secondes: a.min * 60, vues: a.vues, jours: a.jours, chaine: a.chaine, theme: a.theme, type: a.type, desc: a.desc, cover: '', url: '', peutSupprimer: false }; }
+
+  function chargerType(t, forcer) {
+    if (APERCU_ON) { DATA.video = APERCU.map(adapterApercu); DATA.podcast = []; dessiner(); return Promise.resolve(); }
+    if (!forcer && DATA[t] !== null) return Promise.resolve();
+    ERR[t] = false; if (forcer) DATA[t] = null;
+    return fetch('/api/ida/contenus?media_type=' + t, { credentials: 'same-origin' })
+      .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
+      .then(function (j) { DATA[t] = (j.contenus || []).map(adapter); })
+      .catch(function () { ERR[t] = true; })
+      .then(function () { if (t === etat.type) dessiner(); });
+  }
 
   function visibles() {
-    var l = VIDEOS.slice(), actifs = Object.keys(etat.themes).filter(function (k) { return etat.themes[k]; });
+    var l = (DATA[etat.type] || []).slice(), actifs = Object.keys(etat.themes).filter(function (k) { return etat.themes[k]; });
     if (etat.theme) actifs.push(etat.theme);
     if (actifs.length) l = l.filter(function (v) { return actifs.indexOf(v.theme) >= 0; });
     var q = norm(etat.q);
@@ -401,10 +491,26 @@ html body.nd .ida .ida-champ input[type="search"]::-webkit-search-cancel-button 
     else if (etat.vue === 'nouvelles') l.sort(function (a, b) { return a.jours - b.jours; });
     return l;
   }
+  function trouver(id) { var l = DATA[etat.type] || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
+  function peutSuppr(v) { return !!(v.peutSupprimer || (connecte && connecte.role === 'administrateur' && !APERCU_ON)); }
 
+  function fond(v) {
+    if (v.cover) return '<img class="bg" src="' + esc(v.cover) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">';
+    var h = teinte(v.titre); return '<span class="bg" style="background:linear-gradient(135deg,hsl(' + h + ' 45% 22%),hsl(' + ((h + 40) % 360) + ' 55% 12%))"></span>';
+  }
+  function th(v) { var d = fmtDuree(v.secondes); return '<span class="ida-th">' + fond(v) + (v.media_type === 'podcast' ? MIC : PLAY) + (d ? '<span class="ida-dur">' + d + '</span>' : '') + '</span>'; }
+  function metaTexte(v) { return [vuesTxt(v.vues), il(v.jours), fmtDuree(v.secondes), v.theme].filter(Boolean).join(' · '); }
+
+  function majType() {
+    var tp = T();
+    ['video', 'podcast'].forEach(function (k) { var b = $('ida-type-' + k); b.setAttribute('aria-current', k === etat.type ? 'true' : 'false'); b.setAttribute('aria-selected', k === etat.type ? 'true' : 'false'); });
+    $('ida-chip-duree').textContent = tp.chip;
+    $('ida-q').placeholder = tp.rech; $('ida-recherche').setAttribute('aria-label', tp.rech.replace('…', '').replace(' ou un sujet', ''));
+  }
+  function libMenu(m) { return m.lib ? T()[m.lib] : m.t; }
   function dessinerMenu() {
     $('ida-menu').innerHTML = MENU.map(function (m) {
-      return '<li><button type="button" data-k="' + m.k + '"' + (etat.vue === m.k ? ' aria-current="true"' : '') + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + m.i + '</svg>' + esc(m.t) + '</button></li>';
+      return '<li><button type="button" data-k="' + m.k + '"' + (etat.vue === m.k ? ' aria-current="true"' : '') + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + m.i + '</svg>' + esc(libMenu(m)) + '</button></li>';
     }).join('');
   }
   function dessinerThemes() {
@@ -417,75 +523,130 @@ html body.nd .ida .ida-champ input[type="search"]::-webkit-search-cancel-button 
   function videoVide(titre, texte, lien) {
     return '<div class="ida-vide" style="grid-column:1/-1"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="14" width="52" height="36" rx="8"/><path d="M27 24l13 8-13 8z"/></svg><h2>' + esc(titre) + '</h2><p>' + esc(texte) + '</p>' + (lien || '') + '</div>';
   }
+  function setPlayer(html, cle) { var p = $('ida-player'); p.innerHTML = html; p.dataset.key = cle || ''; }
 
-  function htmlVignette(v) { return '<button type="button" class="ida-vignette" data-v="' + v.id + '">' + th(v) + '<b>' + esc(v.titre) + '</b><small>' + nb(v.vues) + ' vues · ' + il(v.jours) + '</small></button>'; }
-  function htmlSuivant(v) { return '<button type="button" class="ida-next" data-v="' + v.id + '">' + th(v) + '<span><b>' + esc(v.titre) + '</b><small>' + esc(v.chaine) + '<br>' + nb(v.vues) + ' vues · ' + il(v.jours) + '</small></span></button>'; }
+  function htmlVignette(v) { return '<button type="button" class="ida-vignette" data-v="' + v.id + '">' + th(v) + '<b>' + esc(v.titre) + '</b><small>' + vuesTxt(v.vues) + ' · ' + il(v.jours) + '</small></button>'; }
+  function htmlSuivant(v) { return '<button type="button" class="ida-next" data-v="' + v.id + '">' + th(v) + '<span><b>' + esc(v.titre) + '</b><small>' + esc(v.chaine) + '<br>' + vuesTxt(v.vues) + ' · ' + il(v.jours) + '</small></span></button>'; }
+
+  function htmlMedia(cur) {
+    var cov = cur.cover ? esc(cur.cover) : '';
+    if (cur.media_type === 'podcast') {
+      return '<div class="ida-audio-cover">' + (cov ? '<img src="' + cov + '" alt="">' : MIC) + '</div>' +
+        (cur.url ? '<audio class="ida-audio-el ida-media" controls preload="none" data-id="' + cur.id + '" src="' + esc(cur.url) + '">Votre navigateur ne sait pas lire ce fichier audio.</audio>'
+                 : '<p class="ida-desc">Aperçu : la lecture sera disponible avec les vrais podcasts.</p>');
+    }
+    if (cur.url) return '<div class="ida-screen"><video class="ida-media" controls playsinline preload="metadata" data-id="' + cur.id + '"' + (cov ? ' poster="' + cov + '"' : '') + ' src="' + esc(cur.url) + '"></video></div>';
+    return '<div class="ida-screen">' + fond(cur) + '<button type="button" class="ida-play" id="ida-lire" aria-label="Lire la vidéo">' + PLAY + '</button></div>';
+  }
+  function htmlPlayer(cur) {
+    var tp = T();
+    return '<div class="ida-left">' + htmlMedia(cur) +
+      '<div class="ida-actions"><button type="button" class="ida-btn" id="ida-part">Partager</button>' + (peutSuppr(cur) ? '<button type="button" class="ida-btn ida-player-del" id="ida-suppr">Supprimer</button>' : '') + '</div></div>' +
+      '<div class="ida-info"><span class="ida-badge">' + esc(cur.type || (tp.un.charAt(0).toUpperCase() + tp.un.slice(1))) + '</span><h2>' + esc(cur.titre) + '</h2>' +
+      '<div class="ida-meta" id="ida-meta">' + esc(metaTexte(cur)) + '</div>' +
+      '<div class="ida-chaine"><span class="ida-avatar" aria-hidden="true">' + esc(cur.chaine.charAt(0)) + '</span><div><b>' + esc(cur.chaine) + '</b></div><button type="button" class="ida-btn principal" id="ida-abo" style="margin-left:auto">S’abonner</button></div>' +
+      (cur.desc ? '<p class="ida-desc">' + esc(cur.desc) + '</p>' : '') + '</div>';
+  }
 
   function dessiner() {
-    var vue = etat.vue, m = MENU.filter(function (x) { return x.k === vue; })[0];
+    var tp = T(), vue = etat.vue, m = MENU.filter(function (x) { return x.k === vue; })[0], data = DATA[etat.type];
     var liste = visibles(), player = $('ida-player'), suivre = $('ida-suivre'), vedette = $('ida-vedette'), secV = $('ida-vedette-sec');
     dessinerMenu();
-    $('ida-vedette-t').textContent = 'Vidéos en vedette';
+    $('ida-vedette-t').textContent = tp.vedette;
     $('ida-nb').hidden = true; $('ida-raz').hidden = true;
 
     // Vues réservées au compte : on ne simule rien.
     if (m && m.connexion) {
       secV.hidden = true; suivre.innerHTML = '<div class="ida-vide-mini">Rien à suivre pour l’instant.</div>';
       player.style.display = 'block';
-      player.innerHTML = connecte
-        ? videoVide(m.t, "Cette fonction s'ouvrira avec les premières vidéos de la rubrique. Vous la retrouverez ici, avec vos choix enregistrés.")
-        : videoVide(m.t, "Connectez-vous pour retrouver ici vos abonnements, favoris, vidéos à regarder plus tard et playlists.", '<a class="ida-btn principal" href="login.html">Se connecter</a>');
+      setPlayer(connecte
+        ? videoVide(m.t, "Cette fonction s'ouvrira avec les premiers contenus de la rubrique. Vous la retrouverez ici, avec vos choix enregistrés.")
+        : videoVide(m.t, "Connectez-vous pour retrouver ici vos abonnements, favoris, contenus à regarder plus tard et playlists.", '<a class="ida-btn principal" href="login.html">Se connecter</a>'), '');
       return;
     }
     secV.hidden = false; player.style.display = '';
 
-    if (!VIDEOS.length) {
+    if (data === null) {
+      player.style.display = 'block'; secV.hidden = true; suivre.innerHTML = '';
+      setPlayer(ERR[etat.type]
+        ? videoVide('Impossible de charger les ' + tp.nom.toLowerCase(), 'Vérifiez votre connexion puis réessayez.', '<button type="button" class="ida-btn principal" id="ida-reessayer">Réessayer</button>')
+        : '<div class="ida-vide-mini">Chargement…</div>', '');
+      return;
+    }
+    if (!data.length) {
       player.style.display = 'block';
-      player.innerHTML = videoVide("Les premières vidéos arrivent bientôt", "Influenceur Diaspo'Actif réunira des podcasts vidéo, débats, interviews et récits inspirants de 30 minutes à 1 heure, au service de la diaspora. Les créateurs pourront publier dès l'ouverture de la rubrique.", '<button type="button" class="ida-btn principal" id="ida-cta-btn2">Devenir créateur →</button>');
-      secV.hidden = true; suivre.innerHTML = '<div class="ida-vide-mini">Les vidéos à suivre apparaîtront ici dès les premières publications.</div>';
+      setPlayer(videoVide('Les ' + (tp.f ? 'premières ' : 'premiers ') + tp.nom.toLowerCase() + ' arrivent bientôt', (tp.f ? 'Aucune ' : 'Aucun ') + tp.un + " n'est publié" + (tp.f ? 'e' : '') + " pour l'instant. Influenceur Diaspo'Actif réunira des podcasts, débats, interviews et récits inspirants au service de la diaspora.", '<button type="button" class="ida-btn principal" id="ida-cta-btn2">' + esc(tp.publier) + ' →</button>'), '');
+      secV.hidden = true; suivre.innerHTML = '<div class="ida-vide-mini">Les ' + tp.nom.toLowerCase() + ' à suivre apparaîtront ici dès les premières publications.</div>';
       return;
     }
     var filtre = !!(norm(etat.q) || etat.theme || Object.keys(etat.themes).some(function (k) { return etat.themes[k]; }));
-    $('ida-nb').hidden = !filtre; $('ida-nb').textContent = liste.length ? liste.length + ' vidéo' + (liste.length > 1 ? 's' : '') + ' trouvée' + (liste.length > 1 ? 's' : '') : 'Aucun résultat';
+    var n = liste.length, pl = n > 1 ? 's' : '';
+    $('ida-nb').hidden = !filtre; $('ida-nb').textContent = n ? n + ' ' + tp.un + pl + ' ' + tp.trouve + pl : 'Aucun résultat';
     $('ida-raz').hidden = !filtre;
-    if (!liste.length) {
-      // Aucun résultat : on le dit clairement, et on propose les autres vidéos pour que la page ne reste pas vide.
+    if (!n) {
+      // Aucun résultat : on le dit clairement, et on propose les autres contenus pour que la page ne reste pas vide.
       player.style.display = 'block';
-      player.innerHTML = videoVide("Aucune vidéo trouvée", "Aucune vidéo ne correspond à votre recherche. Essayez un autre mot ou retirez le filtre de thématique.", '<button type="button" class="ida-btn principal" id="ida-raz2">Effacer la recherche</button>');
+      setPlayer(videoVide((tp.f ? 'Aucune ' : 'Aucun ') + tp.un + ' ' + tp.trouve, (tp.f ? 'Aucune ' : 'Aucun ') + tp.un + ' ne correspond à votre recherche. Essayez un autre mot ou retirez le filtre de thématique.', '<button type="button" class="ida-btn principal" id="ida-raz2">Effacer la recherche</button>'), '');
       $('ida-vedette-t').textContent = 'À découvrir en attendant';
-      vedette.innerHTML = VIDEOS.slice(0, VIDEOS.length >= 8 ? 8 : 4).map(htmlVignette).join('');
-      suivre.innerHTML = VIDEOS.slice(0, 7).map(htmlSuivant).join('');
+      vedette.innerHTML = data.slice(0, data.length >= 8 ? 8 : 4).map(htmlVignette).join('');
+      suivre.innerHTML = data.slice(0, 7).map(htmlSuivant).join('');
       return;
     }
     var cur = liste.filter(function (v) { return v.id === etat.courant; })[0] || liste[0];
     etat.courant = cur.id;
-    var aime = !!etat.like[cur.id], garde = !!etat.garde[cur.id];
-    player.innerHTML =
-      '<div class="ida-left"><div class="ida-screen">' + fond(cur) + '<button type="button" class="ida-play" id="ida-lire" aria-label="Lire la vidéo">' + PLAY + '</button><div class="ida-bar" aria-hidden="true"><span>0:00 / ' + duree(cur.min) + '</span><i></i></div></div>' +
-      '<div class="ida-actions"><button type="button" class="ida-btn" id="ida-like" aria-pressed="' + aime + '">👍 ' + nb(cur.vues > 1000 ? Math.round(cur.vues / 8) + (aime ? 1 : 0) : 0) + '</button>' +
-      '<button type="button" class="ida-btn" id="ida-comm">💬 Commenter</button><button type="button" class="ida-btn" id="ida-part">↗ Partager</button>' +
-      '<button type="button" class="ida-btn" id="ida-gard" aria-pressed="' + garde + '">🔖 Enregistrer</button></div></div>' +
-      '<div class="ida-info"><span class="ida-badge">' + esc(cur.type) + '</span><h2>' + esc(cur.titre) + '</h2>' +
-      '<div class="ida-meta">' + nb(cur.vues) + ' vues · ' + il(cur.jours) + ' · ' + duree(cur.min) + '</div>' +
-      '<div class="ida-chaine"><span class="ida-avatar" aria-hidden="true">' + esc(cur.chaine.charAt(0)) + '</span><div><b>' + esc(cur.chaine) + '</b><small>' + nb(cur.abonnes) + ' abonnés</small></div><button type="button" class="ida-btn principal" id="ida-abo" style="margin-left:auto">S’abonner</button></div>' +
-      '<p class="ida-desc">' + esc(cur.desc) + '</p></div>';
-
+    // Le lecteur n'est reconstruit que si le contenu change : taper dans la recherche ne doit pas couper une lecture en cours.
+    var cle = etat.type + ':' + cur.id + ':' + (peutSuppr(cur) ? 1 : 0);
+    if (player.dataset.key !== cle) setPlayer(htmlPlayer(cur), cle);
     vedette.innerHTML = liste.slice(0, liste.length >= 8 ? 8 : 4).map(htmlVignette).join('');
     suivre.innerHTML = liste.filter(function (v) { return v.id !== cur.id; }).slice(0, 7).map(htmlSuivant).join('');
+  }
+
+  function changerType(t) {
+    if (!TYPES[t] || t === etat.type) return;
+    etat.type = t; etat.courant = null; etat.vue = 'accueil'; etat.q = ''; etat.theme = ''; etat.themes = {}; $('ida-q').value = '';
+    majType(); dessinerThemes(); dessiner(); chargerType(t);
+  }
+
+  /* Une vue est comptée au premier « lire » de la session (le serveur compte à chaque lecture de la fiche). */
+  function compterVue(id) {
+    if (APERCU_ON || VUES[id]) return; VUES[id] = true;
+    fetch('/api/ida/contenus/' + id, { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j) return; var c = trouver(id); if (!c) return;
+      c.vues = Math.max(c.vues, Number(j.vues) || 0) + 1;
+      var el = $('ida-meta'); if (el && etat.courant === id) el.textContent = metaTexte(c);
+    }).catch(function () {});
+  }
+  function lectureSuivante() {
+    if ($('ida-auto').getAttribute('aria-checked') !== 'true') return;
+    var l = visibles(); if (l.length < 2) return;
+    var i = 0; l.forEach(function (v, k) { if (v.id === etat.courant) i = k; });
+    etat.courant = l[(i + 1) % l.length].id; dessiner();
+    var el = document.querySelector('#ida-player .ida-media'); if (el && el.play) { var p = el.play(); if (p && p.catch) p.catch(function () {}); }
+  }
+  document.addEventListener('play', function (e) { var el = e.target; if (el && el.classList && el.classList.contains('ida-media')) compterVue(Number(el.dataset.id)); }, true);
+  document.addEventListener('ended', function (e) { var el = e.target; if (el && el.classList && el.classList.contains('ida-media')) lectureSuivante(); }, true);
+
+  function supprimer() {
+    var cur = trouver(etat.courant); if (!cur || !peutSuppr(cur)) return;
+    if (!window.confirm('Supprimer définitivement « ' + cur.titre + ' » ? Cette action est irréversible.')) return;
+    fetch('/api/ida/contenus/' + cur.id, { method: 'DELETE', credentials: 'same-origin' })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Suppression impossible.'); }); })
+      .then(function () { DATA[etat.type] = DATA[etat.type].filter(function (v) { return v.id !== cur.id; }); etat.courant = null; toast('Contenu supprimé'); dessiner(); })
+      .catch(function (e) { toast(e.message || 'Suppression impossible.'); });
   }
 
   document.addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('button, [data-v]') : null; if (!b) return;
     if (b.dataset.k) { etat.vue = b.dataset.k; dessiner(); return; }
+    if (b.dataset.type) return changerType(b.dataset.type);
     if (b.dataset.v) { if (!visibles().some(function (v) { return v.id === Number(b.dataset.v); })) { etat.q = ''; etat.theme = ''; etat.themes = {}; $('ida-q').value = ''; dessinerThemes(); } etat.courant = Number(b.dataset.v); dessiner(); var p = $('ida-player'); if (p && p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
     if (b.id === 'ida-raz' || b.id === 'ida-raz2') { etat.q = ''; etat.theme = ''; etat.themes = {}; $('ida-q').value = ''; dessinerThemes(); return dessiner(); }
-    if (b.id === 'ida-lire') return toast("Le lecteur sera branché à l'ouverture de la rubrique : cet aperçu montre seulement la composition.");
-    if (b.id === 'ida-abo') return toast(connecte ? "Les abonnements s'ouvriront avec la rubrique." : 'Connectez-vous pour vous abonner à une chaîne.');
-    if (b.id === 'ida-like') { etat.like[etat.courant] = !etat.like[etat.courant]; return dessiner(); }
-    if (b.id === 'ida-gard') { etat.garde[etat.courant] = !etat.garde[etat.courant]; return dessiner(); }
-    if (b.id === 'ida-comm') return toast("Les commentaires s'ouvriront avec les premières vidéos.");
+    if (b.id === 'ida-reessayer') { dessiner(); return chargerType(etat.type, true); }
+    if (b.id === 'ida-lire') return toast("Exemple d'aperçu : la lecture est disponible avec les vrais contenus.");
+    if (b.id === 'ida-abo') return toast(connecte ? "Les abonnements s'ouvriront prochainement." : 'Connectez-vous pour vous abonner à une chaîne.');
+    if (b.id === 'ida-suppr') return supprimer();
     if (b.id === 'ida-part') {
-      var url = location.origin + '/influenceur.html';
+      var url = location.origin + '/influenceur.html' + (etat.courant && !APERCU_ON ? '?t=' + etat.type + '&c=' + etat.courant : '');
       if (navigator.share) { navigator.share({ title: "Influenceur Diaspo'Actif", url: url }).catch(function () {}); }
       else if (navigator.clipboard) { navigator.clipboard.writeText(url).then(function () { toast('Lien copié'); }, function () { toast(url); }); }
       else toast(url);
@@ -500,92 +661,124 @@ html body.nd .ida .ida-champ input[type="search"]::-webkit-search-cancel-button 
   $('ida-th').addEventListener('change', function () { etat.theme = this.value; dessiner(); });
   $('ida-auto').addEventListener('click', function () { this.setAttribute('aria-checked', this.getAttribute('aria-checked') === 'true' ? 'false' : 'true'); });
 
-  /* ═══ Fiche de demande « Devenir créateur » (2026-11-09, demande explicite) ═══
-     Réservée aux comptes Initiative/Utilisateur Premium actif (voir server/ida-demandes-createur.js) ;
-     la demande part vers l'administration (module dédié dashboard-administrateur.html#ida-demandes). */
-  var DC_LIENS_MAX = 5;
+  /* ═══ Fiche « Publier » (2026-11-21, demande explicite) ═══
+     Remplace l'ancienne fiche de demande d'accès créateur : plus de passage par l'administration. Le serveur décide seul (idaPeutPublier) ;
+     GET /api/ida/eligibilite sert uniquement à afficher le bon message. Le fichier part directement vers l'hébergeur vidéo
+     (assets/reels-upload.js, usages ida_video / ida_podcast), puis la fiche est enregistrée par POST /api/ida/contenus. */
   function dcOuvrir() { $('ida-dc-bg').hidden = false; dcCharger(); }
-  function dcFermer() { $('ida-dc-bg').hidden = true; }
-  function dcEtatConnexion() { return '<div class="ida-dc-statut">Connectez-vous pour demander à devenir créateur.</div><a class="ida-btn principal" href="login.html">Se connecter</a>'; }
-  function dcEtatRole() { return '<div class="ida-dc-statut">Devenir créateur sur Influenceur Diaspo\'Actif est réservé aux comptes Initiative et Utilisateur.</div>'; }
-  function dcEtatPremium() { return '<div class="ida-dc-statut">Cette fonctionnalité est réservée aux abonnés Premium.</div><a class="ida-btn principal" href="mon-abonnement.html">Voir mon abonnement</a>'; }
-  function dcEtatDecision(d) {
-    var txt = d.statut === 'en_attente' ? "Votre demande a bien été envoyée et est en attente de réponse de l'administration."
-      : d.statut === 'autorisee' ? "Votre demande a été autorisée ✓ Vous pourrez publier dès l'ouverture de la rubrique."
-      : "Votre demande n'a pas été retenue.";
-    var html = '<div class="ida-dc-statut">' + esc(txt) + (d.commentaire_admin ? '<br><br><b>Commentaire : </b>' + esc(d.commentaire_admin) : '') + '</div>';
-    if (d.statut === 'en_attente') html += '<button type="button" class="ida-btn" id="dc-modifier">Modifier ma demande</button>';
-    if (d.statut === 'declinee') html += '<button type="button" class="ida-btn principal" id="dc-nouvelle">Déposer une nouvelle demande</button>';
-    return html;
+  function dcFermer() {
+    if (pub.enCours) { if (!window.confirm("Un envoi est en cours. L'abandonner ?")) return; if (pub.ctrl) pub.ctrl.abort(); }
+    $('ida-dc-bg').hidden = true;
   }
-  function dcListeLiens(liens) { var l = $('dc-liens-list'); l.innerHTML = ''; (liens.length ? liens : ['']).forEach(dcAjouterLien); }
-  function dcAjouterLien(valeur) {
-    var list = $('dc-liens-list'); if (list.children.length >= DC_LIENS_MAX) return;
-    var row = document.createElement('div'); row.className = 'ida-lien-row';
-    row.innerHTML = '<input type="url" placeholder="https://…" value="' + esc(valeur || '') + '"><button type="button" class="ida-btn" aria-label="Retirer ce lien">✕</button>';
-    row.querySelector('button').addEventListener('click', function () { row.remove(); });
-    list.appendChild(row);
-  }
-  function dcFormulaire(prefill) {
-    prefill = prefill || {};
-    var themesSel = {}; (prefill.themes || []).forEach(function (t) { themesSel[t] = true; });
-    var html = '<form id="dc-form" novalidate>' +
-      '<div class="ida-field"><label class="ida-l">Thèmes que vous souhaitez aborder<small>Choisissez-en un ou plusieurs, parmi les thématiques existantes.</small></label>' +
-      '<div class="ida-themes-pick">' + THEMES.map(function (t, i) { return '<label class="ida-theme-chip"><input type="checkbox" data-dc-theme="' + i + '"' + (themesSel[t] ? ' checked' : '') + '><span>' + esc(t) + '</span></label>'; }).join('') + '</div></div>' +
-      '<div class="ida-field"><label class="ida-l" for="dc-objectif">Objectif</label><textarea id="dc-objectif" placeholder="Ce que vous souhaitez apporter à la communauté…">' + esc(prefill.objectif || '') + '</textarea></div>' +
-      '<div class="ida-field"><label class="ida-l">Avez-vous d\'autres réseaux de diffusion ?</label>' +
-      '<div class="ida-oui-non"><label><input type="radio" name="dc-reseaux" value="oui"' + (prefill.autres_reseaux ? ' checked' : '') + '> Oui</label><label><input type="radio" name="dc-reseaux" value="non"' + (!prefill.autres_reseaux ? ' checked' : '') + '> Non</label></div>' +
-      '<div id="dc-liens-bloc"' + (prefill.autres_reseaux ? '' : ' hidden') + '><div id="dc-liens-list"></div><button type="button" class="ida-btn" id="dc-lien-add">+ Ajouter un lien</button></div></div>' +
-      '<div class="ida-field"><label class="ida-l">Avez-vous un métier en lien avec le journalisme ?</label>' +
-      '<div class="ida-oui-non"><label><input type="radio" name="dc-journalisme" value="oui"' + (prefill.metier_journalisme ? ' checked' : '') + '> Oui</label><label><input type="radio" name="dc-journalisme" value="non"' + (!prefill.metier_journalisme ? ' checked' : '') + '> Non</label></div>' +
-      '<div id="dc-metier-bloc"' + (prefill.metier_journalisme ? '' : ' hidden') + '><input type="text" id="dc-metier" placeholder="Précisez votre métier" value="' + esc(prefill.metier_precision || '') + '"></div></div>' +
-      '<div class="ida-err-msg" id="dc-err"></div>' +
-      '<button type="button" class="ida-btn principal" id="dc-envoyer" style="width:100%;margin-top:4px;">Envoyer ma demande</button>' +
-      '</form>';
-    $('ida-dc-corps').innerHTML = html;
-    dcListeLiens(prefill.liens || []);
-    Array.prototype.forEach.call(document.getElementsByName('dc-reseaux'), function (b) { b.addEventListener('change', function () { $('dc-liens-bloc').hidden = document.querySelector('input[name="dc-reseaux"]:checked').value !== 'oui'; }); });
-    Array.prototype.forEach.call(document.getElementsByName('dc-journalisme'), function (b) { b.addEventListener('change', function () { $('dc-metier-bloc').hidden = document.querySelector('input[name="dc-journalisme"]:checked').value !== 'oui'; }); });
-    $('dc-lien-add').addEventListener('click', function () { dcAjouterLien(''); });
-    $('dc-envoyer').addEventListener('click', dcEnvoyer);
-  }
-  function dcEnvoyer() {
-    var themes = [];
-    document.querySelectorAll('[data-dc-theme]').forEach(function (c) { if (c.checked) themes.push(THEMES[Number(c.dataset.dcTheme)]); });
-    var objectif = $('dc-objectif').value.trim();
-    var autresReseaux = document.querySelector('input[name="dc-reseaux"]:checked').value === 'oui';
-    var liens = autresReseaux ? Array.prototype.map.call(document.querySelectorAll('#dc-liens-list input'), function (i) { return i.value.trim(); }).filter(Boolean) : [];
-    var metierJournalisme = document.querySelector('input[name="dc-journalisme"]:checked').value === 'oui';
-    var metierPrecision = metierJournalisme ? $('dc-metier').value.trim() : '';
-    var err = $('dc-err'); err.textContent = '';
-    if (!themes.length) { err.textContent = 'Choisissez au moins un thème.'; return; }
-    if (!objectif) { err.textContent = "L'objectif est requis."; return; }
-    if (autresReseaux && !liens.length) { err.textContent = 'Ajoutez au moins un lien, ou répondez Non.'; return; }
-    if (metierJournalisme && !metierPrecision) { err.textContent = 'Précisez votre métier.'; return; }
-    var btn = $('dc-envoyer'); btn.disabled = true; btn.textContent = 'Envoi…';
-    fetch('/api/ida/demande', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ themes: themes, objectif: objectif, autres_reseaux: autresReseaux, liens: liens, metier_journalisme: metierJournalisme, metier_precision: metierPrecision }) })
-      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Erreur.'); return j; }); })
-      .then(function () { toast('Demande envoyée ✓'); dcCharger(); })
-      .catch(function (e) { btn.disabled = false; btn.textContent = 'Envoyer ma demande'; err.textContent = e.message || "Erreur lors de l'envoi."; });
-  }
+  function dcEtat(msg, lien) { return '<div class="ida-dc-statut">' + esc(msg) + '</div>' + (lien || ''); }
   function dcCharger() {
-    $('ida-dc-corps').innerHTML = '<p class="ida-desc">Chargement…</p>';
-    if (!connecte) { $('ida-dc-corps').innerHTML = dcEtatConnexion(); return; }
-    if (['initiative', 'utilisateur'].indexOf(connecte.role) < 0) { $('ida-dc-corps').innerHTML = dcEtatRole(); return; }
-    fetch('/api/ida/demande', { credentials: 'same-origin' }).then(function (x) { return x.json(); })
+    var corps = $('ida-dc-corps');
+    corps.innerHTML = '<p class="ida-desc">Chargement…</p>';
+    if (!connecte) { corps.innerHTML = dcEtat("Connectez-vous pour publier sur Influenceur Diaspo'Actif.", '<a class="ida-btn principal" href="login.html">Se connecter</a>'); return; }
+    fetch('/api/ida/eligibilite', { credentials: 'same-origin' }).then(function (r) { return r.json(); })
       .then(function (r) {
-        if (!r.premium_actif) { $('ida-dc-corps').innerHTML = dcEtatPremium(); return; }
-        if (r.demande) {
-          $('ida-dc-corps').innerHTML = dcEtatDecision(r.demande);
-          var m = $('dc-modifier'); if (m) m.addEventListener('click', function () { dcFormulaire(r.demande); });
-          var n = $('dc-nouvelle'); if (n) n.addEventListener('click', function () { dcFormulaire(null); });
-          return;
-        }
-        dcFormulaire(null);
+        if (r.peut_publier) return dcFormulaire();
+        if (!r.role_admissible) { corps.innerHTML = dcEtat("Publier sur Influenceur Diaspo'Actif est réservé aux comptes Initiative et Collectivité Premium, ainsi qu'à l'administration."); return; }
+        corps.innerHTML = dcEtat("Publier est réservé aux comptes Premium, et votre abonnement n'est pas actif. Vos contenus déjà publiés restent visibles et vous pouvez toujours les supprimer, mais il faut un Premium actif pour en publier de nouveaux.", '<a class="ida-btn principal" href="mon-abonnement.html">Voir mon abonnement</a>');
       })
-      .catch(function () { $('ida-dc-corps').innerHTML = '<div class="ida-err-msg">Impossible de charger votre demande pour le moment.</div>'; });
+      .catch(function () { corps.innerHTML = '<div class="ida-err-msg">Impossible de vérifier votre accès pour le moment. Réessayez dans un instant.</div>'; });
   }
+
+  function reglesTexte(spec, type) {
+    var d = function (s) { return s >= 3600 ? (s / 3600).toLocaleString('fr-FR') + ' h' : Math.round(s / 60) + ' min'; };
+    return (type === 'podcast' ? 'Audio MP3, M4A ou WAV' : 'Vidéo MP4 ou MOV') + ' · de ' + d(spec.duree_min) + ' à ' + d(spec.duree_max) + ' · ' + Number(spec.taille_max_mo).toLocaleString('fr-FR') + ' Mo maximum' + (spec.cadre_recommande ? ' · cadre ' + spec.cadre_recommande + ' conseillé' : '');
+  }
+  function pbType() { var r = document.querySelector('input[name="pb-type"]:checked'); return r ? r.value : etat.type; }
+  function pbMajRegles() {
+    var type = pbType(), tp = TYPES[type], f = $('pb-fichier'), regles = $('pb-regles'), btn = $('pb-envoyer');
+    f.accept = tp.accept; f.value = ''; $('pb-diag').hidden = true;
+    regles.textContent = 'Chargement des règles…';
+    window.ReelsUpload.config(tp.usage).then(function (spec) {
+      if (pbType() !== type) return;
+      regles.textContent = reglesTexte(spec, type);
+      if (!spec.actif) { $('pb-err').textContent = "L'envoi de médias n'est pas encore activé sur la plateforme. Réessayez plus tard."; btn.disabled = true; }
+      else if (!pub.enCours) { $('pb-err').textContent = ''; btn.disabled = false; }
+    }).catch(function () { regles.textContent = ''; });
+  }
+  function dcFormulaire() {
+    var tp = T(), radio = function (v, lib) { return '<label><input type="radio" name="pb-type" value="' + v + '"' + (etat.type === v ? ' checked' : '') + '> ' + lib + '</label>'; };
+    var opts = function (liste) { return '<option value="">Choisir…</option>' + liste.map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + '</option>'; }).join(''); };
+    $('ida-dc-corps').innerHTML = '<form id="pb-form" novalidate><fieldset id="pb-champs" class="pb-champs">' +
+      '<div class="ida-field"><label class="ida-l">Type de contenu</label><div class="ida-oui-non">' + radio('video', 'Vidéo') + radio('podcast', 'Podcast audio') + '</div></div>' +
+      '<div class="ida-field"><label class="ida-l" for="pb-fichier">Fichier</label><input type="file" id="pb-fichier" accept="' + tp.accept + '"><small id="pb-regles"></small><div class="ida-dc-statut" id="pb-diag" hidden></div></div>' +
+      '<div class="ida-field"><label class="ida-l" for="pb-titre">Titre</label><input type="text" id="pb-titre" maxlength="200" autocomplete="off"></div>' +
+      '<div class="ida-field"><label class="ida-l" for="pb-desc">Description</label><textarea id="pb-desc" maxlength="3000" placeholder="De quoi parle ce contenu ?"></textarea></div>' +
+      '<div class="ida-field pb-duo"><div><label class="ida-l" for="pb-theme">Thème</label><select id="pb-theme">' + opts(THEMES) + '</select></div><div><label class="ida-l" for="pb-format">Format</label><select id="pb-format">' + opts(FORMATS) + '</select></div></div>' +
+      '<div class="ida-field"><label class="ida-l" for="pb-cover">Image de couverture <small style="display:inline;font-weight:400">(facultative)</small></label><div class="ida-upload-row"><div class="ida-upload-apercu" id="pb-cover-apercu">' + MIC + '</div><input type="file" id="pb-cover" accept="image/jpeg,image/png,image/webp,image/gif"></div></div>' +
+      '</fieldset><div class="ida-progress" id="pb-prog" hidden><i></i></div><div class="ida-desc" id="pb-statut" aria-live="polite" style="margin-top:8px"></div>' +
+      '<div class="ida-err-msg" id="pb-err"></div>' +
+      '<button type="button" class="ida-btn principal" id="pb-envoyer" style="width:100%;margin-top:12px;">Publier</button></form>';
+    Array.prototype.forEach.call(document.getElementsByName('pb-type'), function (r) { r.addEventListener('change', pbMajRegles); });
+    $('pb-fichier').addEventListener('change', function () {
+      var f = this.files[0], diag = $('pb-diag'); diag.hidden = true; if (!f) return;
+      window.ReelsUpload.inspecter(f, TYPES[pbType()].usage).then(function (d) {
+        var msg = d.ok ? (d.avertissements || []).join(' ') : d.erreur;
+        if (msg) { diag.textContent = msg; diag.style.color = d.ok ? '' : '#FCA5A5'; diag.hidden = false; }
+      }).catch(function (e) { diag.textContent = e.message || 'Fichier illisible.'; diag.style.color = '#FCA5A5'; diag.hidden = false; });
+    });
+    $('pb-cover').addEventListener('change', function () {
+      var f = this.files[0], a = $('pb-cover-apercu');
+      if (a.dataset.url) { URL.revokeObjectURL(a.dataset.url); a.dataset.url = ''; }
+      if (!f) { a.innerHTML = MIC; return; }
+      var u = URL.createObjectURL(f); a.dataset.url = u; a.innerHTML = '<img src="' + u + '" alt="">';
+    });
+    $('pb-envoyer').addEventListener('click', pbEnvoyer);
+    pbMajRegles();
+  }
+
+  function pbStatut(t) { $('pb-statut').textContent = t || ''; }
+  function pbProgres(p) { var b = $('pb-prog'); b.hidden = p == null; if (p != null) b.firstChild.style.width = p + '%'; }
+  function pbCouverture(f) {
+    var fd = new FormData(); fd.append('couverture', f);
+    return fetch('/api/upload/ida-couverture', { method: 'POST', credentials: 'same-origin', body: fd })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !j.url) throw new Error(j.error || "L'image de couverture n'a pas pu être envoyée."); return j.url; }); });
+  }
+  function pbPost(corps) {
+    return fetch('/api/ida/contenus', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(j.error || 'Publication impossible.'); e.status = r.status; throw e; } return j; }); });
+  }
+  function pbEnvoyer() {
+    var err = $('pb-err'), btn = $('pb-envoyer'), type = pbType(), tp = TYPES[type];
+    var fichier = $('pb-fichier').files[0], cover = $('pb-cover').files[0], titre = $('pb-titre').value.trim();
+    err.textContent = '';
+    if (!fichier) { err.textContent = 'Choisissez le fichier ' + (type === 'podcast' ? 'audio' : 'vidéo') + ' à publier.'; return; }
+    if (!titre) { err.textContent = 'Le titre est requis.'; return; }
+    var corps = { media_type: type, titre: titre, description: $('pb-desc').value.trim(), theme: $('pb-theme').value, format: $('pb-format').value, image_couverture: null };
+    var env = null, publie = false;
+    pub.enCours = true; pub.ctrl = window.AbortController ? new AbortController() : null;
+    btn.disabled = true; $('pb-champs').disabled = true; pbProgres(0);
+    Promise.resolve()
+      .then(function () { if (!cover) return null; pbStatut("Envoi de l'image de couverture…"); return pbCouverture(cover); })
+      .then(function (url) {
+        corps.image_couverture = url; pbStatut('Envoi du fichier… 0 %');
+        return window.ReelsUpload.envoyer(fichier, { usage: tp.usage, titre: titre, signal: pub.ctrl ? pub.ctrl.signal : undefined, onProgress: function (p) { pbStatut('Envoi du fichier… ' + p + ' %'); pbProgres(p); } });
+      })
+      .then(function (e) {
+        env = e; pbProgres(100); pbStatut('Traitement du fichier en cours : cela peut prendre quelques minutes, gardez cette fenêtre ouverte.');
+        return window.ReelsUpload.attendrePret(e.guid, e.jeton, { usage: tp.usage, delaiMax: 25 * 60 * 1000 });
+      })
+      .then(function () { pbStatut('Publication…'); corps.guid = env.guid; corps.jeton = env.jeton; return pbPost(corps); })
+      .then(function (j) {
+        publie = true; pub.enCours = false; $('ida-dc-bg').hidden = true; toast('Publié ✓');
+        etat.type = type; etat.vue = 'accueil'; etat.q = ''; etat.theme = ''; etat.themes = {}; $('ida-q').value = ''; etat.courant = j && j.id ? Number(j.id) : null;
+        majType(); dessinerThemes(); dessiner(); chargerType(type, true);
+      })
+      .catch(function (e) {
+        // Le fichier est déjà chez l'hébergeur : si le serveur a refusé la fiche, on le retire pour ne rien laisser traîner.
+        if (env && !publie && e && e.status) window.ReelsUpload.annuler(env.guid, env.jeton).catch(function () {});
+        var msg = e && e.message ? e.message : "L'envoi a échoué. Réessayez.";
+        if (/prend plus de temps que prévu/.test(msg)) msg = "Le traitement du fichier est plus long que prévu. Réessayez dans quelques minutes.";
+        err.textContent = msg; pbStatut(''); pbProgres(null); btn.disabled = false; $('pb-champs').disabled = false;
+      })
+      .then(function () { pub.enCours = false; pub.ctrl = null; });
+  }
+  window.addEventListener('beforeunload', function (e) { if (pub.enCours) { e.preventDefault(); e.returnValue = ''; } });
+
   document.addEventListener('click', function (e) {
     var t = e.target.closest ? e.target.closest('#ida-cta-btn, #ida-cta-btn2, #ida-dc-close, #ida-dc-bg') : null;
     if (!t) return;
@@ -594,12 +787,14 @@ html body.nd .ida .ida-champ input[type="search"]::-webkit-search-cancel-button 
     dcFermer();
   });
 
-  dessinerThemes(); dessiner();
+  if (APERCU_ON) $('ida-ex').hidden = false;
+  majType(); dessinerThemes(); dessiner();
   fetch('/api/auth/me', { credentials: 'same-origin' }).then(function (r) { return r.json(); })
     .then(function (d) {
       connecte = d && d.user ? d.user : null;
       var ok = !!(connecte && connecte.influenceur_disponible);
       $('ida').hidden = !ok; $('ida-ferme').hidden = ok;
+      if (ok) chargerType(etat.type);
       if (MENU.some(function (x) { return x.k === etat.vue && x.connexion; })) dessiner(); }).catch(function () { $('ida').hidden = true; $('ida-ferme').hidden = false; });
 })();
 </script>
