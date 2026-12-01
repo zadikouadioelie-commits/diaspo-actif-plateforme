@@ -250,6 +250,8 @@
         zoomEl.value = 100;
         fitCanvasToStage();
       };
+      /* Image illisible (HEIC d'iPhone, fichier abîmé…) : avant, le cadre restait vide et « Valider » enregistrait une image vide (2026-12-01). On prévient et on referme comme une annulation. */
+      img.onerror = () => { try { alert('Cette image n’a pas pu être lue (format non pris en charge, par exemple HEIC d’iPhone). Choisissez une photo JPEG ou PNG.'); } catch (e) {} cleanup(null); };
       img.src = URL.createObjectURL(file);
 
       window.addEventListener('resize', fitCanvasToStage);

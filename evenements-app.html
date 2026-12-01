@@ -895,7 +895,9 @@
         <div><label>Heure de début</label><input type="time" id="fl-heure-debut" value="09:00"></div>
         <div><label>Heure de fin</label><input type="time" id="fl-heure-fin"></div>
         <div><label>Origine (diaspora ciblée)</label><select id="fl-origine"><option value="">-- Origine --</option></select></div>
-        <div style="grid-column:1/-1;"><label>Adresse de l'événement <span style="color:#2563EB">*</span></label><input type="text" id="fl-adresse" placeholder="Adresse complète"></div>
+        <div style="grid-column:1/-1;"><label>Adresse de l'événement <span style="color:#2563EB">*</span> <span style="font-weight:400;color:var(--muted,#6b7280);">(ou le lien de visioconférence ci-dessous)</span></label><input type="text" id="fl-adresse" placeholder="Adresse complète"></div>
+        <!-- Événement en ligne (2026-12-01) : sans adresse, le lien de visioconférence suffit — comme sur le téléphone. -->
+        <div style="grid-column:1/-1;"><label>Lien de visioconférence <span style="font-weight:400;color:var(--muted,#6b7280);">(si l'événement est en ligne)</span></label><input type="text" id="fl-visio" inputmode="url" autocomplete="off" placeholder="https://…"></div>
         <div style="grid-column:1/-1;"><label>Public concerné</label><input type="text" id="fl-public" placeholder="Ex : Étudiants, Familles, Entrepreneurs…"></div>
         <!-- Lien « Plus d'informations » (2026-10-14, demande explicite) : facultatif, page externe (site de l'organisateur, billetterie, article…) ; le serveur ajoute https:// si besoin. -->
         <div style="grid-column:1/-1;"><label>🔗 Lien pour plus d'informations <span style="font-weight:400;color:var(--muted,#6b7280);">(facultatif)</span></label><input type="text" id="fl-lien-info" inputmode="url" autocomplete="off" placeholder="https://www.exemple.com/mon-evenement"></div>
@@ -2124,8 +2126,11 @@ document.addEventListener('load', e => {
 }, true);
 
 // Compression image via Canvas
+/* Une image que le navigateur ne sait pas lire (HEIC d'iPhone, fichier abîmé…) bloquait l'ajout SANS aucun message : la promesse ne se terminait jamais (2026-12-01).
+   Elle échoue maintenant avec une phrase claire, que chaque appelant affiche. */
+const MSG_IMAGE_ILLISIBLE = 'Cette image n’a pas pu être lue (format non pris en charge, par exemple HEIC d’iPhone). Choisissez une photo JPEG ou PNG, ou enregistrez-la d’abord dans l’un de ces formats.';
 function compressImage(file, maxW, maxH, quality) {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const img = new Image();
     const url = URL.createObjectURL(file);
     img.onload = () => {
@@ -2138,6 +2143,7 @@ function compressImage(file, maxW, maxH, quality) {
       URL.revokeObjectURL(url);
       resolve(canvas.toDataURL('image/jpeg', quality));
     };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(MSG_IMAGE_ILLISIBLE)); };
     img.src = url;
   });
 }
@@ -2227,7 +2233,7 @@ document.getElementById('e-logo-org').addEventListener('change', async function 
   if (file.size > 30*1024*1024) { alert('Image trop lourde (max 30 Mo).'); this.value = ''; return; }
   const recadree = await flashRecadrer(file, { shape: 'circle', aspect: 1, outW: 200, outH: 200 });
   if (!recadree) { this.value = ''; return; }
-  orgEditLogo = await compressImage(recadree, 200, 200, 0.85);
+  try { orgEditLogo = await compressImage(recadree, 200, 200, 0.85); } catch (e) { alert(e.message || MSG_IMAGE_ILLISIBLE); this.value = ''; return; }
   const p = document.getElementById('e-logo-org-preview'); p.src = orgEditLogo; p.style.display = '';
   document.getElementById('e-logo-org-retirer').style.display = '';
 });
@@ -2319,6 +2325,7 @@ function flashOuvrir() {
   document.getElementById('fl-heure-fin').value = '';
   document.getElementById('fl-origine').value = '';
   document.getElementById('fl-adresse').value = '';
+  document.getElementById('fl-visio').value = '';
   document.getElementById('fl-public').value = '';
   document.getElementById('fl-lien-info').value = '';
   document.getElementById('fl-visio').value = '';
@@ -2394,7 +2401,8 @@ async function flashHandlePhoto(inputId, previewId, setter) {
   if (file.size > 30*1024*1024) { alert('Image trop lourde (max 30 Mo).'); el.value = ''; return; }
   const recadree = await flashRecadrer(file, { shape: 'rect', aspect: 1000/700, outW: 1000, outH: 700 });
   if (!recadree) { el.value = ''; return; } // recadrage annulé par la personne
-  const b64 = await compressImage(recadree, 1000, 700, 0.8);
+  let b64;
+  try { b64 = await compressImage(recadree, 1000, 700, 0.8); } catch (e) { alert(e.message || MSG_IMAGE_ILLISIBLE); el.value = ''; return; }
   setter(b64);
   const prev = document.getElementById(previewId);
   prev.src = b64; prev.style.display = '';
@@ -2407,7 +2415,7 @@ document.getElementById('fl-logo').addEventListener('change', async function () 
   if (file.size > 30*1024*1024) { alert('Image trop lourde (max 30 Mo).'); this.value = ''; return; }
   const recadree = await flashRecadrer(file, { shape: 'circle', aspect: 1, outW: 200, outH: 200 });
   if (!recadree) { this.value = ''; return; }
-  flashLogo = await compressImage(recadree, 200, 200, 0.85);
+  try { flashLogo = await compressImage(recadree, 200, 200, 0.85); } catch (e) { alert(e.message || MSG_IMAGE_ILLISIBLE); this.value = ''; return; }
   const prev = document.getElementById('fl-logo-preview');
   prev.src = flashLogo; prev.style.display = '';
 });
@@ -2422,6 +2430,7 @@ function flashLireChamps() {
     heure_fin: document.getElementById('fl-heure-fin').value || null,
     origine: document.getElementById('fl-origine').value || null,
     lieu: document.getElementById('fl-adresse').value.trim(),
+    lien_visio: document.getElementById('fl-visio').value.trim(),
     public_concerne: document.getElementById('fl-public').value.trim() || null,
     lien_plus_info: document.getElementById('fl-lien-info').value.trim() || null,
     lien_visio: document.getElementById('fl-visio').value.trim() || null,
@@ -2438,8 +2447,13 @@ function flashLireChamps() {
 function flashVoirRecap() {
   const c = flashLireChamps();
   const err = document.getElementById('fl-err');
-  if (!c.titre || !c.date_evt || !c.lieu || !c.description) {
-    err.textContent = 'Titre, date, adresse et description sont requis.';
+  if (!c.titre || !c.date_evt || !(c.lieu || c.lien_visio) || !c.description) {
+    err.textContent = 'Titre, date, description et une adresse (ou un lien de visioconférence) sont requis.';
+    err.style.display = '';
+    return;
+  }
+  if (c.lien_visio && !/^https?:\/\/\S+$/i.test(c.lien_visio)) {
+    err.textContent = 'Le lien de visioconférence doit commencer par https://';
     err.style.display = '';
     return;
   }
@@ -2454,7 +2468,8 @@ function flashVoirRecap() {
     <div><strong>Titre :</strong> ${esc(c.titre)}</div>
     <div><strong>Forme :</strong> ${esc(typeLabel)}${c.domaine ? ` · <strong>Domaine :</strong> ${esc(c.domaine)}` : ''}</div>
     <div><strong>Date :</strong> ${esc(dateAffiche)}${c.heure_debut ? ' à '+esc(c.heure_debut) : ''}${c.heure_fin ? ' → '+esc(c.heure_fin) : ''}</div>
-    <div><strong>Adresse :</strong> ${esc(c.lieu)}</div>
+    ${c.lieu ? `<div><strong>Adresse :</strong> ${esc(c.lieu)}</div>` : ''}
+    ${c.lien_visio ? `<div><strong>Visioconférence :</strong> ${esc(c.lien_visio)}</div>` : ''}
     ${c.origine ? `<div><strong>Origine :</strong> ${esc(c.origine)}</div>` : ''}
     ${c.public_concerne ? `<div><strong>Public concerné :</strong> ${esc(c.public_concerne)}</div>` : ''}
     ${c.lien_plus_info ? `<div><strong>Lien d'information :</strong> ${esc(c.lien_plus_info)}</div>` : ''}
@@ -2486,7 +2501,8 @@ async function flashPublier() {
     const masquerBoutique = c.fl_visibilite === 'public';
     await api('POST', '/evenements', {
       titre: c.titre, date_evt: c.date_evt, heure_debut: c.heure_debut, heure_fin: c.heure_fin,
-      origine: c.origine, lieu: c.lieu, description: c.description, public_concerne: c.public_concerne,
+      origine: c.origine, lieu: c.lieu, lien_visio: c.lien_visio || null, description: c.description, public_concerne: c.public_concerne,
+      ...(c.lien_visio && !c.lieu ? { mode_participation: 'distanciel' } : {}),
       type_evt: c.type_evt, domaine: c.domaine, statut: 'ouvert', inscription_ouverte: false,
       appliquer_fiche_standard: false,
       visibilite, masquer_boutique: masquerBoutique,
@@ -2551,7 +2567,7 @@ async function traiterCouverture(file) {
   const c = cadreAffiche(await lireDimensions(file), coverFormat);
   const recadree = await flashRecadrer(file, { shape: 'rect', aspect: c.aspect, outW: c.outW, outH: c.outH });
   if (!recadree) return; // recadrage annulé par la personne
-  coverData = await compressImage(recadree, 1200, 1800, 0.82);
+  try { coverData = await compressImage(recadree, 1200, 1800, 0.82); } catch (e) { alert(e.message || MSG_IMAGE_ILLISIBLE); return; }
   majCoverUI();
 }
 document.getElementById('cover-file').addEventListener('change', async function () {
@@ -2599,7 +2615,8 @@ async function traiterPhotoGalerie(i, file) {
   const bar = document.getElementById('gallery-bar');
   document.getElementById('gallery-progress').style.display = '';
   bar.style.width = '30%';
-  const b64 = await compressImage(recadree, 1200, 1800, 0.8);
+  let b64;
+  try { b64 = await compressImage(recadree, 1200, 1800, 0.8); } catch (e) { document.getElementById('gallery-progress').style.display = 'none'; alert(e.message || MSG_IMAGE_ILLISIBLE); return; }
   galleryData[i] = b64;
   bar.style.width = '100%';
   setTimeout(() => document.getElementById('gallery-progress').style.display = 'none', 600);
@@ -3319,7 +3336,7 @@ function renderEventDetail(evt, isPreview) {
       </div>` : ''}
       ${evt.description ? `<div class="rich-content" style="margin:0 0 12px;">${renderRichText(evt.description)}</div>` : ''}
       ${evt.lien_plus_info ? `<a class="evt-lien-info" href="${esc(evt.lien_plus_info)}" target="_blank" rel="noopener noreferrer">🔗 Plus d'informations ↗</a>` : ''}
-      ${/^https?:///i.test(evt.lien_visio || '') ? `<a class="evt-lien-info" href="${esc(evt.lien_visio)}" target="_blank" rel="noopener noreferrer">🎥 Rejoindre en visioconférence ↗</a>` : ''}
+      ${/^https?:\/\//i.test(evt.lien_visio || '') ? `<a class="evt-lien-info" href="${esc(evt.lien_visio)}" target="_blank" rel="noopener noreferrer">🎥 Rejoindre en visioconférence ↗</a>` : ''}
       ${evt.whatsapp_lien ? `<a href="${esc(evt.whatsapp_lien)}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:10px;background:#F0FDF4;border:1px solid #BBF7D0;border-radius:8px;padding:10px 12px;margin-bottom:12px;text-decoration:none;">
         <svg width="26" height="26" viewBox="0 0 32 32" style="flex-shrink:0;" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#25D366"/><path fill="#fff" d="M23.47 8.52A10.6 10.6 0 0 0 16.02 5.4c-5.86 0-10.62 4.76-10.62 10.62 0 1.87.49 3.7 1.42 5.31L5.3 26.6l5.4-1.42a10.6 10.6 0 0 0 5.31 1.35h.01c5.86 0 10.62-4.76 10.62-10.62 0-2.84-1.1-5.5-3.17-7.39Zm-7.45 16.34h-.01a8.8 8.8 0 0 1-4.5-1.23l-.32-.19-3.35.88.89-3.26-.21-.34a8.79 8.79 0 0 1-1.35-4.7c0-4.86 3.96-8.82 8.83-8.82 2.36 0 4.57.92 6.24 2.6a8.75 8.75 0 0 1 2.58 6.23c0 4.86-3.96 8.83-8.8 8.83Zm4.83-6.61c-.26-.13-1.57-.78-1.82-.86-.24-.09-.42-.13-.6.13-.18.26-.68.86-.84 1.04-.15.18-.31.2-.57.07-.26-.13-1.1-.4-2.1-1.29-.78-.69-1.3-1.55-1.46-1.81-.15-.26-.02-.4.11-.53.12-.12.26-.31.39-.47.13-.15.17-.26.26-.44.09-.18.04-.33-.02-.46-.07-.13-.6-1.44-.82-1.98-.22-.51-.44-.44-.6-.45h-.51c-.18 0-.46.07-.7.33-.24.26-.92.9-.92 2.19s.94 2.54 1.08 2.72c.13.18 1.85 2.83 4.49 3.97.63.27 1.12.43 1.5.55.63.2 1.2.17 1.66.1.5-.08 1.57-.64 1.79-1.26.22-.62.22-1.15.16-1.26-.07-.12-.24-.19-.5-.32Z"/></svg>
         <strong style="font-size:13px;color:#166534;">Rejoindre la chaîne WhatsApp de l'événement</strong>
