@@ -185,7 +185,11 @@
         var b = document.createElement('button'); b.type = 'button'; b.className = 'pa-reel'; b.setAttribute('role', 'listitem');
         var titre = String(it.titre || it.extrait || 'Reel').slice(0, 80);
         b.setAttribute('aria-label', 'Voir le Reel de ' + (it.auteur_nom || 'la communauté') + ' : ' + titre);
-        var vignette = urlOk(m.poster) ? '<img src="' + esc(m.poster) + '" alt="" loading="lazy" referrerpolicy="no-referrer">'
+        /* "no-referrer" casse le chargement : la zone de diffusion Bunny Stream (vz-….b-cdn.net, miniatures des Reels)
+           refuse les requêtes sans en-tête Referer (anti-hotlink), contrairement à la zone de stockage classique
+           (diaspoactif-media.b-cdn.net, avatars/logos) — d'où les cadres gris vides, confirmé en testant les deux
+           réglages en conditions réelles. "origin" n'envoie que le domaine, pas le chemin : passe la vérification. */
+        var vignette = urlOk(m.poster) ? '<img src="' + esc(m.poster) + '" alt="" loading="lazy" referrerpolicy="origin">'
           : (urlOk(m.url) ? '<video src="' + esc(m.url) + '#t=0.5" muted playsinline preload="metadata"></video>' : '');
         var av = urlOk(it.auteur_photo) ? '<img src="' + esc(it.auteur_photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : esc(initiales(it.auteur_nom));
         b.innerHTML = vignette + '<span class="pa-ombre"></span><span class="pa-lire" aria-hidden="true">▶</span>'
