@@ -2123,15 +2123,50 @@ const Posts = {
   },
 
   /* ── Partager ── */
+  /* Partager (2026-12-01, demande explicite : « propose WhatsApp ici directement »). Téléphone/tablette : feuille de partage native (WhatsApp y figure).
+     Ordinateur : petite fenêtre avec le lien, « Copier » et « Envoyer sur WhatsApp » (wa.me, lien SEUL : du texte devant empêcherait WhatsApp de déplier la
+     carte d'aperçu). &r= rend le lien unique à chaque partage : WhatsApp garde pour toujours un aperçu raté par adresse exacte. */
   share(postId) {
-    const url = `${location.origin}/fil-actualite.html?post=${postId}`;
-    if (navigator.share) {
+    const url = `${location.origin}/fil-actualite.html?post=${postId}&r=${Date.now().toString(36)}`;
+    if (navigator.share && window.matchMedia && matchMedia('(pointer:coarse)').matches) {
       navigator.share({ title: 'Diaspo\'Actif', url }).catch(()=>{});
-    } else {
-      navigator.clipboard.writeText(url).then(() => {
-        if (typeof showToast === 'function') showToast('Lien copié !', 'success');
-      });
+      return;
     }
+    this.openShareModal(url);
+  },
+
+  openShareModal(url) {
+    const ancien = document.getElementById('posts-share-modal'); if (ancien) ancien.remove();
+    const modal = document.createElement('div');
+    modal.id = 'posts-share-modal';
+    modal.className = 'posts-modal-overlay';
+    modal.style.display = 'flex';
+    modal.innerHTML = `
+<div class="posts-modal-box" style="max-width:380px;">
+  <div class="posts-modal-header">
+    <h2 class="posts-modal-title">📤 Partager cette publication</h2>
+    <button type="button" class="posts-modal-close" aria-label="Fermer" id="posts-share-close">✕</button>
+  </div>
+  <div class="posts-modal-body">
+    <div style="display:flex;gap:8px;">
+      <input type="text" class="posts-input" id="posts-share-url" readonly style="flex:1;min-width:0;">
+      <button type="button" class="posts-btn-secondary" id="posts-share-copy" style="white-space:nowrap;">🔗 Copier</button>
+    </div>
+    <button type="button" id="posts-share-wa" style="width:100%;margin-top:12px;height:42px;border:0;border-radius:12px;background:#25D366;color:#fff;font-size:14px;font-weight:700;cursor:pointer;">💬 Envoyer sur WhatsApp</button>
+  </div>
+</div>`;
+    const fermer = () => { modal.remove(); document.body.style.overflow = ''; };
+    modal.addEventListener('click', e => { if (e.target === modal) fermer(); });
+    document.body.appendChild(modal);
+    const champ = modal.querySelector('#posts-share-url'); champ.value = url;
+    modal.querySelector('#posts-share-close').addEventListener('click', fermer);
+    champ.addEventListener('click', () => champ.select());
+    modal.querySelector('#posts-share-copy').addEventListener('click', function () {
+      const ok = () => { this.textContent = '✅ Copié'; setTimeout(() => { this.textContent = '🔗 Copier'; }, 2000); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, () => champ.select());
+      else champ.select();
+    });
+    modal.querySelector('#posts-share-wa').addEventListener('click', () => { window.open('https://wa.me/?text=' + encodeURIComponent(url), '_blank', 'noopener'); });
   },
 
   copyLink(postId) {
