@@ -4199,7 +4199,9 @@ async function initRelaisDiasporaWidget(me, api) {
               <div style="flex:1;min-width:0;">
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
                   <strong style="font-size:14px;">${escH(e.titre)}</strong>
-                  <span style="font-size:11px;padding:2px 8px;border-radius:20px;background:#dcfce7;color:#166534;" title="Créé depuis le module « Mobiliser la diaspora »">🌍 En ligne</span>
+                  ${e.statut === 'brouillon'
+                    ? `<span style="font-size:11px;padding:2px 8px;border-radius:20px;background:#fef9c3;color:#92400e;font-weight:700;" title="Cet événement n'est pas encore visible du public : cliquez sur « Publier »">🟡 Brouillon — non publié</span>`
+                    : `<span style="font-size:11px;padding:2px 8px;border-radius:20px;background:#dcfce7;color:#166534;" title="Créé depuis le module « Mobiliser la diaspora »">🌍 En ligne</span>`}
                   ${badgeTrophee}
                   ${INIT_TARIF_BADGE[e.statut_tarif] || ''}
                 </div>
@@ -4214,6 +4216,7 @@ async function initRelaisDiasporaWidget(me, api) {
               </div>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
+              ${e.statut === 'brouillon' ? `<button class="btn btn-sm btn-orange" onclick="initPublierEvenementNatif(${e.id}, this)" title="Rendre cet événement visible du public">🟢 Publier</button>` : ''}
               <a class="btn btn-sm btn-outline" style="text-decoration:none;" href="evenements.html#evt-${e.id}" title="Voir, modifier, publier ou lier une fiche">✏️ Modifier</a>
               <a class="btn btn-sm btn-outline" style="text-decoration:none;" href="evenements.html#evt-${e.id}" title="Voir la fiche complète">👁 Voir</a>
               <button class="btn btn-sm btn-outline" style="color:#dc2626;border-color:#dc2626;" onclick="initDeleteEvenementNatif(${e.id})">🗑 Supprimer</button>
@@ -4251,6 +4254,19 @@ async function initRelaisDiasporaWidget(me, api) {
             <button class="btn btn-orange" onclick="allerCreerEvenement()">＋ Créer mon premier événement</button>
           </div>` : filtreBar + (cartesEvents.join('') + cartesNatives.join('') || '<div class="card" style="text-align:center;padding:30px;color:var(--muted);">Aucun événement pour ce filtre.</div>')}`;
   }
+  /* Publier un événement natif resté en brouillon (2026-12-01, demande du titulaire : le compte Move to Learn ne trouvait pas comment publier « Et si on apprenait… »).
+     La carte affichait « En ligne » même pour un brouillon et n'offrait aucun bouton de publication. PATCH /publier ne touche QUE le statut. */
+  window.initPublierEvenementNatif = async function(id, btn) {
+    if (btn) { btn.disabled = true; btn.textContent = 'Publication…'; }
+    try {
+      await api('PATCH', '/evenements/' + id + '/publier');
+      if (typeof notify === 'function') notify('Événement publié : il est maintenant visible du public.', 'success');
+      renderInitEvenements();
+    } catch (e) {
+      if (btn) { btn.disabled = false; btn.textContent = '🟢 Publier'; }
+      alert('Publication impossible : ' + (e.message || 'erreur inconnue'));
+    }
+  };
   window.initDeleteEvenementNatif = async function(id) {
     if(!confirm('Supprimer définitivement cet événement ?\n\nCette action est irréversible.')) return;
     try { await api('DELETE','/evenements/'+id); renderInitEvenements(); }

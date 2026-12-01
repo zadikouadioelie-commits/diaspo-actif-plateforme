@@ -1953,6 +1953,9 @@ function renderModalLiaison() {
         <div style="padding:12px 14px;">
           <div style="font-weight:700; font-size:13px; margin-bottom:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escH(e.titre)}</div>
           <div style="font-size:11px; color:oklch(0.55 0.006 30); margin-bottom:10px;">📅 ${escH(e.date_evt || 'Date à définir')}${e.ville ? ' · 📍 ' + escH(e.ville) : ''}</div>
+          ${e.statut === 'brouillon' ? `
+          <div style="font-size:11.5px; font-weight:700; color:#92400E; background:#FEF9C3; border:1px solid #FDE68A; border-radius:8px; padding:6px 8px; margin-bottom:8px;">🟡 Brouillon — pas encore visible du public</div>
+          <button type="button" data-action="publierEvenementImmediat" data-id="${e.id}" style="width:100%; background:#8B12D6; border:none; color:#fff; font-size:11.5px; font-weight:700; padding:8px; border-radius:8px; cursor:pointer; margin-bottom:8px;">🚀 Publier cet événement</button>` : ''}
           ${lie ? `
           <div style="font-size:11.5px; font-weight:700; color:#15803D; margin-bottom:6px;">✅ Lié à cette fiche</div>
           <button data-action="toggleLiaisonEvenementModal" data-evt-id="${e.id}" data-evt-titre="${escH(e.titre)}" title="Retire le lien : le bouton « S'inscrire » de cet événement reprend le parcours classique" style="width:100%; background:#fff; border:1.5px solid #DC2626; color:#DC2626; font-size:11.5px; font-weight:700; padding:8px; border-radius:8px; cursor:pointer;">⛓ Délier cet événement</button>`
