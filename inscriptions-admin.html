@@ -311,7 +311,24 @@ let IA_STAGED_PHOTO_COUVERTURE = null;
 let IA_STAGED_MEDIA = null;
 let IA_STAGED_CANDIDATURE_DOC = null;
 
-function ia_toast(msg, ok) { if (typeof showToast === 'function') return showToast(msg, ok ? 'success' : 'error'); alert(msg); }
+/* Bulle d'information dans la page (2026-12-01) : showToast n'existe pas sur cette page, et l'ancien alert() est bloqué en silence dans l'appli installée sur iPhone (WebKit « standalone ») :
+   le message « événement publié automatiquement » n'aurait jamais été vu. */
+function ia_toast(msg, ok) {
+  if (typeof showToast === 'function') return showToast(msg, ok ? 'success' : 'error');
+  try {
+    let zone = document.getElementById('ia-toast-zone');
+    if (!zone) {
+      zone = document.createElement('div'); zone.id = 'ia-toast-zone'; zone.setAttribute('role', 'status'); zone.setAttribute('aria-live', 'polite');
+      zone.style.cssText = 'position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:100000;display:flex;flex-direction:column;gap:8px;width:min(92vw,520px);pointer-events:none;';
+      document.body.appendChild(zone);
+    }
+    const t = document.createElement('div');
+    t.textContent = msg;
+    t.style.cssText = 'padding:12px 16px;border-radius:12px;font-size:13.5px;line-height:1.45;font-weight:600;color:#fff;box-shadow:0 10px 30px -10px rgba(0,0,0,.45);pointer-events:auto;background:' + (ok ? '#166534' : '#B91C1C') + ';';
+    zone.appendChild(t);
+    setTimeout(() => { t.style.transition = 'opacity .3s'; t.style.opacity = '0'; setTimeout(() => t.remove(), 350); }, ok ? 6000 : 9000);
+  } catch (e) { alert(msg); }
+}
 /* Choix Gratuit/Payant sans confirm() natif (2026-09-22, demande explicite) — l'ancien
    `confirm('... OK = Gratuit, Annuler = Payant')` forçait à retenir une correspondance
    arbitraire entre les boutons OK/Annuler du navigateur et le sens réel du choix, jamais
@@ -1120,19 +1137,38 @@ function iaMessagePublication(rep, base) {
   if (!pub.length) return base;
   return base + ' ' + (pub.length === 1 ? `L'événement « ${pub[0].titre} » est publié automatiquement : il est maintenant visible du public.` : `${pub.length} événements sont publiés automatiquement : ils sont maintenant visibles du public.`);
 }
+/* Événement en attente de liaison pour une fiche en cours de création (mémorisé dans ce navigateur : survit à « Enregistrer en brouillon et quitter » puis à la reprise). */
+function iaEvtAttenteMemoriser(ficheId, evenementId, titre) {
+  try { localStorage.setItem('ia_evt_attente_' + ficheId, JSON.stringify({ id: Number(evenementId), titre: String(titre || '') })); } catch (e) {}
+}
+function iaEvtAttente(ficheId) {
+  try { const v = JSON.parse(localStorage.getItem('ia_evt_attente_' + ficheId) || 'null'); return v && v.id > 0 ? v : null; } catch (e) { return null; }
+}
+function iaEvtAttenteOublier(ficheId) { try { localStorage.removeItem('ia_evt_attente_' + ficheId); } catch (e) {} }
+/* Fin de l'assistant : lie la fiche à l'événement mémorisé ; le serveur publie alors l'événement brouillon (et la fiche). Retourne true si rien ne reste à faire. */
+async function iaFinaliserLiaisonEvenement(ficheId) {
+  const att = iaEvtAttente(ficheId);
+  if (!att) return true;
+  try {
+    const rep = await api('PUT', '/insc/fiches/' + ficheId, { evenement_ids: [att.id] });
+    iaEvtAttenteOublier(ficheId);
+    ia_toast(iaMessagePublication(rep, 'Fiche terminée et liée à votre événement.'), true);
+    await iaChargerFiche(ficheId);
+    return true;
+  } catch (e) {
+    ia_toast("La fiche est prête, mais l'événement n'a pas pu être lié : " + e.message + ' Utilisez « Lier à un événement » pour réessayer.', false);
+    return false;
+  }
+}
 async function iaConfirmerCreerFiche() {
   const nom = (document.getElementById('ia-creer-fiche-nom')?.value || '').trim();
   if (!nom) { ia_toast('Donnez un nom à la fiche.', false); return; }
   try {
     const { fiche } = await api('POST', '/insc/fiches', { nom });
-    /* Liaison par PUT (et non à la création) : seul ce chemin règle aussi le bouton « S'inscrire » de l'événement (lien_inscription), comme « Lier à un événement ». */
-    if (state.modalCreerFicheEvenementId) {
-      try {
-        const rep = await api('PUT', '/insc/fiches/' + fiche.id, { evenement_ids: [state.modalCreerFicheEvenementId] });
-        /* Publication automatique (2026-12-01) : l'événement lié sort du brouillon tout seul. */
-        ia_toast(iaMessagePublication(rep, 'Fiche créée et liée à votre événement.'), true);
-      } catch (e2) { ia_toast("Fiche créée, mais l'événement n'a pas pu être lié : " + e2.message, false); }
-    }
+    /* Liaison reportée à la FIN de l'assistant (2026-12-01, demande explicite : « une fois que la fiche est terminée, la liaison se fait automatiquement et l'événement est publié »).
+       Lier dès la création publiait un événement dont la fiche était encore vide (et sautait les étapes de création). L'événement à lier est mémorisé ici, puis
+       iaFinaliserLiaisonEvenement() fait la liaison (PUT, seul chemin qui règle aussi le bouton « S'inscrire ») et la publication au clic sur « Terminer la création ». */
+    if (state.modalCreerFicheEvenementId) iaEvtAttenteMemoriser(fiche.id, state.modalCreerFicheEvenementId, nom);
     state.modalCreerFicheEvenementId = null;
     state.modalCreerFicheOuvert = false;
     state.selectedFicheId = fiche.id; state.view = 'detail'; state.activeTab = 'overview';
@@ -1612,8 +1648,11 @@ function renderWizardFooter() {
   const idx = IA_CREATION_STEPS.indexOf(state.activeTab);
   if (idx === -1) return '';
   const derniereEtape = idx === IA_CREATION_STEPS.length - 1;
+  const att = state.selectedFicheId ? iaEvtAttente(state.selectedFicheId) : null;
+  const noteLiaison = att ? `<div style="flex-basis:100%; font-size:12.5px; padding:9px 12px; border-radius:8px; background:oklch(0.95 0.03 258); color:oklch(0.32 0.09 258);">🔗 ${derniereEtape ? 'En cliquant sur « Terminer la création »' : 'À la fin de la création'}, cette fiche sera reliée à l'événement « ${escH(att.titre)} » et celui-ci sera <b>publié automatiquement</b>.</div>` : '';
   return `
     <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:24px; padding-top:20px; border-top:1px solid oklch(0.9 0.004 30); flex-wrap:wrap;">
+      ${noteLiaison}
       <button style="background:#fff; border:1px solid oklch(0.8 0.006 30); color:oklch(0.35 0.006 30); font-size:13px; font-weight:600; padding:10px 18px; border-radius:8px; cursor:pointer;" data-action="icQuitterBrouillon">📄 Enregistrer en brouillon et quitter</button>
       <button style="background:oklch(0.32 0.09 258); border:none; color:#fff; font-size:13px; font-weight:700; padding:10px 22px; border-radius:8px; cursor:pointer;" data-action="icSuivant">${derniereEtape ? 'Terminer la création →' : 'Suivant →'}</button>
     </div>`;
@@ -1956,7 +1995,7 @@ function renderModalCreerFiche() {
           <h3 style="margin:0; font-size:17px;">+ Créer une fiche d'inscription</h3>
           <button data-action="fermerModalCreerFiche" style="background:none; border:none; font-size:20px; cursor:pointer; color:oklch(0.55 0.006 30); flex-shrink:0;">✕</button>
         </div>
-        ${state.modalCreerFicheEvenementId ? '<div style="font-size:12px; margin-bottom:12px; padding:8px 10px; border-radius:8px; background:oklch(0.95 0.03 258); color:oklch(0.32 0.09 258);">🔗 Cette fiche sera reliée automatiquement à l\'événement que vous venez d\'enregistrer.</div>' : ''}
+        ${state.modalCreerFicheEvenementId ? '<div style="font-size:12px; margin-bottom:12px; padding:8px 10px; border-radius:8px; background:oklch(0.95 0.03 258); color:oklch(0.32 0.09 258);">🔗 Quand vous aurez terminé cette fiche, elle sera reliée automatiquement à l\'événement que vous venez d\'enregistrer, et celui-ci sera publié.</div>' : ''}
         <label style="font-size:12.5px; font-weight:700; display:block; margin-bottom:6px;">Nom de la fiche</label>
         <input id="ia-creer-fiche-nom" type="text" value="${escH(state.modalCreerFicheNom)}" placeholder="ex. Journée portes ouvertes 2027" style="width:100%; height:42px; border:1px solid oklch(0.8 0.006 30); border-radius:10px; padding:0 12px; font-size:13.5px; box-sizing:border-box; margin-bottom:16px;">
         <button data-action="confirmerCreerFiche" style="width:100%; background:oklch(0.32 0.09 258); border:none; color:#fff; font-size:13.5px; font-weight:700; padding:11px 14px; border-radius:24px; cursor:pointer;">Créer</button>
@@ -3652,7 +3691,11 @@ const actions = {
     }
     const idx = IA_CREATION_STEPS.indexOf(state.activeTab);
     if (idx < IA_CREATION_STEPS.length - 1) state.activeTab = IA_CREATION_STEPS[idx + 1];
-    else state.icTransitionVisible = true;
+    else {
+      /* Dernière étape terminée : liaison + publication automatiques de l'événement en attente (voir iaFinaliserLiaisonEvenement). */
+      if (state.selectedFicheId) await iaFinaliserLiaisonEvenement(state.selectedFicheId);
+      state.icTransitionVisible = true;
+    }
   },
   async icQuitterBrouillon() {
     if (state.activeTab === 'overview' && state.editionInfosOuverte) {
