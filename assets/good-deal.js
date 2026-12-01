@@ -523,11 +523,16 @@
       var err = f.querySelector('#gdp-err'); err.textContent = '';
       fichiers.forEach(function (fi) {
         if (!/^image\//.test(fi.type)) { err.textContent = 'Seules les images sont acceptées.'; return; }
-        if (fi.size > 10 * 1024 * 1024) { err.textContent = 'Une photo dépasse 10 Mo.'; return; }
+        if (fi.size > 30 * 1024 * 1024) { err.textContent = 'Une photo dépasse 30 Mo.'; return; }
         enCours++; dessinerPhotos();
-        var fd = new FormData(); fd.append('file', fi);
-        fetch('/api/upload/post', { method: 'POST', body: fd, credentials: 'same-origin' })
-          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || !d.url) throw new Error(d.error || 'Envoi de la photo impossible.'); return d.url; }); })
+        /* Une photo d'appareil pèse 4 à 12 Mo : au-delà de 4,5 Mo l'hébergeur refuse l'envoi (413). On la réduit donc avant. */
+        var reduite = typeof window.reduirePourEnvoi === 'function' ? window.reduirePourEnvoi(fi) : Promise.resolve(fi);
+        reduite.then(function (fic) {
+          if (fic.size > 4 * 1024 * 1024) throw new Error('Cette photo est trop lourde pour être envoyée. Choisissez-en une plus légère ou recadrée.');
+          var fd = new FormData(); fd.append('file', fic);
+          return fetch('/api/upload/post', { method: 'POST', body: fd, credentials: 'same-origin' });
+        })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || !d.url) throw new Error(d.error || (r.status === 413 || r.status === 504 ? 'La photo n’a pas pu être envoyée (trop lourde). Réessayez avec une photo plus légère.' : 'Envoi de la photo impossible.')); return d.url; }); })
           .then(function (u) { photos.push(u); })
           .catch(function (er) { err.textContent = er.message; })
           .then(function () { enCours--; dessinerPhotos(); });

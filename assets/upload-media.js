@@ -102,6 +102,24 @@ async function compressIfImage(file, maxW = 1600, maxH = 1600, quality = 0.85) {
 }
 
 /**
+ * Réduit une photo jusqu'à ce qu'elle tienne dans l'envoi (4 Mo par défaut : l'hébergeur refuse au-delà de 4,5 Mo, code 413).
+ * Essaie des réductions de plus en plus fortes ; un GIF léger reste tel quel (animation conservée) ; PDF/SVG inchangés.
+ * Le fichier d'origine peut être aussi lourd qu'il veut (jusqu'à ~30 Mo) : seul le résultat compte.
+ * @returns {Promise<File>} le fichier réduit, ou le plus petit obtenu (l'appelant refuse s'il dépasse encore).
+ */
+async function reduirePourEnvoi(file, maxOctets = 4 * 1024 * 1024) {
+  if (!file || !file.type || !file.type.startsWith('image/') || file.type === 'image/svg+xml') return file;
+  if (file.type === 'image/gif' && file.size <= maxOctets) return file;
+  let f = file;
+  for (const [cote, qualite] of [[1600, 0.85], [1400, 0.75], [1200, 0.65], [1000, 0.55]]) {
+    f = await compressIfImage(file, cote, cote, qualite);
+    if (f.size <= maxOctets) return f;
+  }
+  return f;
+}
+window.reduirePourEnvoi = reduirePourEnvoi;
+
+/**
  * Ouvre un sélecteur de fichier image et retourne l'URL uploadée
  * @param {'avatar'|'banner'|'logo'|'post'} type
  * @param {{ maxW, maxH, quality, maxMo }} options

@@ -1488,7 +1488,8 @@ const Posts = {
       /* Une photo d'appareil pèse souvent 4 à 12 Mo : au-delà de 4,5 Mo l'hébergeur refuse l'envoi (413) avant même
          d'atteindre le serveur. On la réduit donc ici (1600 px, JPEG) ; un GIF léger reste tel quel pour garder son animation. */
       let aEnvoyer = file;
-      if (type === 'image' && !(file.type === 'image/gif' && file.size <= 4 * 1024 * 1024) && typeof compressIfImage === 'function') aEnvoyer = await compressIfImage(file, 1600, 1600, 0.85);
+      if (type === 'image' && typeof reduirePourEnvoi === 'function') aEnvoyer = await reduirePourEnvoi(file);
+      else if (type === 'image' && !(file.type === 'image/gif' && file.size <= 4 * 1024 * 1024) && typeof compressIfImage === 'function') aEnvoyer = await compressIfImage(file, 1600, 1600, 0.85);
       if (type === 'image' && aEnvoyer.size > 4 * 1024 * 1024) throw new Error('Cette photo est trop lourde pour être envoyée. Choisissez-en une plus légère ou recadrée.');
       const fd = new FormData();
       fd.append(fieldNames[type] || 'file', aEnvoyer);

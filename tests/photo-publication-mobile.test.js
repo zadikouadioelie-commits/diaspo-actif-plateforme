@@ -67,3 +67,39 @@ test('PR2 « Publier » : photo encore trop lourde refusée en clair, refus 413/
   assert.ok(rapide.includes('(413|504)'), 'refus 413/504 non expliqué');
   assert.match(rapide, /f\.size > 30 \* 1024 \* 1024\) \{ erreur\('Photo trop lourde \(30 Mo au plus\)/);
 });
+
+/* ── Réduction progressive partagée (assets/upload-media.js) + Good Deal + serveur (2026-11-30, ONG Compassion du Christ) ── */
+const media = fs.readFileSync(path.join(__dirname, '..', 'assets', 'upload-media.js'), 'utf8');
+const gd = fs.readFileSync(path.join(__dirname, '..', 'assets', 'good-deal.js'), 'utf8');
+const serveur = fs.readFileSync(path.join(__dirname, '..', 'server', 'index.js'), 'utf8');
+
+test('PG1 reduirePourEnvoi essaie plusieurs réductions de plus en plus fortes et laisse un petit GIF intact', () => {
+  assert.match(media, /async function reduirePourEnvoi\(file, maxOctets = 4 \* 1024 \* 1024\)/);
+  assert.match(media, /\[\[1600, 0\.85\], \[1400, 0\.75\], \[1200, 0\.65\], \[1000, 0\.55\]\]/);
+  assert.match(media, /image\/gif' && file\.size <= maxOctets\) return file/);
+});
+
+test('PG2 les trois formulaires de publication utilisent la réduction progressive (repli sur compressIfImage)', () => {
+  assert.match(bloc, /await reduirePourEnvoi\(photoFile\)/);
+  assert.match(blocPosts, /await reduirePourEnvoi\(file\)/);
+  assert.match(rapide, /await reduirePourEnvoi\(f\)/);
+});
+
+test('PG3 image de couverture d\'un article : plafond brut de 30 Mo (plus 10 Mo)', () => {
+  assert.match(rapide, /f\.size > 30 \* 1024 \* 1024\) \{ erreur\('Image trop lourde \(30 Mo au plus\)/);
+  assert.ok(!/10 \* 1024 \* 1024/.test(rapide), 'plafond de 10 Mo resté');
+});
+
+test('PG4 Good Deal : les photos sont réduites avant l\'envoi (elles partaient brutes, 413 au-delà de 4,5 Mo), plafond brut 30 Mo', () => {
+  assert.match(gd, /fi\.size > 30 \* 1024 \* 1024/);
+  assert.match(gd, /window\.reduirePourEnvoi\(fi\)/);
+  assert.match(gd, /fd\.append\('file', fic\)/);
+  assert.ok(!/fd\.append\('file', fi\)/.test(gd), 'photo brute envoyée');
+  const page = fs.readFileSync(path.join(__dirname, '..', 'good-deal-app.html'), 'utf8');
+  assert.match(page, /upload-media\.js[^>]*><\/script>\s*<script src="assets\/good-deal\.js/);
+});
+
+test('PG5 serveur : /api/upload/post accepte jusqu\'à 30 Mo en entrée (il recompresse lui-même)', () => {
+  const b = serveur.slice(serveur.indexOf('route("POST", "/api/upload/post"'), serveur.indexOf('route("POST", "/api/upload/produit"'));
+  assert.match(b, /file\.buffer\.length > 30 \* 1024 \* 1024/);
+});

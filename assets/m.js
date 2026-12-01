@@ -839,7 +839,8 @@
           /* Une photo de téléphone pèse souvent 4 à 12 Mo : au-delà de 4,5 Mo l'hébergeur refuse l'envoi avant même d'atteindre le serveur
              (la photo s'affichait pourtant dans l'aperçu). On la réduit donc ici (1600 px, JPEG) comme les autres envois du téléphone ; un GIF léger reste tel quel. */
           let aEnvoyer = photoFile;
-          if (!(photoFile.type === 'image/gif' && photoFile.size <= 4 * 1024 * 1024) && typeof compressIfImage === 'function') aEnvoyer = await compressIfImage(photoFile, 1600, 1600, 0.85);
+          if (typeof reduirePourEnvoi === 'function') aEnvoyer = await reduirePourEnvoi(photoFile);
+          else if (!(photoFile.type === 'image/gif' && photoFile.size <= 4 * 1024 * 1024) && typeof compressIfImage === 'function') aEnvoyer = await compressIfImage(photoFile, 1600, 1600, 0.85);
           if (aEnvoyer.size > 4 * 1024 * 1024) throw new Error('Cette photo est trop lourde pour être envoyée. Choisissez-en une plus légère ou recadrée.');
           mediaUrl = await uploadMedia(aEnvoyer, 'post');
         }

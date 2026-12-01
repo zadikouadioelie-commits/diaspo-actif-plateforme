@@ -64,7 +64,8 @@
      s'affichait dans l'aperçu mais la publication échouait). On la réduit donc ici (1600 px, JPEG), un petit GIF reste tel quel. */
   async function alleger(fichier) {
     let f = fichier;
-    if (!(f.type === 'image/gif' && f.size <= 4 * 1024 * 1024) && typeof compressIfImage === 'function') f = await compressIfImage(f, 1600, 1600, 0.85);
+    if (typeof reduirePourEnvoi === 'function') f = await reduirePourEnvoi(f);
+    else if (!(f.type === 'image/gif' && f.size <= 4 * 1024 * 1024) && typeof compressIfImage === 'function') f = await compressIfImage(f, 1600, 1600, 0.85);
     if (f.size > 4 * 1024 * 1024) throw new Error('Cette photo est trop lourde pour être envoyée. Choisissez-en une plus légère ou recadrée.');
     return f;
   }
@@ -161,7 +162,7 @@
     $('#pr-titre').oninput = maj; $('#pr-texte').oninput = maj;
     $('#pr-couv').onchange = e => {
       const f = e.target.files[0]; if (!f) return;
-      if (f.size > 10 * 1024 * 1024) { erreur('Image trop lourde (10 Mo au plus).'); e.target.value = ''; return; }
+      if (f.size > 30 * 1024 * 1024) { erreur('Image trop lourde (30 Mo au plus).'); e.target.value = ''; return; }
       erreur(''); couverture = f; const ap = $('#pr-apercu'); ap.hidden = false; ap.innerHTML = `<img src="${URL.createObjectURL(f)}" alt="Aperçu de la couverture">`;
     };
     $('#pr-go').onclick = async () => {

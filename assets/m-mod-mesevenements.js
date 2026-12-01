@@ -879,7 +879,7 @@
       const f = ph.files[0]; const err = $('#mev-e-photo'); err.textContent = '';
       if (!f) return;
       if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { err.textContent = 'Format non pris en charge : choisissez une photo JPEG, PNG ou WebP.'; ph.value = ''; return; }
-      if (f.size > 20 * 1024 * 1024) { err.textContent = 'Cette photo est trop lourde (20 Mo maximum).'; ph.value = ''; return; }
+      if (f.size > 30 * 1024 * 1024) { err.textContent = 'Cette photo est trop lourde (30 Mo maximum).'; ph.value = ''; return; }
       try {
         photo = await reduirePhoto(f);
         if (photo.size > 5 * 1024 * 1024) { photo = null; ph.value = ''; err.textContent = 'Cette photo reste trop lourde après réduction (5 Mo maximum).'; return; }
@@ -895,7 +895,7 @@
       const f = op.files[0]; const err = $('#mev-e-org-photo'); err.textContent = '';
       if (!f) return;
       if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { err.textContent = 'Format non pris en charge : choisissez une photo JPEG, PNG ou WebP.'; op.value = ''; return; }
-      if (f.size > 20 * 1024 * 1024) { err.textContent = 'Cette photo est trop lourde (20 Mo maximum).'; op.value = ''; return; }
+      if (f.size > 30 * 1024 * 1024) { err.textContent = 'Cette photo est trop lourde (30 Mo maximum).'; op.value = ''; return; }
       try {
         orgPhoto = await reduirePhoto(f);
         if (orgPhoto.size > 5 * 1024 * 1024) { orgPhoto = null; op.value = ''; err.textContent = 'Cette photo reste trop lourde après réduction (5 Mo maximum).'; return; }

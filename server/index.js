@@ -3191,7 +3191,7 @@ route("POST", "/api/upload/post", async (req, res) => {
   const { files } = parseMultipart(body, boundaryMatch[1]);
   const file = files["post"] || files["file"] || files[Object.keys(files)[0]];
   if (!file) return sendJSON(res, 400, { error: "Aucun fichier reçu" });
-  if (file.buffer.length > 10 * 1024 * 1024) return sendJSON(res, 400, { error: "Fichier trop grand (max 10 Mo)" });
+  if (file.buffer.length > 30 * 1024 * 1024) return sendJSON(res, 400, { error: "Fichier trop grand (max 30 Mo)" });
   const imgType = SEC.isSafeRasterImage(file.buffer);
   if (!imgType) return sendJSON(res, 400, { error: "Format d'image non valide (JPEG, PNG, GIF ou WebP requis)." });
   try {
