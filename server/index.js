@@ -35040,6 +35040,9 @@ async function handleRequest(req, res) {
   const parsed = url.parse(req.url, true);
   const pathname = decodeURIComponent(parsed.pathname);
 
+  /* Robots d'aperçu de lien (WhatsApp, Facebook…) : petit document avec les seules balises d'aperçu, au lieu de la page entière (voir server/apercu-robot.js). */
+  require("./apercu-robot").brancher(req, res);
+
   /* ── Protection CSRF (vérification d'origine) ──────────────────────────────
      Sur les requêtes qui modifient des données (POST/PUT/PATCH/DELETE), si un
      en-tête Origin est présent et ne correspond pas à l'hôte du site, on bloque.
