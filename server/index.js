@@ -26070,13 +26070,36 @@ async function publierEvenementsProgrammesEchus() {
 route("PATCH", "/api/evenements/:id/publier", async (req, res, params) => {
   const user = await getCurrentUser(req);
   if (!user) return sendJSON(res, 401, { error: "Connexion requise." });
-  const evt = await db.prepare("SELECT id, owner_user_id, statut FROM evenements WHERE id=?").get(params.id);
+  const evt = await db.prepare("SELECT id, owner_user_id, statut, inscription_ouverte, source_events_id FROM evenements WHERE id=?").get(params.id);
   if (!evt) return sendJSON(res, 404, { error: "Événement introuvable." });
   if (Number(evt.owner_user_id) !== Number(user.id) && user.role !== "administrateur") {
     return sendJSON(res, 403, { error: "Vous ne pouvez publier que vos propres événements." });
   }
+  /* Règle « publier = avoir une fiche d'inscription » (2026-10-28), jusqu'ici appliquée seulement par le formulaire : le serveur la fait respecter ET explique le refus
+     (2026-12-01, demande explicite : « lorsqu'une publication ne peut pas se faire, explique pourquoi »). Un événement flash (inscription_ouverte = 0) n'a jamais besoin de fiche. */
+  if (evt.statut === 'brouillon' && user.role !== "administrateur" && Number(evt.inscription_ouverte) !== 0) {
+    let ficheLiee = await db.prepare("SELECT 1 AS x FROM insc_fiches_evenements WHERE evenement_id=? LIMIT 1").get(evt.id);
+    if (!ficheLiee && evt.source_events_id) ficheLiee = await db.prepare("SELECT 1 AS x FROM events WHERE id=? AND insc_fiche_id IS NOT NULL").get(evt.source_events_id);
+    if (!ficheLiee) {
+      return sendJSON(res, 409, { error: "Cet événement ne peut pas encore être publié : il n'a pas de fiche d'inscription liée. Créez une fiche d'inscription pour cet événement (ou liez-en une existante) : il sera publié automatiquement dès que la fiche lui sera liée. Un événement flash, lui, n'a besoin d'aucune fiche.", raison: "fiche_manquante" });
+    }
+  }
   await db.prepare("UPDATE evenements SET statut='ouvert', publication_programmee_le=NULL WHERE id=?").run(evt.id);
   if (evt.statut === 'brouillon') alertesEvenementDeclencher(evt.id);
+  sendJSON(res, 200, { ok: true });
+});
+
+/* PATCH /api/evenements/:id/depublier — le choix explicite de retirer un événement du public (2026-12-01) : il repasse en brouillon, SANS toucher à sa fiche ni à ses autres champs.
+   Il ne sera republié automatiquement que si on le lie de nouveau à une fiche (voir evenementsPublierSiBrouillon) ou si l'organisateur le publie lui-même. */
+route("PATCH", "/api/evenements/:id/depublier", async (req, res, params) => {
+  const user = await getCurrentUser(req);
+  if (!user) return sendJSON(res, 401, { error: "Connexion requise." });
+  const evt = await db.prepare("SELECT id, owner_user_id, statut FROM evenements WHERE id=?").get(params.id);
+  if (!evt) return sendJSON(res, 404, { error: "Événement introuvable." });
+  if (Number(evt.owner_user_id) !== Number(user.id) && user.role !== "administrateur") {
+    return sendJSON(res, 403, { error: "Vous ne pouvez dépublier que vos propres événements." });
+  }
+  await db.prepare("UPDATE evenements SET statut='brouillon' WHERE id=?").run(evt.id);
   sendJSON(res, 200, { ok: true });
 });
 
@@ -52561,6 +52584,25 @@ async function inscPublierSiBrouillon(ficheId) {
   try { await db.prepare("UPDATE insc_fiches SET statut='publiee' WHERE id=? AND statut='brouillon'").run(ficheId); }
   catch (e) { console.error("[insc-publier-si-brouillon]", e.message); }
 }
+/* Publication automatique de l'ÉVÉNEMENT dès qu'une fiche d'inscription lui est liée (2026-12-01, demande explicite du titulaire, cas Move to Learn : « dès qu'un événement
+   est lié à une fiche d'inscription, automatiquement la publication doit se faire, sauf si la personne décide de dépublier »). Miroir exact de inscPublierSiBrouillon :
+   appelée UNIQUEMENT pour les événements qui viennent d'être liés (jamais pour ceux déjà liés, sinon un événement dépublié volontairement reviendrait en ligne à chaque
+   enregistrement de la fiche). Garde-fous : seul un événement du propriétaire de la fiche (ou administrateur) est touché ; une publication déjà PROGRAMMÉE à une date est
+   respectée (choix explicite) ; seul le statut 'brouillon' bascule. Retourne la liste des événements réellement publiés, pour que l'écran l'annonce à l'organisateur. */
+async function evenementsPublierSiBrouillon(evenementIds, { proprietaireId = null, estAdmin = false } = {}) {
+  const publies = [];
+  for (const eid of evenementIds || []) {
+    try {
+      const evt = await db.prepare("SELECT id, titre, statut, owner_user_id, publication_programmee_le FROM evenements WHERE id=?").get(eid);
+      if (!evt || evt.statut !== 'brouillon' || evt.publication_programmee_le) continue;
+      if (!estAdmin && proprietaireId != null && Number(evt.owner_user_id) !== Number(proprietaireId)) continue;
+      await db.prepare("UPDATE evenements SET statut='ouvert', publication_programmee_le=NULL WHERE id=? AND statut='brouillon'").run(evt.id);
+      publies.push({ id: evt.id, titre: evt.titre });
+      try { Promise.resolve(alertesEvenementDeclencher(evt.id)).catch(() => {}); } catch (_) {}
+    } catch (e) { console.error("[evenements-publier-si-brouillon]", e.message); }
+  }
+  return publies;
+}
 // Rattrapage ponctuel (2026-09-23) : corrige au démarrage les fiches déjà liées à un événement
 // AVANT ce correctif (cas réel signalé, capture à l'appui) mais restées en brouillon — même
 // principe que rattrapagePrixMinEvenementsLies ci-dessus.
@@ -52842,12 +52884,14 @@ route("POST", "/api/insc/fiches", async (req, res, params, body) => {
     init?.partenaires_evenements_json || '[]',
     init?.sponsors_evenements_json || '[]'
   )).lastInsertRowid;
+  let evenementsPublies = [];
   if (Array.isArray(body.evenement_ids)) {
     for (const eid of body.evenement_ids) {
       try { await db.prepare("INSERT OR IGNORE INTO insc_fiches_evenements (fiche_id, evenement_id) VALUES (?,?)").run(id, eid); } catch (e) {}
     }
     await inscSyncPrixMinEvenements(id);
     if (body.evenement_ids.length) await inscPublierSiBrouillon(id);
+    evenementsPublies = await evenementsPublierSiBrouillon(body.evenement_ids, { proprietaireId: user.id, estAdmin: user.role === "administrateur" });
   }
   /* Formulaire « Bouton d'action » (2026-10-07) : créé depuis l'éditeur d'un compte-rendu, il porte le titre du bouton et le nom de
      l'événement (cartouche bleue pailletée). Dans un try : colonnes absentes tant que « Réparer la base » n'a pas été lancé. */
@@ -52860,7 +52904,7 @@ route("POST", "/api/insc/fiches", async (req, res, params, body) => {
   }
   await inscJournaliser(id, user, "creation", `Fiche « ${body.nom} » créée.`);
   const fiche = await db.prepare("SELECT * FROM insc_fiches WHERE id=?").get(id);
-  sendJSON(res, 201, { fiche });
+  sendJSON(res, 201, { fiche, evenements_publies: evenementsPublies });
 });
 
 route("GET", "/api/insc/fiches/:id", async (req, res, params) => {
@@ -53025,6 +53069,7 @@ route("PUT", "/api/insc/fiches/:id", async (req, res, params, body) => {
       }
     } catch (e) { logError(e, 'insc-fiche-bouton-action-sync'); }
   }
+  let evenementsPublies = [];
   if (Array.isArray(body.evenement_ids)) {
     /* Lier un événement redirige automatiquement son bouton "S'inscrire" vers cette fiche
        (evenements.lien_inscription, mécanisme déjà existant sur evenements.html) — demande
@@ -53059,9 +53104,12 @@ route("PUT", "/api/insc/fiches/:id", async (req, res, params, body) => {
     // inscSyncPrixMinEvenements ci-dessus).
     await inscSyncPrixMinEvenements(fiche.id);
     if (nouveauxIds.length) await inscPublierSiBrouillon(fiche.id);
+    /* Publication automatique des événements NOUVELLEMENT liés (voir evenementsPublierSiBrouillon) — jamais ceux qui l'étaient déjà. */
+    const dejaLiesNum = ancienIds.map(Number);
+    evenementsPublies = await evenementsPublierSiBrouillon(nouveauxIds.filter(eid => !dejaLiesNum.includes(Number(eid))), { proprietaireId: fiche.owner_user_id, estAdmin });
   }
   await inscJournaliser(fiche.id, user, "modification", "Fiche modifiée.");
-  sendJSON(res, 200, { ok: true });
+  sendJSON(res, 200, { ok: true, evenements_publies: evenementsPublies });
 });
 
 /* ═══════════════════════════════════════════════════════════════════

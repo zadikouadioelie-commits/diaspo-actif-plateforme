@@ -545,7 +545,7 @@
       <!-- Brouillons (2026-10-28, demande explicite : « lorsque la création d'un événement a été mise en brouillon, fais apparaître ici un bouton Brouillon pour pouvoir le récupérer et continuer ») :
            visible seulement s'il existe au moins un brouillon à soi (voir chargerBrouillons) ; un seul brouillon → la modale s'ouvre directement, plusieurs → liste à choisir. -->
       <span id="btn-brouillon-wrap" style="display:none;position:relative;">
-        <button type="button" class="btn btn-outline btn-ic" id="btn-brouillon" style="font-size:12.5px;" aria-haspopup="true" aria-expanded="false"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-save"/></svg>Brouillon <span id="btn-brouillon-nb" style="font-weight:800;"></span></button>
+        <button type="button" class="btn btn-outline btn-ic" id="btn-brouillon" style="font-size:12.5px;font-weight:800;border-color:#F59E0B;color:#F59E0B;" aria-haspopup="true" aria-expanded="false"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-save"/></svg>Brouillon <span id="btn-brouillon-nb" style="font-weight:800;"></span></button>
         <div id="brouillon-liste" role="menu" style="display:none;position:absolute;top:calc(100% + 6px);right:0;z-index:50;min-width:280px;max-width:360px;background:var(--card,#fff);border:1px solid var(--border,#e2e8f0);border-radius:12px;padding:8px;box-shadow:0 12px 32px rgba(0,0,0,.35);"></div>
       </span>
       <button class="btn btn-orange btn-ic" id="btn-creer" style="display:none"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-mega"/></svg>Créer un événement</button>
@@ -576,6 +576,8 @@
 
     <!-- ═══ COLONNE CENTRALE : ÉVÉNEMENTS ═══ -->
     <div class="evt-main-col">
+      <!-- Bandeau « Mes brouillons » (2026-12-01, demande explicite : le bouton Brouillon était trop difficile à trouver) : chaque brouillon avec son état, l'explication si sa publication est impossible, et les actions directes. -->
+      <div id="brouillons-banniere"></div>
       <div id="evt-epingle"></div>
       <div id="evt-tabs"></div>
       <div id="evt-count" style="font-size:13px;color:var(--muted);margin-bottom:8px"></div>
@@ -848,6 +850,8 @@
     </div>
 
     <div class="auth-error" id="e-error" style="display:none;margin-top:12px"></div>
+    <!-- Pourquoi « Publier l'événement » n'est pas proposé (2026-12-01, demande explicite : expliquer toute impossibilité de publier) — rempli par majBoutonsPublication(). -->
+    <div id="e-publication-note" style="display:none;margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.55);font-size:12.5px;line-height:1.5;"></div>
     <div style="display:flex;gap:10px;margin-top:18px;justify-content:flex-end;flex-wrap:wrap;">
       <button class="btn" id="btn-cancel">Annuler</button>
       <button class="btn btn-outline" id="btn-preview-evt" onclick="previewEvent()">👁 Prévisualiser</button>
@@ -2007,6 +2011,17 @@ function majBoutonsPublication() {
   const peutPublier = dejaPublie || ficheOk || estFlashRepris;
   document.getElementById('btn-save').style.display = peutPublier ? '' : 'none';
   document.getElementById('btn-creer-fiche').style.display = peutPublier ? 'none' : '';
+  /* Explication visible quand la publication n'est pas possible (2026-12-01) : ce qui manque, et ce qui va se passer ensuite. */
+  const note = document.getElementById('e-publication-note');
+  if (note) {
+    if (peutPublier) { note.style.display = 'none'; note.innerHTML = ''; }
+    else {
+      note.style.display = '';
+      note.innerHTML = '<b>Pourquoi je ne peux pas encore publier ?</b><br>Un événement qui accepte des inscriptions a besoin d\'une <b>fiche d\'inscription</b> : elle n\'est pas encore liée à celui-ci. '
+        + 'Cliquez sur « Créer une fiche d\'inscription pour pouvoir publier » (ou choisissez une fiche existante avec « Fiche d\'inscription ») : la fiche sera liée automatiquement et l\'événement <b>publié tout seul</b>. '
+        + 'Vous préférez simplement prévenir la communauté, sans inscription ? Utilisez plutôt le bouton <b>Événement flash</b>.';
+    }
+  }
 }
 let ficheChoisie = null;
 document.getElementById('btn-fiche-inscription').addEventListener('click', async () => {
@@ -3582,7 +3597,54 @@ async function chargerBrouillons() {
   document.getElementById('btn-brouillon-nb').textContent = mesBrouillons.length > 1 ? '(' + mesBrouillons.length + ')' : '';
   wrap.style.display = mesBrouillons.length ? 'inline-flex' : 'none';
   fermerListeBrouillons();
+  renderBanniereBrouillons();
 }
+/* Bandeau « Mes brouillons » (2026-12-01, demande explicite : « rends le bouton brouillon accessible très facilement » + « quand une publication ne peut pas se faire, explique pourquoi »).
+   Pour chaque brouillon : son état, la raison s'il ne peut pas être publié, et l'action directe — Publier maintenant (fiche liée ou événement flash), sinon Créer la fiche d'inscription. */
+function evtPublicationPossible(e) {
+  return Number(e.inscription_ouverte) === 0 || !!e.fiche_id;
+}
+function renderBanniereBrouillons() {
+  const box = document.getElementById('brouillons-banniere');
+  if (!box) return;
+  if (!mesBrouillons.length) { box.innerHTML = ''; return; }
+  const fmtDate = d => { try { return new Date(d).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Paris' }); } catch (_) { return d; } };
+  box.innerHTML = `<div style="margin-bottom:16px;padding:14px 16px;border-radius:14px;background:rgba(245,158,11,.12);border:1.5px solid rgba(245,158,11,.6);">
+    <div style="font-weight:800;font-size:14px;margin-bottom:2px;">Mes brouillons (${mesBrouillons.length}) — non visibles du public</div>
+    <div style="font-size:12px;color:var(--muted,#64748B);margin-bottom:10px;">Un événement lié à une fiche d'inscription est publié automatiquement. Voici ceux qui attendent encore.</div>
+    ${mesBrouillons.map(e => {
+      const flash = Number(e.inscription_ouverte) === 0;
+      const ok = evtPublicationPossible(e);
+      const raison = e.publication_programmee_le
+        ? `Publication programmée le <b>${esc(fmtDate(e.publication_programmee_le))}</b> : il restera en brouillon jusque-là.`
+        : (ok ? (flash ? 'Événement flash : aucune fiche nécessaire, il peut être publié tout de suite.' : 'Une fiche d\'inscription est liée : il peut être publié tout de suite.')
+              : '<b>Il ne peut pas encore être publié :</b> aucune fiche d\'inscription n\'est liée. Créez-la (elle sera liée automatiquement et l\'événement publié tout seul) ou liez-en une existante.');
+      return `<div style="padding:10px 0;border-top:1px solid rgba(245,158,11,.3);display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;">
+        <div style="min-width:220px;flex:1;">
+          <div style="font-weight:700;font-size:13.5px;">${esc(e.titre || 'Sans titre')} <span style="font-weight:600;font-size:11.5px;color:var(--muted,#64748B);">· ${esc(e.date_evt || 'date à définir')}</span></div>
+          <div style="font-size:12px;line-height:1.45;margin-top:2px;">${raison}</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          ${ok && !e.publication_programmee_le ? `<button type="button" class="btn btn-orange" style="font-size:12px;" onclick="publierBrouillon(${Number(e.id)}, this)">🚀 Publier maintenant</button>` : ''}
+          ${!ok ? `<a class="btn btn-orange" style="font-size:12px;text-decoration:none;" href="inscriptions-admin.html?creer_nom=${encodeURIComponent(e.titre || '')}&evenement=${Number(e.id)}">📝 Créer la fiche d'inscription</a>` : ''}
+          <button type="button" class="btn btn-outline" style="font-size:12px;" onclick="reprendreBrouillon(${Number(e.id)})">✏️ Reprendre</button>
+        </div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+window.publierBrouillon = async function(id, btn) {
+  if (btn) { btn.disabled = true; btn.textContent = 'Publication…'; }
+  try {
+    await api('PATCH', '/evenements/' + id + '/publier');
+    if (typeof showToast === 'function') showToast('Événement publié : il est maintenant visible du public.', 'success');
+    await loadEvts();
+    chargerBrouillons();
+  } catch (e) {
+    if (btn) { btn.disabled = false; btn.textContent = '🚀 Publier maintenant'; }
+    alert('Publication impossible.\n\n' + (e.message || 'Erreur inconnue.'));
+  }
+};
 function fermerListeBrouillons() {
   const l = document.getElementById('brouillon-liste'), b = document.getElementById('btn-brouillon');
   if (l) l.style.display = 'none';
@@ -3644,8 +3706,17 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') fermerListeB
   /* ?creer_evenement=1 — voir le commentaire déplacé ici, juste avant ouvrirModaleCreation()
      plus haut dans ce fichier. */
   if (new URLSearchParams(location.search).get('creer_evenement')) {
+    /* &fiche=<id> (2026-12-01, demande explicite : à la fin de la création d'une fiche, « créer l'événement » doit tout lier automatiquement) : la fiche est déjà choisie, l'événement
+       créé lui est lié et publié directement (POST /api/evenements avec fiche_choisie_id). */
+    const ficheParam = parseInt(new URLSearchParams(location.search).get('fiche'), 10);
+    const ficheNomParam = new URLSearchParams(location.search).get('fiche_nom') || '';
     history.replaceState(null, '', location.pathname + location.hash);
-    ouvrirModaleCreation();
+    await ouvrirModaleCreation();
+    if (ficheParam > 0) {
+      choisirFiche(ficheParam, ficheNomParam || ('Fiche n° ' + ficheParam), 'publiée');
+      const t = document.getElementById('e-titre');
+      if (t && !t.value && ficheNomParam) t.value = ficheNomParam;
+    }
   }
   /* ?creer_flash=1 (2026-11-25) — lien « Publier un événement flash », voir flashDepuisLien(). */
   if (new URLSearchParams(location.search).get('creer_flash')) {

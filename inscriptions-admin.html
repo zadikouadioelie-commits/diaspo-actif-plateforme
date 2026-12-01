@@ -1114,13 +1114,25 @@ function iaCreerFiche(nomPropose) {
   state.modalCreerFicheNom = nomPropose || '';
   state.modalCreerFicheOuvert = true;
 }
+/* Texte de confirmation d'une liaison fiche↔événement (2026-12-01) : annonce la publication automatique des événements qui étaient en brouillon. */
+function iaMessagePublication(rep, base) {
+  const pub = (rep && rep.evenements_publies) || [];
+  if (!pub.length) return base;
+  return base + ' ' + (pub.length === 1 ? `L'événement « ${pub[0].titre} » est publié automatiquement : il est maintenant visible du public.` : `${pub.length} événements sont publiés automatiquement : ils sont maintenant visibles du public.`);
+}
 async function iaConfirmerCreerFiche() {
   const nom = (document.getElementById('ia-creer-fiche-nom')?.value || '').trim();
   if (!nom) { ia_toast('Donnez un nom à la fiche.', false); return; }
   try {
     const { fiche } = await api('POST', '/insc/fiches', { nom });
     /* Liaison par PUT (et non à la création) : seul ce chemin règle aussi le bouton « S'inscrire » de l'événement (lien_inscription), comme « Lier à un événement ». */
-    if (state.modalCreerFicheEvenementId) { try { await api('PUT', '/insc/fiches/' + fiche.id, { evenement_ids: [state.modalCreerFicheEvenementId] }); } catch (e2) { ia_toast("Fiche créée, mais l'événement n'a pas pu être lié : " + e2.message, false); } }
+    if (state.modalCreerFicheEvenementId) {
+      try {
+        const rep = await api('PUT', '/insc/fiches/' + fiche.id, { evenement_ids: [state.modalCreerFicheEvenementId] });
+        /* Publication automatique (2026-12-01) : l'événement lié sort du brouillon tout seul. */
+        ia_toast(iaMessagePublication(rep, 'Fiche créée et liée à votre événement.'), true);
+      } catch (e2) { ia_toast("Fiche créée, mais l'événement n'a pas pu être lié : " + e2.message, false); }
+    }
     state.modalCreerFicheEvenementId = null;
     state.modalCreerFicheOuvert = false;
     state.selectedFicheId = fiche.id; state.view = 'detail'; state.activeTab = 'overview';
@@ -1609,11 +1621,26 @@ function renderWizardFooter() {
 
 // ---- Écran de transition entre la création et la gestion d'une fiche ----
 function renderTransitionCreationGestion() {
+  /* Fin du parcours de création (2026-12-01, demande explicite : « il doit être possible de créer la fiche, de finir par l'événement — tout doit être lié automatiquement ») :
+     si la fiche n'a pas encore d'événement, on propose de le créer (déjà lié, publié d'un clic) ou d'en lier un existant (publié automatiquement). */
+  const fiche = state.ficheDetail?.fiche;
+  const evts = state.ficheDetail?.evenements || [];
+  const panneauEvenement = !fiche ? '' : (evts.length
+    ? `<div style="margin:0 0 22px; padding:12px 14px; border-radius:10px; background:#F0FDF4; border:1px solid #BBF7D0; font-size:13px; color:#166534; text-align:left;">✅ Cette fiche est liée à l'événement « ${escH(evts[0].titre || '')} ».</div>`
+    : `<div style="margin:0 0 22px; padding:14px; border-radius:12px; background:#FEF9C3; border:1px solid #FDE68A; text-align:left;">
+        <div style="font-size:13px; font-weight:800; color:#92400E; margin-bottom:4px;">Dernière étape : l'événement</div>
+        <div style="font-size:12.5px; color:#92400E; line-height:1.5; margin-bottom:10px;">Cette fiche n'est liée à aucun événement. Créez l'événement maintenant : il sera lié à cette fiche automatiquement et publié aussitôt.</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <a href="evenements.html?creer_evenement=1&fiche=${Number(fiche.id)}&fiche_nom=${encodeURIComponent(fiche.nom || '')}" style="background:#8B12D6; color:#fff; font-size:12.5px; font-weight:700; padding:9px 14px; border-radius:8px; text-decoration:none;">🗓️ Créer l'événement de cette fiche</a>
+          <button type="button" data-action="ouvrirLiaisonEvenement" data-id="${Number(fiche.id)}" style="background:#fff; border:1px solid #D97706; color:#92400E; font-size:12.5px; font-weight:700; padding:9px 14px; border-radius:8px; cursor:pointer;">🔗 Lier à un événement existant</button>
+        </div>
+      </div>`);
   return `
     <div style="max-width:540px; margin:50px auto; text-align:center; background:#fff; border:1px solid oklch(0.9 0.004 30); border-radius:16px; padding:40px 32px;">
       <div style="font-size:38px; margin-bottom:10px;">🎉</div>
       <h2 style="margin:0 0 10px; font-size:19px; font-weight:800;">Les étapes de création sont terminées</h2>
-      <p style="font-size:13.5px; color:oklch(0.45 0.006 30); line-height:1.6; margin:0 0 26px;">En continuant, nous vous montrerons les étapes de gestion de vos fiches d'inscription. Vous n'êtes plus dans la création, mais dans la gestion de votre fiche.</p>
+      <p style="font-size:13.5px; color:oklch(0.45 0.006 30); line-height:1.6; margin:0 0 22px;">En continuant, nous vous montrerons les étapes de gestion de vos fiches d'inscription. Vous n'êtes plus dans la création, mais dans la gestion de votre fiche.</p>
+      ${panneauEvenement}
       <button style="background:oklch(0.32 0.09 258); border:none; color:#fff; font-size:14px; font-weight:700; padding:12px 28px; border-radius:8px; cursor:pointer;" data-action="icContinuerVersGestion">Continuer →</button>
     </div>`;
 }
@@ -1854,9 +1881,10 @@ function renderInfosGenerales(fiche) {
 }
 
 function renderLiaisonEvenements() {
-  const evenementsLies = new Set((state.ficheDetail?.evenements || []).map(e => e.id));
+  /* Number() des deux côtés (2026-12-01) : en production (Postgres) les id reviennent en chaîne — la comparaison brute pouvait ne pas retrouver un événement déjà lié. */
+  const evenementsLies = new Set((state.ficheDetail?.evenements || []).map(e => Number(e.id)));
   const mesEvenements = state.mesEvenements || [];
-  const lienCreation = `<a href="evenements.html" target="_blank" rel="noopener" style="font-size:12px; font-weight:600; color:oklch(0.32 0.09 258); text-decoration:none;">+ Créer un nouvel événement →</a>`;
+  const lienCreation =`<a href="evenements.html" target="_blank" rel="noopener" style="font-size:12px; font-weight:600; color:oklch(0.32 0.09 258); text-decoration:none;">+ Créer un nouvel événement →</a>`;
   if (!mesEvenements.length) {
     return `<div style="font-size:12px; color:oklch(0.55 0.006 30);">Aucun événement créé sur votre compte — ${lienCreation} pour pouvoir le lier à cette fiche.</div>`;
   }
@@ -1899,7 +1927,7 @@ function renderLiaisonEvenements() {
     <div style="display:flex; flex-direction:column; gap:6px; max-height:260px; overflow-y:auto;">
       ${mesEvenements.map(e => {
         const cover = e.image_couverture || e.image_url || null;
-        const lie = evenementsLies.has(e.id);
+        const lie = evenementsLies.has(Number(e.id));
         return `
         <div>
           <label class="ia-evt-ligne" style="display:flex; align-items:center; gap:10px; font-size:13px; cursor:pointer; background:#fff; border-radius:8px; padding:6px 10px;">
@@ -1908,6 +1936,7 @@ function renderLiaisonEvenements() {
             <span>${escH(e.titre)}${e.date_evt ? ' — ' + escH(e.date_evt) : ''}${badgeStatut(e)}</span>
           </label>
           ${lie ? encartPublication(e) : ''}
+          ${lie && e.statut !== 'brouillon' ? `<div style="margin:2px 0 4px 46px; font-size:11.5px; color:#15803D;">🟢 Publié — visible du public. <button type="button" data-action="depublierEvenement" data-id="${e.id}" style="background:none; border:none; color:#92400E; font-size:11.5px; text-decoration:underline; cursor:pointer; padding:0;">Dépublier (remettre en brouillon)</button></div>` : ''}
         </div>`;
       }).join('')}
     </div>`;
@@ -3537,9 +3566,9 @@ const actions = {
     if (lieDeja && !confirm(`Délier « ${el.dataset.evtTitre || 'cet événement'} » de cette fiche ?\n\nSon bouton « S'inscrire » reprendra le parcours d'inscription classique.`)) return;
     const nouveaux = lieDeja ? dejaLies.filter(id => id !== evtId) : [...dejaLies, evtId];
     try {
-      await api('PUT', `/insc/fiches/${state.selectedFicheId}`, { evenement_ids: nouveaux });
-      await Promise.all([iaChargerFiche(state.selectedFicheId), iaChargerListe()]);
-      ia_toast(lieDeja ? 'Événement délié.' : 'Événement lié — son bouton « S\'inscrire » redirige maintenant vers cette fiche.', true);
+      const rep = await api('PUT', `/insc/fiches/${state.selectedFicheId}`, { evenement_ids: nouveaux });
+      await Promise.all([iaChargerFiche(state.selectedFicheId), iaChargerListe(), iaRechargerMesEvenements()]);
+      ia_toast(lieDeja ? 'Événement délié.' : iaMessagePublication(rep, 'Événement lié — son bouton « S\'inscrire » redirige maintenant vers cette fiche.'), true);
     } catch (e) { ia_toast(e.message, false); }
   },
   async supprimerFicheListe(el) {
@@ -3759,8 +3788,9 @@ Si des candidats ont déjà déposé leur version remplie de ce document, ces d�
   async enregistrerLiaisonEvenements() {
     const ids = Array.from(document.querySelectorAll('.ia-evt-checkbox:checked')).map(el => parseInt(el.dataset.evtId));
     try {
-      await api('PUT', `/insc/fiches/${state.selectedFicheId}`, { evenement_ids: ids });
-      ia_toast('Liaison enregistrée.', true);
+      const rep = await api('PUT', `/insc/fiches/${state.selectedFicheId}`, { evenement_ids: ids });
+      ia_toast(iaMessagePublication(rep, 'Liaison enregistrée.'), true);
+      await iaRechargerMesEvenements();
       await iaChargerFiche(state.selectedFicheId);
     } catch (e) { ia_toast(e.message, false); }
   },
@@ -3771,6 +3801,16 @@ Si des candidats ont déjà déposé leur version remplie de ce document, ces d�
       await api('PATCH', `/evenements/${el.dataset.id}/publier`);
       ia_toast('Événement publié — visible du public.', true);
       state.programmerPublicationOuvert = null;
+      await iaRechargerMesEvenements();
+      await iaChargerFiche(state.selectedFicheId);
+    } catch (e) { ia_toast(e.message, false); }
+  },
+  /* Dépublier (2026-12-01) : le choix explicite de retirer l'événement du public. Il reste lié à la fiche et ne repart en ligne que s'il est relié de nouveau ou publié à la main. */
+  async depublierEvenement(el) {
+    if (!confirm("Retirer cet événement du public ?\n\nIl repasse en brouillon (invisible), reste lié à cette fiche, et ne sera pas republié tout seul.")) return;
+    try {
+      await api('PATCH', `/evenements/${el.dataset.id}/depublier`);
+      ia_toast('Événement remis en brouillon : il n\'est plus visible du public.', true);
       await iaRechargerMesEvenements();
       await iaChargerFiche(state.selectedFicheId);
     } catch (e) { ia_toast(e.message, false); }
