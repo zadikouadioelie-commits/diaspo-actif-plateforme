@@ -2881,6 +2881,7 @@ function ouvrirModalePartage(url, titre, id) {
         <input type="text" readonly value="${esc(url)}" onclick="this.select()" style="flex:1;min-width:0;height:38px;padding:0 10px;border:1px solid var(--border);border-radius:8px;font-size:12px;color:#333;">
         <button class="btn btn-outline" style="font-size:13px;white-space:nowrap;" id="btn-copier-lien-partage">🔗 Copier</button>
       </div>
+      <button type="button" id="btn-evt-whatsapp" style="width:100%;margin-top:10px;height:40px;border:0;border-radius:10px;background:#25D366;color:#fff;font-size:13.5px;font-weight:700;cursor:pointer;">💬 Envoyer sur WhatsApp</button>
       ${(typeof CURRENT_USER !== 'undefined' && CURRENT_USER && id) ? `
       <button class="btn btn-outline" id="btn-evt-mail" style="width:100%;margin-top:10px;font-size:13px;">✉️ Envoyer par e-mail (affiche, date, lieu)</button>
       <div id="evt-mailbox" style="display:none;margin-top:10px;text-align:left;">
@@ -2897,6 +2898,8 @@ function ouvrirModalePartage(url, titre, id) {
       setTimeout(() => { this.textContent = '🔗 Copier'; }, 2000);
     });
   });
+  /* Envoyer sur WhatsApp (2026-12-01, demande explicite) : le lien SEUL, sans texte devant — WhatsApp déplie alors la carte (photo, titre, date, lieu), voir le commentaire de partagerEvenement(). */
+  bg.querySelector('#btn-evt-whatsapp').addEventListener('click', () => { window.open('https://wa.me/?text=' + encodeURIComponent(url), '_blank', 'noopener'); });
   const btnMail = bg.querySelector('#btn-evt-mail');
   if (btnMail) {
     btnMail.addEventListener('click', () => { bg.querySelector('#evt-mailbox').style.display = 'block'; btnMail.style.display = 'none'; bg.querySelector('#evt-mailin').focus(); });
