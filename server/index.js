@@ -9637,7 +9637,7 @@ route("DELETE", "/api/vote-scrutins/:id", async (req, res, params, body) => {
   }
   let nbBulletins = 0;
   try { nbBulletins = Number((await db.prepare("SELECT COUNT(*) AS n FROM vote_bulletins WHERE scrutin_id=?").get(params.id))?.n) || 0; } catch (_) {}
-  for (const table of ["vote_bulletins", "vote_tentatives", "vote_documents", "vote_electeurs", "vote_resolutions"]) {
+  for (const table of ["vote_bulletins", "vote_tentatives", "vote_documents", "vote_electeurs", "vote_resolutions", "vote_simulations"]) {
     try { await db.prepare(`DELETE FROM ${table} WHERE scrutin_id=?`).run(params.id); } catch (e) { logError(e, "vote-scrutin-suppression-" + table); }
   }
   await db.prepare("DELETE FROM vote_scrutins WHERE id=?").run(params.id);
@@ -10200,6 +10200,80 @@ route("POST", "/api/vote-scrutins/:id/voter", async (req, res, params, body) => 
   await db.prepare(`INSERT INTO ds_id_history (user_id, action, ip, user_agent) VALUES (?,?,?,?)`)
     .run(user.id, 'signature', ip, req.headers['user-agent'] || null);
   sendJSON(res, 200, { ok: true });
+});
+
+/* ── Simulation d'un vote (2026-12-02, demande explicite) ──
+   L'organisateur « joue » le parcours d'un électeur sur son propre scrutin (brouillon, ouvert ou clos) pour le voir tel que le verront ses électeurs.
+   Règle absolue : une simulation n'est JAMAIS un vote. Elle s'enregistre dans sa propre table (vote_simulations), séparée de vote_bulletins et de vote_electeurs :
+   ni les résultats, ni la participation, ni le compte rendu, ni la clôture, ni les documents officiels ne la lisent — même si l'organisateur oublie de la supprimer.
+   Réservé au propriétaire du scrutin ; aucun Code de Sécurité (DS-ID) n'est demandé ni vérifié. */
+const VO_SIMULATIONS_MAX = 50;
+async function ensureVoteSimulations() {
+  if (global.__voteSimulationsEnsured) return;
+  await db.prepare(`CREATE TABLE IF NOT EXISTS vote_simulations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scrutin_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    reponses_json TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+  global.__voteSimulationsEnsured = true;
+}
+async function voScrutinDuProprietaire(req, res, id) {
+  const user = await getCurrentUser(req);
+  if (!user) { sendJSON(res, 401, { error: "Connexion requise." }); return null; }
+  const s = await db.prepare(`SELECT s.*, i.owner_user_id FROM vote_scrutins s JOIN initiatives i ON i.id=s.initiative_id WHERE s.id=?`).get(id);
+  if (!s) { sendJSON(res, 404, { error: "Scrutin introuvable." }); return null; }
+  if (Number(s.owner_user_id) !== Number(user.id)) { sendJSON(res, 403, { error: "Réservé au propriétaire." }); return null; }
+  return { user, s };
+}
+/* Le bulletin tel que le voit un électeur (mêmes questions, mêmes réglages). */
+route("GET", "/api/vote-scrutins/:id/simulation", async (req, res, params) => {
+  const ctx = await voScrutinDuProprietaire(req, res, params.id); if (!ctx) return;
+  const resolutions = (await db.prepare("SELECT * FROM vote_resolutions WHERE scrutin_id=? ORDER BY ordre ASC").all(params.id))
+    .map(r => ({ id: r.id, ordre: r.ordre, titre: r.titre, description: r.description, type_reponse: r.type_reponse, options_json: r.options_json, mode: voMode(r), max_choix: voMaxChoix(r), commentaire: !!(voConfig(r) || {}).commentaire }));
+  if (!resolutions.length) return sendJSON(res, 400, { error: "Ajoutez au moins une question à ce scrutin pour pouvoir le simuler." });
+  sendJSON(res, 200, { ok: true, resolutions, scrutin: { nom: ctx.s.nom, vote_nominatif: !!ctx.s.vote_nominatif, statut: ctx.s.statut } });
+});
+route("POST", "/api/vote-scrutins/:id/simulation", async (req, res, params, body) => {
+  const ctx = await voScrutinDuProprietaire(req, res, params.id); if (!ctx) return;
+  await ensureVoteSimulations();
+  const reponses = Array.isArray(body && body.reponses) ? body.reponses : [];
+  const resolutions = await db.prepare("SELECT * FROM vote_resolutions WHERE scrutin_id=? ORDER BY ordre ASC").all(params.id);
+  const parId = new Map(resolutions.map(r => [Number(r.id), r]));
+  if (!reponses.length || reponses.some(r => !r || !parId.has(Number(r.resolution_id)))) return sendJSON(res, 400, { error: "Réponses invalides." });
+  const vues = new Set(), aEnregistrer = [];
+  for (const r of reponses) {
+    const rid = Number(r.resolution_id);
+    if (vues.has(rid)) return sendJSON(res, 400, { error: "Une question a reçu deux réponses." });
+    vues.add(rid);
+    const res0 = parId.get(rid), v = voValiderReponse(res0, r);
+    if (v.erreur) return sendJSON(res, 400, { error: v.erreur });
+    if (v.vide) continue;
+    let choix = v.choix;
+    if (typeof choix === "string" && choix.startsWith("[")) { try { choix = JSON.parse(choix); } catch (_) {} }
+    aEnregistrer.push({ resolution_id: rid, titre: String(res0.titre).slice(0, 200), mode: voMode(res0), choix, commentaire: v.commentaire || null });
+  }
+  if (!aEnregistrer.length) return sendJSON(res, 400, { error: "Répondez à au moins une question." });
+  const nb = Number((await db.prepare("SELECT COUNT(*) AS n FROM vote_simulations WHERE scrutin_id=?").get(params.id))?.n) || 0;
+  if (nb >= VO_SIMULATIONS_MAX) return sendJSON(res, 400, { error: `Vous avez déjà ${VO_SIMULATIONS_MAX} simulations pour ce scrutin : supprimez-en avant d'en enregistrer d'autres.` });
+  await db.prepare("INSERT INTO vote_simulations (scrutin_id,user_id,reponses_json) VALUES (?,?,?)").run(params.id, ctx.user.id, JSON.stringify(aEnregistrer));
+  sendJSON(res, 200, { ok: true });
+});
+route("GET", "/api/vote-scrutins/:id/simulations", async (req, res, params) => {
+  const ctx = await voScrutinDuProprietaire(req, res, params.id); if (!ctx) return;
+  await ensureVoteSimulations();
+  const rows = await db.prepare("SELECT id, reponses_json, created_at FROM vote_simulations WHERE scrutin_id=? ORDER BY id DESC").all(params.id);
+  sendJSON(res, 200, { simulations: rows.map(r => { let reponses = []; try { reponses = JSON.parse(r.reponses_json) || []; } catch (_) {} return { id: Number(r.id), created_at: r.created_at, reponses }; }) });
+});
+route("DELETE", "/api/vote-scrutins/:id/simulations", async (req, res, params, body) => {
+  const ctx = await voScrutinDuProprietaire(req, res, params.id); if (!ctx) return;
+  await ensureVoteSimulations();
+  const sim = Number(new URL(req.url, "http://x").searchParams.get("id")) || 0;
+  const r = sim
+    ? await db.prepare("DELETE FROM vote_simulations WHERE scrutin_id=? AND id=?").run(params.id, sim)
+    : await db.prepare("DELETE FROM vote_simulations WHERE scrutin_id=?").run(params.id);
+  sendJSON(res, 200, { ok: true, supprimees: r && r.changes != null ? r.changes : undefined });
 });
 
 /* GET /api/initiatives/:id/commandes — owner only, demandes reçues */

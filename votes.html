@@ -81,6 +81,10 @@ async function init(){
     if (!me.user) { location.href = `login.html?next=${encodeURIComponent(location.href)}`; return; }
   } catch(e) { location.href = `login.html?next=${encodeURIComponent(location.href)}`; return; }
 
+  /* Simulation (2026-12-02) : ?simulation=<n° du scrutin> — l'organisateur parcourt le vote comme un électeur ; rien n'est compté (voir server/index.js, vote_simulations). */
+  const simId = Number(new URLSearchParams(location.search).get('simulation')) || 0;
+  if (simId) { simulationInit(simId); return; }
+
   try {
     const r = await api('GET', '/mes-votes');
     MES_VOTES = r.votes || [];
@@ -88,6 +92,35 @@ async function init(){
   } catch(e) {
     document.getElementById('vo-liste').innerHTML = `<div class="notice">Erreur : ${e.message}</div>`;
   }
+}
+
+let VOTE_SIMULATION = false;
+const SIM_RETOUR = 'dashboard-initiative.html#votes-init';
+async function simulationInit(id){
+  VOTE_SIMULATION = true; VOTE_SCRUTIN_ID = id;
+  const entete = document.querySelector('.container .flex-between'); if (entete) entete.style.display = 'none';
+  const liste = document.getElementById('vo-liste');
+  const bandeau = '<div role="note" style="background:#7c2d12;color:#fff;border-radius:12px;padding:12px 16px;margin-bottom:16px;font-size:14px;line-height:1.5;"><strong>🧪 SIMULATION</strong> — vous voyez le vote comme le verront vos électeurs. <strong>Ce n\'est pas un vrai vote : rien n\'est compté dans les résultats</strong>, même si vous oubliez de supprimer la simulation. <a href="' + SIM_RETOUR + '" style="color:#fed7aa;font-weight:700;margin-left:6px;">Quitter sans enregistrer</a></div>';
+  try {
+    const r = await api('GET', '/vote-scrutins/' + id + '/simulation');
+    VOTE_RESOLUTIONS = r.resolutions || [];
+    VOTE_REPONSES = {}; VOTE_COMMENTS = {}; VOTE_MAX = {}; VOTE_OPTS = {};
+    window.__simScrutin = r.scrutin;
+    /* Étape 1 de leur parcours : la signature par Code de Sécurité (DS-ID) — non demandée ici. */
+    liste.innerHTML = bandeau + '<div class="vo-resolution"><h2 style="margin:0 0 6px;">🗳️ ' + escHtml(r.scrutin.nom) + '</h2>' +
+      '<p style="font-size:13px;color:var(--muted);margin:0 0 10px;">Étape 1 sur 3 — <strong>Signature</strong>. Votre électeur reçoit l\'invitation, ouvre « Mes votes », clique sur « Participer au vote » puis saisit son <strong>Code de Sécurité Diaspo\'Actif (DS-ID)</strong> pour signer son bulletin. En simulation, aucun code n\'est demandé.</p>' +
+      '<button class="btn btn-orange" onclick="simulationBulletin()">Continuer vers le bulletin →</button></div>';
+  } catch(e) {
+    liste.innerHTML = bandeau + '<div class="notice">' + escHtml(e.message) + '</div><p><a class="btn btn-outline" href="' + SIM_RETOUR + '">← Retour</a></p>';
+  }
+}
+function simulationBulletin(){
+  document.getElementById('vo-liste').style.display = 'none';
+  renderBulletin(window.__simScrutin, '');
+  const z = document.getElementById('vo-bulletin-zone');
+  z.insertAdjacentHTML('afterbegin', '<div role="note" style="background:#7c2d12;color:#fff;border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:13px;"><strong>🧪 SIMULATION</strong> — étape 2 sur 3 : le bulletin. Rien n\'est compté.</div>');
+  const bouton = z.querySelector('button.btn-orange'); if (bouton) bouton.textContent = '✅ Valider (simulation)';
+  z.style.marginTop = '0';
 }
 
 function escHtml(s){ const d = document.createElement('div'); d.textContent = s||''; return d.innerHTML; }
@@ -267,6 +300,14 @@ async function soumettreBulletin(code){
   if (!reponses.length) { notifier('Répondez à au moins une question.', 'warning'); return; }
   if (reponses.length < VOTE_RESOLUTIONS.length) {
     if (!confirm('Certaines questions n\'ont pas de réponse. Continuer quand même ?')) return;
+  }
+  if (VOTE_SIMULATION) {
+    try {
+      await api('POST', '/vote-scrutins/' + VOTE_SCRUTIN_ID + '/simulation', { reponses });
+      document.getElementById('vo-bulletin-zone').innerHTML = '<div class="notice" style="background:#ffedd5;border-color:#fb923c;">🧪 <strong>Simulation enregistrée</strong> — étape 3 sur 3 : c\'est ce que voit l\'électeur après avoir voté (« Votre vote a été enregistré. Merci pour votre participation. »).<br>Elle n\'est <strong>pas</strong> comptée dans les résultats réels. Retrouvez-la dans <strong>Gérer → Simulations</strong>, où vous pouvez la supprimer.</div>' +
+        '<p style="display:flex;gap:10px;flex-wrap:wrap;"><a class="btn btn-orange" href="' + SIM_RETOUR + '">← Retour à la gestion</a><a class="btn btn-outline" href="votes.html?simulation=' + VOTE_SCRUTIN_ID + '">🧪 Refaire une simulation</a></p>';
+    } catch(e) { notifier(e.message, 'danger'); }
+    return;
   }
   try {
     await api('POST', '/vote-scrutins/' + VOTE_SCRUTIN_ID + '/voter', { code, reponses });

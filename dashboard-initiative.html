@@ -10495,6 +10495,7 @@ async function voRenderScrutins(){
           <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">${VO_TYPE_LABELS[s.type_scrutin]||s.type_scrutin} · ${VO_STATUT_LABELS[s.statut]||s.statut}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button class="btn btn-sm btn-outline" onclick="voOuvrirDetail(${s.id})">📋 Gérer</button>
+            ${!archived?`<button class="btn btn-sm btn-outline" onclick="voSimuler(${s.id})" title="Parcourir le vote comme un électeur — rien n'est compté">🧪 Simuler un vote</button>`:''}
             ${s.statut==='ouvert'?`<button class="btn btn-sm btn-outline" onclick="voClorer(${s.id})">🔒 Clôturer</button>`:''}
             ${s.statut==='clos'?`<button class="btn btn-sm btn-outline" onclick="voVoirResultats(${s.id})">📊 Résultats</button>`:''}
             <button class="btn btn-sm btn-outline" onclick="voOuvrirCompteRendu(${s.id})">📄 Compte rendu</button>
@@ -10887,11 +10888,13 @@ async function voOuvrirDetail(scrutinId){
       }
     }
     if(!VO_SCRUTIN_ACTUEL) throw new Error("Ce scrutin est introuvable. Rechargez la page puis réessayez.");
-    const [rr, re, rp] = await Promise.all([
+    const [rr, re, rp, rs] = await Promise.all([
       api('GET', `/vote-scrutins/${scrutinId}/resolutions`),
       api('GET', `/vote-scrutins/${scrutinId}/electeurs`).catch(()=>({electeurs:[]})),
       api('GET', `/vote-scrutins/${scrutinId}/pilotage`).catch(()=>null),
+      api('GET', `/vote-scrutins/${scrutinId}/simulations`).catch(()=>({simulations:[]})),
     ]);
+    const simulations = rs.simulations || [];
     VO_RESOLUTIONS = rr.resolutions || [];
     const electeurs = re.electeurs || [];
     el.innerHTML = `
@@ -10926,6 +10929,24 @@ async function voOuvrirDetail(scrutinId){
         </table>
       </div>
 
+      <div style="border:1px dashed var(--border);border-radius:12px;padding:14px;margin-bottom:20px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+          <strong>🧪 Simulations (${simulations.length})</strong>
+          <span style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-sm btn-outline" onclick="voSimuler(${scrutinId})">🧪 Simuler un vote</button>
+            ${simulations.length?`<button class="btn btn-sm btn-outline" style="color:#ef4444;border-color:#ef4444;" onclick="voSupprimerSimulations(${scrutinId})">🗑️ Tout supprimer</button>`:''}
+          </span>
+        </div>
+        <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Essais de parcours, pour voir ce que vivront vos électeurs. <strong>Ils ne comptent jamais dans les résultats, la participation ni le compte rendu</strong> — même si vous oubliez de les supprimer.</p>
+        ${simulations.length ? simulations.map(sm=>`<div class="card" style="padding:10px 12px;margin-bottom:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-bottom:4px;">
+            <span>🧪 Simulation du ${escH(voDateSim(sm.created_at))}</span>
+            <button class="btn btn-sm btn-outline" style="color:#ef4444;border-color:#ef4444;" onclick="voSupprimerSimulations(${scrutinId},${sm.id})">🗑️ Supprimer</button>
+          </div>
+          ${(sm.reponses||[]).map(x=>`<div style="font-size:13px;"><strong>${escH(x.titre)}</strong> → ${escH(voLibelleReponseSim(x))}${x.commentaire?` <span style="color:var(--muted);">· 💬 ${escH(x.commentaire)}</span>`:''}</div>`).join('')}
+        </div>`).join('') : '<p style="font-size:13px;color:var(--muted);margin:0;">Aucune simulation enregistrée.</p>'}
+      </div>
+
       ${VO_SCRUTIN_ACTUEL.statut==='brouillon'?`<button class="btn btn-orange" onclick="voOuvrirScrutin(${scrutinId})">🚀 Ouvrir le scrutin</button>`:''}
     `;
   }catch(e){
@@ -10935,6 +10956,24 @@ async function voOuvrirDetail(scrutinId){
     el.innerHTML = `<button class="btn btn-sm btn-outline" onclick="voRenderScrutins()">← Retour</button><div class="notice" style="margin-top:10px;">Erreur : ${escH(e.message)}</div>`;
   }
 }
+
+/* Simulation d'un vote (2026-12-02) : l'organisateur parcourt le bulletin comme un électeur (page votes.html en mode simulation). Enregistrée à part, jamais comptée. */
+function voSimuler(scrutinId){ window.open('votes.html?simulation=' + encodeURIComponent(scrutinId), '_blank'); }
+function voDateSim(d){ const t = new Date(String(d||'').replace(' ','T') + (/Z|[+-]\d\d:?\d\d$/.test(String(d||'')) ? '' : 'Z')); return isNaN(t) ? String(d||'') : t.toLocaleString('fr-FR', { dateStyle:'short', timeStyle:'short', timeZone:'Europe/Paris' }); }
+function voLibelleReponseSim(x){
+  const c = x && x.choix;
+  if (Array.isArray(c)) return x.mode === 'classement' ? c.map((o,i)=>(i+1)+'. '+o).join('  ') : c.join(', ');
+  return c == null || c === '' ? '—' : String(c);
+}
+async function voSupprimerSimulations(scrutinId, simId){
+  if(!confirm(simId ? 'Supprimer cette simulation ?' : 'Supprimer toutes les simulations de ce scrutin ?')) return;
+  try{ await api('DELETE', `/vote-scrutins/${scrutinId}/simulations${simId?`?id=${simId}`:''}`); }
+  catch(e){ alert(e.message); return; }
+  voOuvrirDetail(scrutinId);
+}
+document.addEventListener('visibilitychange', () => { /* retour de l'onglet de simulation : la fiche « Gérer » ouverte se met à jour */
+  if(!document.hidden && typeof VO_SCRUTIN_ACTUEL !== 'undefined' && VO_SCRUTIN_ACTUEL && document.getElementById('votes-init-content') && /Simulations \(/.test(document.getElementById('votes-init-content').textContent)) voOuvrirDetail(VO_SCRUTIN_ACTUEL.id);
+});
 
 function voOuvrirModalResolution(){
   voQInit('vo-r', ['choix', 'oui_non', 'libre', 'pca', 'classement', 'election'], 'choix');
