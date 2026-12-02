@@ -25890,6 +25890,9 @@ route("POST", "/api/evenements", async (req, res, params, body) => {
   const programmeJson = Array.isArray(programme) ? JSON.stringify(programme) : null;
   const lienInfo = normaliserLienInfo(lien_plus_info);
   if (lienInfo === false) return sendJSON(res, 400, { error: "Le lien « Plus d'informations » n'est pas valide : indiquez une adresse complète, par exemple https://www.exemple.com/mon-evenement." });
+  /* Lien de visioconférence (2026-12-02, demande explicite, événement flash) : même contrôle que le lien d'information — http(s) uniquement, jamais « javascript: » ; « https:// » ajouté si absent. */
+  const lienVisio = normaliserLienInfo(lien_visio);
+  if (lienVisio === false) return sendJSON(res, 400, { error: "Le lien de visioconférence n'est pas valide : indiquez une adresse complète, par exemple https://meet.google.com/abc-defg-hij." });
   const id = (await db.prepare(`INSERT INTO evenements
     (titre,organisateur,date_evt,lieu,pays,ville,origine,description,type_evt,domaine,zone_diffusion,type_participation,ouverture_inscriptions,places_max,
      inscription_ouverte,lien_inscription,image_url,statut,owner_user_id,
@@ -25904,7 +25907,7 @@ route("POST", "/api/evenements", async (req, res, params, body) => {
       descriptionSafe||null, type_evt||"evenement", domaine||null, zone_diffusion||null,
       ['payant','partiellement_payant'].includes(type_participation) ? type_participation : 'gratuit', ouverture_inscriptions||null, places_max||null,
       inscription_ouverte!==false?1:0, lien_inscription||null, coverImg, statutFinal, user.id,
-      heure_debut||null, heure_fin||null, date_fin||null, lien_visio||null, visibilite||'public',
+      heure_debut||null, heure_fin||null, date_fin||null, lienVisio, visibilite||'public',
       coverImg, galerie,
       video1UrlVerifiee, null, video2_url||null, video2_titre||null,
       pdf_url||null, pdf_nom||null, pdf_acces||'public',
@@ -25980,7 +25983,7 @@ route("PUT", "/api/evenements/:id", async (req, res, params, body) => {
   if (!user) return sendJSON(res, 401, { error: "Connexion requise." });
   await ensureEvenementsFlashExtras();
   await ensureEvenementsOrganisateurExterneCol();
-  const evt = await db.prepare("SELECT id, owner_user_id, statut, programme_json, inscription_rapide_active, lien_plus_info, video1_url, date_evt, date_fin, masquer_inscrits, organisateur_externe_nom, organisateur_externe_logo_url FROM evenements WHERE id=?").get(params.id);
+  const evt = await db.prepare("SELECT id, owner_user_id, statut, programme_json, inscription_rapide_active, lien_plus_info, lien_visio, video1_url, date_evt, date_fin, masquer_inscrits, organisateur_externe_nom, organisateur_externe_logo_url FROM evenements WHERE id=?").get(params.id);
   if (!evt) return sendJSON(res, 404, { error: "Événement introuvable." });
   if (Number(evt.owner_user_id) !== Number(user.id) && user.role !== "administrateur") {
     return sendJSON(res, 403, { error: "Vous ne pouvez modifier que vos propres événements." });
@@ -26038,6 +26041,9 @@ route("PUT", "/api/evenements/:id", async (req, res, params, body) => {
   /* Lien « Plus d'informations » : même règle (`undefined` conserve l'existant, une valeur envoyée — même vide — s'applique). */
   const lienInfo = lien_plus_info === undefined ? evt.lien_plus_info : normaliserLienInfo(lien_plus_info);
   if (lienInfo === false) return sendJSON(res, 400, { error: "Le lien « Plus d'informations » n'est pas valide : indiquez une adresse complète, par exemple https://www.exemple.com/mon-evenement." });
+  /* Lien de visioconférence (2026-12-02) : même règle — `undefined` conserve l'existant (un appelant qui l'ignore ne l'efface plus), une valeur envoyée (même vide) s'applique. */
+  const lienVisio = lien_visio === undefined ? (evt.lien_visio || null) : normaliserLienInfo(lien_visio);
+  if (lienVisio === false) return sendJSON(res, 400, { error: "Le lien de visioconférence n'est pas valide : indiquez une adresse complète, par exemple https://meet.google.com/abc-defg-hij." });
   /* Bug réel corrigé (2026-11-02) : cette route écrivait masquer_inscrits sans condition
      (absent du corps → toujours 0/visible), donc toute modification de l'événement via la
      modale d'édition (titre, photo, etc. — qui n'envoie jamais ce champ, propre à l'interrupteur
@@ -26064,7 +26070,7 @@ route("PUT", "/api/evenements/:id", async (req, res, params, body) => {
       titre, date_evt, dateFinFinale, heure_debut || null, heure_fin || null, type_evt || "evenement", domaine || null, zone_diffusion || null,
       ['payant','partiellement_payant'].includes(type_participation) ? type_participation : 'gratuit', ouverture_inscriptions || null, statutFinal,
       pays || null, lieu || null, ville || null, lieu_gps || null, origine || null, descriptionSafe || null,
-      places_max || null, masquerInscritsFinal, visibilite || "public", lien_visio || null, whatsapp_lien || null,
+      places_max || null, masquerInscritsFinal, visibilite || "public", lienVisio, whatsapp_lien || null,
       coverImg, coverImg, galerie, programmeJson, inscriptionRapideActive, lienInfo, video1Url, orgNom, orgLogo, evt.id
     );
   if (evt.video1_url && evt.video1_url !== video1Url) require("./reels-upload").supprimerVideoParUrl(evt.video1_url).catch(() => {});
