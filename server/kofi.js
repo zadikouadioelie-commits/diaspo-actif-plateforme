@@ -575,6 +575,8 @@ module.exports.register = function register(deps) {
   require("./kofi-inscriptions").register(deps);
   /* Koffi des sondages : crée un sondage à partir d'un PDF ou d'une photo (2026-11-10) : server/kofi-sondages.js (lecture des fichiers : server/kofi-fichiers.js). */
   require("./kofi-sondages").register(deps);
+  /* Koffi rédige le brouillon d'un compte-rendu d'événement à partir de 1 à 5 PDF / de texte (2026-12-02) : server/kofi-comptes-rendus.js. */
+  require("./kofi-comptes-rendus").register(deps);
   /* Koffi joue l'investisseur / le banquier / le client dans le Business Plan (2026-11-01) : server/kofi-businessplan.js. */
   require("./kofi-businessplan").register(deps);
   /* Guide de navigation dans toutes les pages (2026-11-01), gratuit : server/kofi-navigation.js. */
@@ -708,6 +710,7 @@ module.exports.register = function register(deps) {
       else if (page === "evenements") retour = `${origine}/evenements.html?kofi=`;
       else if (page === "reseaupro") retour = `${origine}/reseau.html?kofi=`;
       else if (page === "inscriptions") retour = `${origine}/inscriptions-admin.html?kofi=`;
+      else if (page === "comptesrendus") retour = `${origine}/comptes-rendus.html?kofi=`;
       else if (page === "businessplan" && Number.isInteger(Number(body && body.plan_id)) && Number(body.plan_id) > 0) retour = `${origine}/business-plan-edit.html?id=${Number(body.plan_id)}&kofi=`;
       else if (page === "createur") retour = `${origine}/formations.html?kofi=`;
       else retour = formationId ? `${origine}/suivre-formation.html?id=${encodeURIComponent(formationId)}&kofi=` : `${origine}/formations.html?kofi=`;

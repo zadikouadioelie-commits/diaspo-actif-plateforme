@@ -75,6 +75,7 @@
   <main class="crl" id="crl">
     <h1>📄 Comptes-rendus d'événements</h1>
     <p class="crl-note">Tous les comptes-rendus publiés par la communauté, du plus récent au plus ancien.</p>
+    <div id="kcrr" aria-label="Koffi et vos brouillons de compte-rendu"></div>
     <div class="crl-top">
       <input type="search" id="crl-q" class="crl-search" placeholder="🔎 Rechercher par titre, événement ou ville…" aria-label="Rechercher un compte-rendu" autocomplete="off">
       <a class="cr-btn out" href="evenements.html">← Événements</a>
@@ -87,6 +88,8 @@
 </div>
 
 <script src="assets/data.js"></script>
+<script src="assets/koffi-credit.js"></script>
+<script src="assets/koffi-comptes-rendus.js?v=1"></script>
 <script src="assets/demo.js?v=2"></script>
 <script src="assets/app.js?v=14"></script>
 <script>
@@ -154,7 +157,13 @@ $('#crl-q').addEventListener('input', e => {
 });
 $('#crl-more').addEventListener('click', () => charger(false));
 /* « Gérer mes comptes-rendus » : seulement pour un compte connecté (la page de gestion exige une connexion). */
-fetchCurrentUser().then(u => { if (u) $('#crl-gerer').hidden = false; }).catch(() => {});
+/* Koffi rédige le brouillon d'un compte-rendu (2026-12-02) : bouton + cartouches rouges « Brouillon de Koffi », pour un compte connecté seulement. */
+fetchCurrentUser().then(u => {
+  if (!u) return;
+  $('#crl-gerer').hidden = false;
+  if (window.KoffiCR) KoffiCR.monter($('#kcrr'), { apres: x => { if (x === 'publie') charger(true); } });
+  if (window.KoffiCredit) KoffiCredit.retourPaiement({ lg: 'fr', onFin: (st, msg) => { if (window.DA && DA.toast) DA.toast(msg, { type: st === 'ok' ? 'success' : 'info' }); } });
+}).catch(() => {});
 charger(true);
 </script>
 <script src="assets/chatbot.js"></script>

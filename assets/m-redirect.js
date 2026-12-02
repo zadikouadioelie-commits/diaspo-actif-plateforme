@@ -41,6 +41,8 @@
     /* Lien « Publier un événement flash » (2026-11-25) : celui qu'on envoie à quelqu'un qui a annoncé son événement sur WhatsApp ou Facebook,
        pour qu'il le publie aussi sur Diaspo'Actif. Sur téléphone il ouvre directement le formulaire flash (connexion proposée si besoin). */
     if ((f === 'evenements.html' || f === 'evenements-app.html') && q.creer_flash) return '#/mesevenements/flash';
+    /* Lien de Koffi « Koffi rédige votre compte-rendu » (2026-12-02) : sur téléphone, l'écran des comptes-rendus s'ouvre avec la fenêtre de Koffi. */
+    if (f === 'comptes-rendus.html' && q.koffi === '1') return '#/comptesrendus?koffi=1';
     if ((f === 'fil-actualite.html' || f === 'fil-actualite-app.html') && q.post) return '#/post/' + encodeURIComponent(q.post);
     if (f === 'videos-tutoriels.html' && q.v) return '#/video/' + encodeURIComponent(q.v);
     if (f === 'compte-rendu.html' || f === 'compte-rendu-app.html' || f === 'profil.html' || f === 'profil-app.html' || f === 'initiative.html') return '';

@@ -548,7 +548,7 @@
 
   /* ---------- routage ---------- */
   function route(force) {
-    const h = location.hash.replace(/^#\/?/, '') || 'accueil';
+    const h = location.hash.replace(/^#\/?/, '').replace(/\?.*$/, '') || 'accueil'; /* « ?koffi=1 » (lien de Koffi) ne fait pas partie de l'écran */
     let [a, b, c] = h.split('/');
     if (a === 'fil') a = 'accueil';
     if (TABS.includes(a)) {
@@ -1710,7 +1710,7 @@
   /* Espace « Compte-rendu d'événement » (2026-11-02, demande explicite) : tous les comptes-rendus publiés, recherche + « Voir plus » par lots de 10. */
   function paneCRListe() {
     const PAS = 10, E = { q: '', decalage: 0, total: 0, jeton: 0 };
-    setPane('Comptes-rendus', `<div class="ev-top"><div class="search">${ic('search', 's')}<input id="crl-q" type="search" placeholder="Titre, événement ou ville…" aria-label="Rechercher un compte-rendu" autocomplete="off"></div></div>
+    setPane('Comptes-rendus', `<div id="kcrr" aria-label="Koffi et vos brouillons de compte-rendu"></div><div class="ev-top"><div class="search">${ic('search', 's')}<input id="crl-q" type="search" placeholder="Titre, événement ou ville…" aria-label="Rechercher un compte-rendu" autocomplete="off"></div></div>
       <div class="small muted" id="crl-n" style="margin:8px 4px 10px"></div><div id="crl-l"></div><div id="crl-more"></div>`);
     const charger = async debut => {
       const l = $('#crl-l'), more = $('#crl-more'), n = $('#crl-n'); if (!l) return;
@@ -1736,6 +1736,15 @@
     let t = null;
     $('#crl-q').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { E.q = e.target.value.trim(); charger(true); }, 300); });
     charger(true);
+    /* Koffi rédige un brouillon de compte-rendu (2026-12-02) : bouton + cartouches rouges « Brouillon de Koffi » (Modifier / Publier / Supprimer).
+       Scripts chargés à la demande ; réservé aux comptes connectés. #/comptesrendus?koffi=1 (lien de Koffi de navigation) ouvre aussitôt la fenêtre. */
+    if (S.me) {
+      const lire = (src, test) => test() ? Promise.resolve() : new Promise(ok => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
+      Promise.all([lire('/assets/koffi-credit.js?v=3', () => !!window.KoffiCredit), lire('/assets/koffi-comptes-rendus.js?v=1', () => !!window.KoffiCR)]).then(() => {
+        const zone = $('#kcrr'); if (!zone || !window.KoffiCR) return;
+        window.KoffiCR.monter(zone, { telephone: true, apres: x => { if (x === 'publie') charger(true); } });
+      });
+    }
   }
   /* « Toutes les actualités » : tous les comptes-rendus publiés (même ceux sans publication dans le fil), puis le fil complet. */
   async function paneActus() {

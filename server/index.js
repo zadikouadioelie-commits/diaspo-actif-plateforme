@@ -252,7 +252,7 @@ async function readBody(req) {
   const u = (req.url || "").split("?")[0];
   const bigPath = /^\/api\/conversations\/\d+\/messages$/.test(u);
   /* Koffi des sondages : PDF/photos joints (3 Mo au plus, soit ~4 Mo en base64 ; plafond de la plateforme 4,5 Mo) */
-  const kofiFichiers = u === "/api/kofi/sondages/messages";
+  const kofiFichiers = u === "/api/kofi/sondages/messages" || u === "/api/kofi/comptes-rendus/rediger";
   /* Réclamation de boutique : photo jointe de 1 Mo au plus, soit ~1,4 Mo en base64 */
   const retourPhoto = u === "/api/retours";
   const maxBody = bigPath ? 25e6 : kofiFichiers ? 5e6 : retourPhoto ? 2e6 : 1e6;
@@ -3541,7 +3541,7 @@ async function appelerRoute(method, pathname, req, body) {
   }
   return { status: 404, data: { error: "Route introuvable." } };
 }
-Kofi.register({ route, db, sendJSON, getCurrentUser, SEC, getPremiumStatut, getOrigin, creerNotif, checkFormationOwner, exigerPremium, appelerRoute, sondageCreer, sondageDiffusion, sondageAccesCreation, requireUtilisateurAbonne });
+Kofi.register({ route, db, sendJSON, getCurrentUser, SEC, getPremiumStatut, getOrigin, creerNotif, checkFormationOwner, exigerPremium, appelerRoute, sondageCreer, sondageDiffusion, sondageAccesCreation, requireUtilisateurAbonne, evenementEstTermine, crConstantes: () => ({ CR_TYPES, CR_ICONES, CR_RESUME_MAX }) });
 /* Envoyer un événement par e-mail (carte complète) + texte d'aperçu du lien (date, lieu) : server/partage-evenement.js. urlImagePartageEvenement est une déclaration de fonction (hissée). */
 /* Portefeuilles de sondages (2026-11-10) : ensembles de sondages avec titre et couverture, affichés comme un sondage ; fonctions d'index.js hissées (déclarations). */
 require("./sondage-portefeuilles").register({ route, db, sendJSON, getCurrentUser, sondagePeutCreer, sondageAutoCloture, nomCompteAffichage, sondageDiffusionLue });

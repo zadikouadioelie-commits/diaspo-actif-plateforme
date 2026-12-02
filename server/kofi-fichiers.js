@@ -45,9 +45,11 @@ function analyser(fichiers, opts) {
   opts = opts || {};
   const liste = Array.isArray(fichiers) ? fichiers.filter(f => f && typeof f.data === "string" && f.data.length) : [];
   if (!liste.length) return { ok: true, blocs: [], liste: [], resume: "" };
-  if (liste.length > MAX_FICHIERS) return { ok: false, code: "trop_de_fichiers", message: `Vous pouvez joindre ${MAX_FICHIERS} fichiers au plus à la fois.` };
+  /* opts.max : nombre de fichiers permis (3 par défaut ; 5 pour Koffi des comptes-rendus) ; opts.pagesTotal : plafond de pages PDF sur l'ensemble (le fournisseur d'IA en accepte 100 par demande). */
+  const max = Number(opts.max) > 0 ? Number(opts.max) : MAX_FICHIERS;
+  if (liste.length > max) return { ok: false, code: "trop_de_fichiers", message: `Vous pouvez joindre ${max} fichiers au plus à la fois.` };
   const blocs = [], sortie = [];
-  let total = 0;
+  let total = 0, pagesTotal = 0;
   for (const f of liste) {
     const brut = String(f.data);
     const b64 = brut.includes(",") ? brut.slice(brut.indexOf(",") + 1) : brut;
@@ -60,7 +62,10 @@ function analyser(fichiers, opts) {
     if (typeof opts.dangereux === "function" && opts.dangereux(buf)) return { ok: false, code: "format", message: `« ${nomSur(f.nom)} » n'a pas pu être accepté.` };
     if (t === "pdf") {
       if (/\/Encrypt\b/.test(buf.toString("latin1"))) return { ok: false, code: "pdf_protege", message: `« ${nomSur(f.nom)} » est protégé : retirez la protection, puis rejoignez-le.` };
-      if (pagesPdf(buf) > MAX_PAGES_PDF) return { ok: false, code: "trop_de_pages", message: `« ${nomSur(f.nom)} » a plus de ${MAX_PAGES_PDF} pages : envoyez seulement les pages utiles.` };
+      const np = pagesPdf(buf);
+      if (np > MAX_PAGES_PDF) return { ok: false, code: "trop_de_pages", message: `« ${nomSur(f.nom)} » a plus de ${MAX_PAGES_PDF} pages : envoyez seulement les pages utiles.` };
+      pagesTotal += np;
+      if (Number(opts.pagesTotal) > 0 && pagesTotal > Number(opts.pagesTotal)) return { ok: false, code: "trop_de_pages", message: `Les documents ont plus de ${opts.pagesTotal} pages au total : envoyez seulement les pages utiles.` };
     }
     const T = TYPES[t];
     blocs.push({ type: T.bloc, source: { type: "base64", media_type: T.media, data: buf.toString("base64") } });

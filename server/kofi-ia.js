@@ -276,6 +276,36 @@ function reponseFausseSondages({ systeme, messages }) {
   return rep({ action: "repondre", message: "Voici une explication sur les sondages." });
 }
 
+/* Koffi des comptes-rendus (2026-12-02) : réponses déterministes. Les documents joints sont LUS pour de bon (octets décodés) : lignes « TITRE: », « RESUME: », « SECTION: titre | texte »,
+   « FORT: », « TYPE: », « SUITE: AAAA-MM-JJ | texte ». Les notes collées (<notes_de_l_organisateur>) sont lues de la même façon. Marqueurs : PANNEFAUSSE, LIMITEFAUSSE, REQUETEFAUSSE, REFUSFAUX, JSONFAUX, IMPOSSIBLEFAUX. */
+function reponseFausseCompteRendu({ systeme, messages }) {
+  if (process.env.KOFI_FAUX_LOG) { try { fs.appendFileSync(process.env.KOFI_FAUX_LOG, JSON.stringify({ systeme, messages }) + "\n"); } catch (e) { /* sans importance */ } }
+  const dernierMsg = messages[messages.length - 1] || {};
+  const blocs = Array.isArray(dernierMsg.content) ? dernierMsg.content : [];
+  const dernier = blocs.length ? String((blocs.filter(b => b.type === "text").pop() || {}).text || "") : String(dernierMsg.content || "");
+  const entree = Math.ceil((String(systeme).length + messages.reduce((a, m) => a + JSON.stringify(m.content).length, 0)) / 4);
+  const docs = blocs.filter(b => b.type === "document");
+  const toutes = docs.map(b => Buffer.from(String(b.source && b.source.data || ""), "base64").toString("latin1")).join("\n") + "\n" + ((/<notes_de_l_organisateur>([\s\S]*?)<\/notes_de_l_organisateur>/.exec(dernier) || [])[1] || "");
+  if (/PANNEFAUSSE/.test(toutes)) throw new KofiIAErreur("indisponible", "Panne simulée.");
+  if (/REQUETEFAUSSE/.test(toutes)) throw new KofiIAErreur("requete", "Requête refusée par le fournisseur (simulée).");
+  if (/LIMITEFAUSSE/.test(toutes)) throw new KofiIAErreur("limite", "Limite simulée.");
+  if (/REFUSFAUX/.test(toutes)) return { texte: "", entree, sortie: 5, lecture_cache: 0, refus: true, arret: "refusal" };
+  const rep = (o) => ({ texte: JSON.stringify(o), entree, sortie: Math.ceil(JSON.stringify(o).length / 4), lecture_cache: 0, refus: false, arret: "end_turn" });
+  if (/JSONFAUX/.test(toutes)) return { texte: "Voici ma réponse sans structure.", entree, sortie: 8, lecture_cache: 0, refus: false, arret: "end_turn" };
+  if (/IMPOSSIBLEFAUX/.test(toutes)) return rep({ action: "impossible", message: "Ces documents ne parlent pas de cet événement." });
+  const cr = { titre: "", type_cr: "blanc", resume: "", details: [], forts: [], etape_texte: "", etape_date: "" };
+  for (const l of toutes.split(/\r?\n/)) {
+    let m;
+    if ((m = /^TITRE:\s*(.+)$/.exec(l))) cr.titre = m[1].trim();
+    else if ((m = /^TYPE:\s*(\S+)\s*$/.exec(l))) cr.type_cr = m[1];
+    else if ((m = /^RESUME:\s*(.+)$/.exec(l))) cr.resume += (cr.resume ? "\n\n" : "") + m[1].trim();
+    else if ((m = /^SECTION:\s*([^|]+)\|\s*(.+)$/.exec(l))) cr.details.push({ titre: m[1].trim(), texte: m[2].trim(), icone: "star" });
+    else if ((m = /^FORT:\s*(.+)$/.exec(l))) cr.forts.push(m[1].trim());
+    else if ((m = /^SUITE:\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(.+)$/.exec(l))) { cr.etape_date = m[1]; cr.etape_texte = m[2].trim(); }
+  }
+  return rep({ action: "compte_rendu", message: "J'ai lu " + (docs.length ? docs.length + " document(s)" : "votre texte") + " : " + cr.details.length + " section(s).", compte_rendu: cr });
+}
+
 function reponseFausseInscriptions({ systeme, messages }) {
   if (process.env.KOFI_FAUX_LOG) { try { fs.appendFileSync(process.env.KOFI_FAUX_LOG, JSON.stringify({ systeme, messages }) + "\n"); } catch (e) { /* sans importance */ } }
   const dernier = String((messages[messages.length - 1] || {}).content || "");
@@ -349,6 +379,7 @@ function reponseFausse({ systeme, messages }) {
   if (/ASSISTANT_RESEAU_PRO/.test(String(systeme))) return reponseFausseReseauPro({ systeme, messages });
   if (/ASSISTANT_BUSINESSPLAN/.test(String(systeme))) return reponseFausseBusinessPlan({ systeme, messages });
   if (/ASSISTANT_SONDAGES/.test(String(systeme))) return reponseFausseSondages({ systeme, messages });
+  if (/ASSISTANT_COMPTE_RENDU/.test(String(systeme))) return reponseFausseCompteRendu({ systeme, messages });
   if (/ASSISTANT_INSCRIPTIONS/.test(String(systeme))) return reponseFausseInscriptions({ systeme, messages });
   if (/ASSISTANT_NAVIGATION/.test(String(systeme))) return reponseFausseNavigation({ systeme, messages });
   if (/ASSISTANT_FORMATEUR/.test(String(systeme))) return reponseFausseCreateur({ systeme, messages });
