@@ -21887,6 +21887,11 @@ async function handleStripeWebhook(req, res) {
           && await inscPlacesPrises(type.id, inscriptionId) >= type.places_max;
         const statutFinal = quotaDepasse ? "liste_attente" : insc.statut;
         await db.prepare(`UPDATE insc_inscriptions SET statut_paiement='paye', statut=? WHERE id=?`).run(statutFinal, inscriptionId);
+        /* Réseau Pro (2026-12-02, demande explicite) : pour une inscription payante, on n'ajoute
+           la personne qu'une fois le paiement réellement confirmé (même principe que les
+           notifications/confirmations ci-dessous, jamais à la simple création de la ligne). */
+        try { await ajouterContactListe(await inscListeReseauPro(fiche), { prenom: insc.prenom, nom: insc.nom, email: insc.email, linked_user_id: insc.user_id || null }); }
+        catch (e) { logError(e, 'insc-inscription-reseau-pro-webhook'); }
         await db.prepare(`INSERT INTO wallet_transactions (insc_inscription_id,type,beneficiaire_id,montant,commission_rate,prix_billet,platform_fee,organizer_amount) VALUES (?,'platform_fee',NULL,?,?,?,?,?)`)
           .run(inscriptionId, platform_fee, COMMISSION_RATE, montant, platform_fee, organizer_amount);
         await db.prepare(`INSERT INTO wallet_transactions (insc_inscription_id,type,beneficiaire_id,montant,commission_rate,prix_billet,platform_fee,organizer_amount) VALUES (?,'organizer_credit',?,?,?,?,?,?)`)
@@ -52559,6 +52564,10 @@ route("POST", "/api/insc/fiches/:id/importer", async (req, res, params, body) =>
     await db.prepare(`INSERT INTO insc_inscriptions (fiche_id, type_id, evenement_id, user_id, reference, nom, prenom, email, telephone, reponses_json, statut, statut_paiement, consentements_json, ip_creation${dateSql ? ', created_at' : ''})
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?${dateSql ? ',?' : ''})`)
       .run(fiche.id, type.id, lie ? lie.evenement_id : null, null, reference, p.nom, p.prenom, p.email, p.telephone, JSON.stringify(reponses), p.present ? 'present' : 'confirme', 'non_concerne', '{}', 'import', ...(dateSql ? [dateSql] : []));
+    /* Réseau Pro (2026-12-02, demande explicite) : les inscrits importés sont des inscrits comme
+       les autres, ils rejoignent eux aussi la liste dédiée de la fiche. */
+    try { await ajouterContactListe(await inscListeReseauPro(fiche), { prenom: p.prenom, nom: p.nom, email: p.email, linked_user_id: null }); }
+    catch (e) { logError(e, 'insc-import-reseau-pro'); }
     importes++;
   }
   await inscJournaliser(fiche.id, user, 'import', `${importes} inscrit(s) importé(s) depuis un fichier CSV (${origine}) ; ${doublons} doublon(s) ignoré(s).`);
@@ -52587,6 +52596,30 @@ async function inscFicheProprietaire(req, ficheId) {
   const estAdmin = user.role === "administrateur" || (await AdminJunior.hasAdminPermission(user, "formulaires_inscription.gerer", db));
   if (!estProprio && !estAdmin) return { erreur: 403, msg: "Accès refusé." };
   return { user, fiche };
+}
+
+/* Liste Réseau Pro de la fiche, créée paresseusement pour les fiches qui existaient déjà avant
+   l'ajout de reseau_pro_liste_id (2026-12-02) — mêmes garanties que la création à la volée
+   dans POST /api/insc/fiches : indépendante de la fiche (aucune clé étrangère), donc jamais
+   supprimée avec elle. Mute fiche.reseau_pro_liste_id en mémoire pour éviter une double création
+   si l'appelant la réutilise ensuite dans la même requête. */
+async function inscListeReseauPro(fiche) {
+  if (fiche.reseau_pro_liste_id) return fiche.reseau_pro_liste_id;
+  if (!global.__inscFichesReseauProColEnsured) {
+    try { await db.prepare(`ALTER TABLE insc_fiches ADD COLUMN reseau_pro_liste_id INTEGER`).run(); }
+    catch (e) {}
+    global.__inscFichesReseauProColEnsured = true;
+  }
+  const nomFiche = String(fiche.nom || "").trim() || `Fiche #${fiche.id}`;
+  const id = (await db.prepare(
+    `INSERT INTO listes_diffusion (proprietaire_id, nom, description, icone) VALUES (?,?,?,?)`
+  ).run(fiche.owner_user_id, nomFiche,
+    `Inscrits à « ${nomFiche} » — alimentée automatiquement à chaque inscription, conservée même si la fiche d'inscription est supprimée.`,
+    "📋"
+  )).lastInsertRowid;
+  await db.prepare(`UPDATE insc_fiches SET reseau_pro_liste_id=? WHERE id=?`).run(id, fiche.id);
+  fiche.reseau_pro_liste_id = id;
+  return id;
 }
 
 async function inscJournaliser(ficheId, acteur, action, details, evenementId = null) {
@@ -52952,6 +52985,13 @@ route("POST", "/api/insc/fiches", async (req, res, params, body) => {
     init?.partenaires_evenements_json || '[]',
     init?.sponsors_evenements_json || '[]'
   )).lastInsertRowid;
+  /* Liste Réseau Pro créée automatiquement, même nom que la fiche (2026-12-02, demande
+     explicite) — alimentée à chaque inscription (voir les 4 points d'ajout dans ajouterContactListe)
+     et INDÉPENDANTE de la fiche : listes_diffusion n'a aucune clé étrangère vers insc_fiches,
+     donc elle survit même si la fiche est supprimée ou archivée, pour que le propriétaire
+     retrouve toujours qui s'était inscrit. */
+  try { await inscListeReseauPro({ id, owner_user_id: user.id, nom: String(body.nom).trim(), reseau_pro_liste_id: null }); }
+  catch (e) { logError(e, 'insc-fiche-reseau-pro-liste'); }
   let evenementsPublies = [];
   if (Array.isArray(body.evenement_ids)) {
     for (const eid of body.evenement_ids) {
@@ -53125,6 +53165,13 @@ route("PUT", "/api/insc/fiches/:id", async (req, res, params, body) => {
   if (set.length) {
     set.push("updated_at=datetime('now')");
     await db.prepare(`UPDATE insc_fiches SET ${set.join(",")} WHERE id=?`).run(...vals, fiche.id);
+  }
+  /* Garde la liste Réseau Pro synchronisée sur le nom de la fiche (demande explicite 2026-12-02 :
+     « une fiche du même nom ») — jamais bloquant si la liste a été renommée/supprimée par le
+     propriétaire depuis Réseau Pro, c'est son droit. */
+  if (body.nom !== undefined && fiche.reseau_pro_liste_id) {
+    try { await db.prepare("UPDATE listes_diffusion SET nom=? WHERE id=? AND proprietaire_id=?").run(String(body.nom).trim(), fiche.reseau_pro_liste_id, fiche.owner_user_id); }
+    catch (e) {}
   }
   if (titreBoutonAPropager && fiche.slug) {
     try {
@@ -54938,6 +54985,11 @@ route("POST", "/api/insc/public/:slug/inscriptions", async (req, res, params, bo
       JSON.stringify(reponses), statutInitial, "non_concerne",
       JSON.stringify(body.consentements || {}), ip
     )).lastInsertRowid;
+    /* Réseau Pro (2026-12-02, demande explicite) : toute personne qui s'inscrit rejoint la liste
+       dédiée de la fiche, même si son inscription reste "en attente de validation" — jamais
+       bloquant pour l'inscription elle-même. */
+    try { await ajouterContactListe(await inscListeReseauPro(fiche), { prenom: body.prenom, nom: body.nom, email: body.email || null, linked_user_id: user?.id || null }); }
+    catch (e) { logError(e, 'insc-inscription-reseau-pro'); }
 
     if (statutInitial === "confirme") await envoyerConfirmationInscription(id);
     /* Texte de notification distinct pour "inscrit" (validation_auto désactivé, demande

@@ -2704,6 +2704,11 @@ const MIGRATIONS = [
   // fermeture dans date_fermeture_inscriptions ; cette colonne en garde la trace pour que la fiche
   // reste ouverte même si l'événement lié est déjà terminé (voir GET /api/insc/public/:slug).
   ["insc_fiches", "prolongee_jusquau TEXT"],
+  // Liste Réseau Pro créée automatiquement à la création de la fiche (2026-12-02, demande
+  // explicite : garder une trace de tous les inscrits même si la fiche est supprimée) —
+  // référence listes_diffusion.id SANS clé étrangère : la liste doit survivre à la suppression
+  // de la fiche (voir DELETE /api/insc/fiches/:id, qui ne touche jamais à listes_diffusion).
+  ["insc_fiches", "reseau_pro_liste_id INTEGER"],
 ];
 
 /* Initialise updated_at pour les initiatives déjà existantes (jamais modifiées depuis) —
