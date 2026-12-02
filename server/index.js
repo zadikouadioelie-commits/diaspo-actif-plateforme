@@ -30271,14 +30271,56 @@ route("GET", "/api/admin/abonnes", async (req, res) => {
 
 /* ===== TRANSACTIONS — LISTE ===== */
 
+/* Avant le 2026-12-02, cette liste ne lisait QUE la table "transactions" — qui ne reçoit que les
+   commandes boutique, billets d'événement et inscriptions payantes. Les cotisations (adhesion_paiements),
+   achats de formation (formation_commandes), abonnements Premium (accred_paiements) et crédits Koffi
+   (kofi_commandes) ont chacun leur propre table de paiement et n'y apparaissaient jamais : un admin
+   voyait "aucune trace" de transactions pourtant bien réelles (signalé 2026-12-02). UNION de toutes les
+   tables de paiement de la plateforme pour que cette liste soit enfin exhaustive. */
 route("GET", "/api/admin/transactions", async (req, res) => {
   const user = await getCurrentUser(req);
   if (!user || user.role !== "administrateur") return sendJSON(res, 403, { error: "Réservé." });
   const txs = await db.prepare(`
-    SELECT t.*, u.nom AS user_nom
-    FROM transactions t
-    LEFT JOIN users u ON u.id = t.user_id
-    ORDER BY t.date_transaction DESC LIMIT 100
+    SELECT * FROM (
+      SELECT COALESCE(t.reference, 'TX-' || t.id) AS reference, u.nom AS user_nom, t.type AS type,
+             t.montant AS montant, t.statut AS statut, t.date_transaction AS date_transaction
+      FROM transactions t
+      LEFT JOIN users u ON u.id = t.user_id
+
+      UNION ALL
+
+      SELECT 'ADH-' || ap.id, COALESCE(u.nom, TRIM(COALESCE(am.prenom,'') || ' ' || am.nom)), 'adhesion',
+             ap.montant, CASE WHEN ap.statut='paye' THEN 'reussi' ELSE ap.statut END,
+             COALESCE(ap.date_paiement, ap.created_at)
+      FROM adhesion_paiements ap
+      LEFT JOIN adhesion_membres am ON am.id = ap.membre_id
+      LEFT JOIN users u ON u.id = am.linked_user_id
+
+      UNION ALL
+
+      SELECT 'FOR-' || fc.id, u.nom, 'formation',
+             fc.montant, CASE WHEN fc.statut='payee' THEN 'reussi' WHEN fc.statut='expiree' THEN 'echoue' ELSE fc.statut END,
+             COALESCE(fc.paye_le, fc.created_at)
+      FROM formation_commandes fc
+      LEFT JOIN users u ON u.id = fc.user_id
+
+      UNION ALL
+
+      SELECT 'ACC-' || acp.id, u.nom, 'abonnement',
+             acp.montant, CASE WHEN acp.statut='paye' THEN 'reussi' ELSE acp.statut END,
+             acp.updated_at
+      FROM accred_paiements acp
+      LEFT JOIN users u ON u.id = acp.user_id
+
+      UNION ALL
+
+      SELECT 'KOF-' || kc.id, u.nom, 'credits_koffi',
+             kc.montant, CASE WHEN kc.statut='payee' THEN 'reussi' WHEN kc.statut='expiree' THEN 'echoue' ELSE kc.statut END,
+             COALESCE(kc.paye_le, kc.created_at)
+      FROM kofi_commandes kc
+      LEFT JOIN users u ON u.id = kc.user_id
+    ) toutes_transactions
+    ORDER BY date_transaction DESC LIMIT 100
   `).all();
   sendJSON(res, 200, { transactions: txs });
 });
