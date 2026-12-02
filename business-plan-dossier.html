@@ -301,7 +301,7 @@ body.dp-inst{--dp-mono:Arial,Helvetica,sans-serif;--dp-display:Arial,Helvetica,s
 <script src="assets/bp-swot.js?v=1"></script>
 <script src="assets/bp-marche.js?v=1"></script>
 <script src="assets/bp-marketing.js?v=1"></script>
-<script src="assets/bp-organisation.js?v=1"></script>
+<script src="assets/bp-organisation.js?v=1"></script><script src="assets/bp-canvas.js?v=1"></script>
 <script src="assets/bp-enrichi.js?v=1"></script>
 <script src="assets/bp-previsionnel.js?v=1"></script>
 <script src="assets/bp-finance-avancee.js?v=1"></script>
@@ -1219,11 +1219,13 @@ function pageRisques(bp){
 }
 
 /* ---- Page : Business Model Canvas ---- */
+document.head.insertAdjacentHTML('beforeend', '<style>' + BPCanvas.CSS + '\n.bmc-proposition{--bpc-prop-h:64px}.bmc-segments{--bpc-seg-w:44px;--bpc-seg-h:27px;--bpc-gap:4px}.bmc-cell .bpc-prop{margin-bottom:6px}.bmc-cell .bpc-seg{margin-bottom:4px}.bpc-chaine{--bpc-t:9px;--bpc-s:8px;--bpc-etape-h:44px;--bpc-gap-e:12px;margin-top:10px}.bpc-chaine-t{font-family:var(--dp-mono);font-size:9px;color:var(--dp-ink-soft)}.bpc-prop img,.bpc-seg img,.bpc-etape img{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>');
 function pageBMC(bp){
   const b = (bp.sections||{}).business_model || {};
   const cells = [['partenaires','Partenaires clés','bmc-partenaires'],['activites','Activités clés','bmc-activites'],['proposition','Proposition de valeur','bmc-proposition value'],['relations','Relations clients','bmc-relations'],['segments','Segments de clientèle','bmc-segments'],['ressources','Ressources clés','bmc-ressources'],['canaux','Canaux','bmc-canaux'],['couts','Structure de coûts','bmc-couts'],['revenus','Sources de revenus','bmc-revenus']];
-  if (!cells.some(([k])=>has(b[k]))) return '';
-  const grid = `<div class="bmc-grid">${cells.map(([k,l,cls])=>`<div class="bmc-cell ${cls}"><h5>${esc(l)}</h5><p>${has(b[k])?esc(b[k]):'—'}</p></div>`).join('')}</div>`;
+  if (!cells.some(([k])=>has(b[k])) && !BPCanvas.aDesVisuels(b)) return '';
+  const visuel = { proposition: BPCanvas.propositionHtml(b), segments: BPCanvas.segmentsHtml(b) };   /* photos facultatives du Canvas (2026-12-02) */
+  const grid = `<div class="bmc-grid">${cells.map(([k,l,cls])=>`<div class="bmc-cell ${cls}"><h5>${esc(l)}</h5>${visuel[k]||''}${has(b[k])?`<p>${esc(b[k])}</p>`:(visuel[k]?'':'<p>—</p>')}</div>`).join('')}</div>${BPCanvas.chaineHtml(b)}`;
   const ueItems = [['Prix moyen', has(b.prix_moyen)?fmtEUR(b.prix_moyen):''],['CAC', has(b.cac)?fmtEUR(b.cac):''],['LTV', has(b.ltv)?fmtEUR(b.ltv):''],['Marge brute', pct(b.marge_brute_pct)]];
   // Profil numérique/SaaS : les métriques d'usage priment sur le prix moyen classique --
   // remontées ici plutôt que laissées dans le détail produit, en tête de la ligne de KPI.
@@ -2467,6 +2469,24 @@ async function generatePPTX(){
           slide.addShape(R, { x, y, w:cw, h:ch, fill:{color:isValue?C.navy:C.paper}, line:{color:C.line, width:0.5} });
           slide.addText(label.toUpperCase(), { x:x+0.12, y:y+0.08, w:cw-0.24, h:0.3, fontFace:FB, fontSize:7.5, bold:true, color:isValue?C.orange:C.soft, charSpacing:0.5 });
           slide.addText(has(b[key])?String(b[key]):'—', { x:x+0.12, y:y+0.38, w:cw-0.24, h:ch-0.46, fontFace:FB, fontSize:9, color:isValue?C.white:C.ink, valign:'top' });
+        });
+      }
+    }
+
+    /* ---------- Photos du Canvas : chaîne de valeur (2026-12-02) ---------- */
+    {
+      const v = BPCanvas.visuels(s.business_model);
+      if (v.chaine.length) {
+        const slide = pres.addSlide(); slide.background = { color: C.white };
+        chrome(slide, 'Business Model');
+        title(slide, 'Chaîne de valeur', { fontSize:24, h:0.7, y:1.0 });
+        const n = v.chaine.length, gap = 0.22, cw = Math.min(2.2, (W-MX*2-gap*(n-1))/n), ih = cw*0.62;
+        const x0 = MX + (W-MX*2-(cw*n+gap*(n-1)))/2, y0 = 2.6;
+        v.chaine.forEach((e,i) => {
+          const x = x0+i*(cw+gap);
+          if (e.url) { try { slide.addImage({ path:new URL(e.url, location.href).href, x, y:y0, w:cw, h:ih, sizing:{ type:'cover', w:cw, h:ih } }); } catch(_) { /* image illisible : l'étape reste lisible sans */ } }
+          slide.addText(e.titre||'', { x, y:y0+ih+0.1, w:cw, h:0.35, fontFace:FB, fontSize:11, bold:true, color:C.ink, align:'center', valign:'top' });
+          if (e.detail) slide.addText(e.detail, { x, y:y0+ih+0.45, w:cw, h:0.5, fontFace:FB, fontSize:9, color:C.soft, align:'center', valign:'top' });
         });
       }
     }

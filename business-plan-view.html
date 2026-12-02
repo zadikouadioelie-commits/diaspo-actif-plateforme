@@ -448,6 +448,7 @@
 <script src="assets/bp-marche.js?v=1"></script>
 <script src="assets/bp-marketing.js?v=1"></script>
 <script src="assets/bp-organisation.js?v=1"></script>
+<script src="assets/bp-canvas.js?v=1"></script>
 <script src="assets/bp-enrichi.js?v=1"></script>
 <script src="assets/bp-previsionnel.js?v=1"></script>
 <script src="assets/bp-finance-avancee.js?v=1"></script>
@@ -713,6 +714,7 @@ function renderMarketingView(mk, sections){
   return html;
 }
 
+document.head.insertAdjacentHTML('beforeend', '<style>' + BPCanvas.CSS + '\n.bmc-proposition{--bpc-prop-h:150px}.bmc-segments{--bpc-seg-w:72px;--bpc-seg-h:42px;--bpc-gap:8px}.bpc-chaine{--bpc-t:12px;--bpc-s:11px;--bpc-etape-h:78px;padding-top:6px}.bmc-cell .bpc-seg-t b{font-size:12px}@media print{.bpc-prop img,.bpc-seg img,.bpc-etape img{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style>');
 function renderBMC(bm){
   const cells = [
     ['partenaires','Partenaires clés','bmc-partenaires'],['activites','Activités clés','bmc-activites'],
@@ -720,10 +722,14 @@ function renderBMC(bm){
     ['segments','Segments de clientèle','bmc-segments'],['ressources','Ressources clés','bmc-ressources'],
     ['canaux','Canaux','bmc-canaux'],['couts','Structure de coûts','bmc-couts'],['revenus','Sources de revenus','bmc-revenus'],
   ];
-  const hasAny = cells.some(([k]) => has(bm?.[k]));
+  /* Photos du Canvas (2026-12-02) : assets/bp-canvas.js — facultatives, le Canvas reste identique sans photo. */
+  const visuel = { proposition: BPCanvas.propositionHtml(bm), segments: BPCanvas.segmentsHtml(bm) };
+  const hasAny = cells.some(([k]) => has(bm?.[k])) || BPCanvas.aDesVisuels(bm);
   if (!hasAny) return '';
-  let html = `<div class="bmc-grid">${cells.map(([k,label,cls]) => `
-    <div class="bmc-cell ${cls}"><h5>${label}</h5><p>${has(bm[k]) ? nl2br(bm[k]) : '—'}</p></div>`).join('')}</div>`;
+  let html = `<div class="bmc-grid">${cells.map(([k,label,cls]) => {
+    const corps = has(bm[k]) ? `<p>${nl2br(bm[k])}</p>` : (visuel[k] ? '' : '<p>—</p>');
+    return `<div class="bmc-cell ${cls}"><h5>${label}</h5>${visuel[k] || ''}${corps}</div>`;
+  }).join('')}</div>${BPCanvas.chaineHtml(bm)}`;
   if (Array.isArray(bm.partenaires_liste) && bm.partenaires_liste.length) {
     html += `<div class="bpv-table-wrap" style="margin-top:16px;"><table class="bpv-table"><thead><tr><th>Partenaire</th><th>Type</th><th>Pays</th><th>Rôle attendu</th><th>Niveau</th><th>Contact</th></tr></thead><tbody>
       ${bm.partenaires_liste.map(p => `<tr><td><strong>${esc(p.nom)}</strong></td><td>${esc(p.type||'')}</td><td>${esc(p.pays||'')}</td><td>${esc(p.role||'')}</td><td>${esc(p.niveau||'')}</td><td>${esc(p.contact||'')}</td></tr>`).join('')}

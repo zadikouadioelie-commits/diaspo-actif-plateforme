@@ -179,6 +179,16 @@ html,body{height:100%;overflow:hidden;}
 .bmc-cell.canaux{grid-column:4;grid-row:2;}
 .bmc-foot{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;}
 .bmc-foot .bmc-cell{border-color:var(--orange-light);}
+.bmcp-ligne{display:grid;grid-template-columns:132px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--border);}
+.bmcp-slot{display:flex;flex-direction:column;gap:6px;align-items:flex-start;}
+.bmcp-slot img{width:132px;height:72px;object-fit:cover;border-radius:8px;display:block;}
+.bmcp-slot img.bmcp-grande{width:240px;height:130px;}
+.bmcp-vide{width:132px;height:72px;border-radius:8px;border:1px dashed var(--border);display:grid;place-items:center;font-size:11px;color:var(--muted,#64748b);}
+.bmcp-champs{display:flex;flex-direction:column;gap:6px;min-width:0;}
+.bmcp-champs input{width:100%;box-sizing:border-box;}
+.bmcp-btns{display:flex;gap:6px;flex-wrap:wrap;}
+.bmcp-actions{display:flex;gap:4px;}
+@media(max-width:640px){.bmcp-ligne{grid-template-columns:1fr;}}
 
 /* Tableau produits/services */
 .bp-table{width:100%;border-collapse:collapse;font-size:13px;}
@@ -666,6 +676,7 @@ body.bp-type-agriculture .bp-conditionnel-agriculture { display: block; }
 <script src="assets/bp-marche.js?v=1"></script>
 <script src="assets/bp-marketing.js?v=1"></script>
 <script src="assets/bp-organisation.js?v=1"></script>
+<script src="assets/bp-canvas.js?v=1"></script>
 <script src="assets/bp-enrichi.js?v=1"></script>
 <script src="assets/bp-previsionnel.js?v=1"></script>
 <script src="assets/bp-finance-avancee.js?v=1"></script>
@@ -3381,6 +3392,11 @@ function renderBMC() {
         ${bmcField('revenus','💰 Sources de revenus','Comment gagnez-vous de l\'argent ?')}
       </div>
     </div>
+    <div class="bp-card-inner"><h3>🖼️ Photos du Canvas<span class="bp-badge-new">Nouveau</span></h3>
+      <p class="bp-intro">Facultatif : des photos rendent le Canvas plus parlant. Une pour la proposition de valeur, une vignette par segment de clientèle, et les étapes de votre chaîne de valeur (de la production au client). Sans photo, le Canvas reste comme avant.</p>
+      <p class="bp-note" id="bmc-photos-msg" role="status"></p>
+      <div id="bmc-photos-corps">${bmcPhotosHtml()}</div>
+    </div>
     <!-- Unit Economics (2026-08-26, cahier des charges point 9) : "économie d'un client",
          chiffres agrégés au niveau du projet -- pas une fiche par produit, contrairement à
          "Capacité & exploitation" (renderProduits) qui elle est répétable par produit. -->
@@ -3410,6 +3426,64 @@ function renderBMC() {
       <div id="partenaires-list">${renderPartenaires(s.partenaires_liste || [{ nom:'', type:'entreprise', pays:'', secteur:'', role:'', niveau:'moyen', contact:'', interet:'', commentaire:'' }])}</div>
     </div>
   </div>`;
+}
+/* ---- Photos du Canvas (2026-12-02) — voir assets/bp-canvas.js ---- */
+function bmcPhotosHtml() {
+  const s = sections.business_model || {}, ro = monRole==='lecteur';
+  const slot = (zone, i, url, grande) => `<div class="bmcp-slot">
+    ${url ? `<img class="${grande?'bmcp-grande':''}" src="${escA(url)}" alt="Photo choisie">` : '<span class="bmcp-vide">Pas de photo</span>'}
+    ${ro ? '' : `<div class="bmcp-btns"><label class="btn btn-outline btn-sm" style="cursor:pointer;margin:0;">📷 ${url?'Changer':'Choisir une photo'}<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none;" onchange="bmcPhotoEnvoyer(this,'${zone}',${i})"></label>${url ? `<button type="button" class="btn btn-outline btn-sm" onclick="bmcPhotoRetirer('${zone}',${i})">Retirer la photo</button>` : ''}</div>`}
+  </div>`;
+  const actions = (zone, i, n) => ro ? '' : `<div class="bmcp-actions">
+    <button type="button" class="btn btn-outline btn-sm" ${i===0?'disabled':''} onclick="bmcDeplacer('${zone}',${i},-1)" aria-label="Monter">↑</button>
+    <button type="button" class="btn btn-outline btn-sm" ${i===n-1?'disabled':''} onclick="bmcDeplacer('${zone}',${i},1)" aria-label="Descendre">↓</button>
+    <button type="button" class="btn btn-outline btn-sm" onclick="bmcSupprimer('${zone}',${i})" aria-label="Supprimer cette ligne">✕</button></div>`;
+  const seg = Array.isArray(s.segments_visuels) ? s.segments_visuels : [];
+  const chn = Array.isArray(s.chaine_valeur) ? s.chaine_valeur : [];
+  const ligne = (zone, l, i, n, champNom, ph1, ph2) => `<div class="bmcp-ligne">${slot(zone, i, BPCanvas.urlImage(l.url))}
+    <div class="bmcp-champs"><input type="text" value="${escA(l[champNom]||'')}" placeholder="${ph1}" maxlength="80" ${ro?'readonly':''} oninput="bmcPhotoChamp('${zone}',${i},'${champNom}',this.value)" aria-label="${ph1}">
+    <input type="text" value="${escA(l.detail||'')}" placeholder="${ph2}" maxlength="120" ${ro?'readonly':''} oninput="bmcPhotoChamp('${zone}',${i},'detail',this.value)" aria-label="${ph2}"></div>${actions(zone, i, n)}</div>`;
+  return `<h4 style="margin:6px 0;">Proposition de valeur</h4>
+    <div class="bmcp-ligne" style="border-top:none;">${slot('proposition', 0, BPCanvas.urlImage(s.photo_proposition), true)}<p class="bp-note" style="margin:0;">Une belle photo du produit ou du service, affichée dans le bloc « Proposition de valeur ».</p></div>
+    <h4 style="margin:14px 0 6px;">Segments de clientèle <small style="font-weight:400;">(${seg.length}/${BPCanvas.MAX_SEGMENTS})</small></h4>
+    ${seg.map((l,i) => ligne('segments', l, i, seg.length, 'nom', 'Nom du segment (ex. Diaspora ivoirienne)', 'Précision (ex. France et Europe, vente en ligne)')).join('')}
+    ${ro || seg.length>=BPCanvas.MAX_SEGMENTS ? '' : `<button type="button" class="btn btn-outline btn-sm" onclick="bmcPhotoAjouter('segments')">+ Ajouter un segment</button>`}
+    <h4 style="margin:14px 0 6px;">Chaîne de valeur <small style="font-weight:400;">(${chn.length}/${BPCanvas.MAX_CHAINE} étapes, dans l'ordre)</small></h4>
+    ${chn.map((l,i) => ligne('chaine', l, i, chn.length, 'titre', 'Étape (ex. Production)', 'Précision (ex. coopératives locales)')).join('')}
+    ${ro || chn.length>=BPCanvas.MAX_CHAINE ? '' : `<button type="button" class="btn btn-outline btn-sm" onclick="bmcPhotoAjouter('chaine')">+ Ajouter une étape</button>`}`;
+}
+function bmcListe(zone) {
+  if (!sections.business_model) sections.business_model = {};
+  const k = zone==='segments' ? 'segments_visuels' : 'chaine_valeur';
+  if (!Array.isArray(sections.business_model[k])) sections.business_model[k] = [];
+  return sections.business_model[k];
+}
+function bmcPhotosRendre() { const el = document.getElementById('bmc-photos-corps'); if (el) el.innerHTML = bmcPhotosHtml(); }
+function bmcPhotoMsg(t) { const el = document.getElementById('bmc-photos-msg'); if (el) el.textContent = t || ''; }
+function bmcPhotoChamp(zone, i, champ, val) { const l = bmcListe(zone); if (l[i]) { l[i][champ] = val; markDirty(); } }
+function bmcPhotoAjouter(zone) {
+  const l = bmcListe(zone), max = zone==='segments' ? BPCanvas.MAX_SEGMENTS : BPCanvas.MAX_CHAINE;
+  if (l.length >= max) return;
+  l.push(zone==='segments' ? BPCanvas.nouveauSegment() : BPCanvas.nouvelleEtape()); markDirty(); bmcPhotosRendre();
+}
+function bmcSupprimer(zone, i) { bmcListe(zone).splice(i, 1); markDirty(); bmcPhotosRendre(); }
+function bmcDeplacer(zone, i, d) { const l = bmcListe(zone), j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; markDirty(); bmcPhotosRendre(); }
+function bmcPhotoRetirer(zone, i) {
+  if (zone==='proposition') { if (!sections.business_model) sections.business_model = {}; sections.business_model.photo_proposition = ''; }
+  else { const l = bmcListe(zone); if (l[i]) l[i].url = ''; }
+  markDirty(); bmcPhotosRendre();
+}
+async function bmcPhotoEnvoyer(inp, zone, i) {
+  const f = inp.files && inp.files[0]; if (!f) return;
+  bmcPhotoMsg('Envoi de la photo…');
+  try {
+    const fichier = typeof compressImageFile === 'function' ? await compressImageFile(f, 1200, 1200, 0.85) : f;
+    const url = await uploadMedia(fichier, 'post');
+    if (!BPCanvas.urlImage(url)) throw new Error('Adresse de photo non valide');
+    if (zone==='proposition') { if (!sections.business_model) sections.business_model = {}; sections.business_model.photo_proposition = url; }
+    else { const l = bmcListe(zone); if (l[i]) l[i].url = url; }
+    markDirty(); bmcPhotosRendre(); bmcPhotoMsg('Photo ajoutée.');
+  } catch (e) { bmcPhotoMsg('La photo n’a pas pu être envoyée : ' + (e.message || 'erreur') + '. Réessayez avec une image JPEG, PNG ou WebP.'); inp.value = ''; }
 }
 function updateBMC(key,val) {
   if (!sections.business_model) sections.business_model={};
