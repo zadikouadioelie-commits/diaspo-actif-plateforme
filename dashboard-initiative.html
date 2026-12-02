@@ -10519,7 +10519,9 @@ async function voRenderPublies(){
   el.innerHTML = '<div style="text-align:center;padding:30px;color:var(--muted);">Chargement…</div>';
   try{
     const r = await api('GET', `/initiatives/${initId}/vote-scrutins?archived=0`);
-    const publies = (r.scrutins || []).filter(s => s.statut !== 'brouillon');
+    /* Corrigé le 2026-12-02 : ce onglet n'alimentait pas VO_SCRUTINS, que « Gérer » (voOuvrirDetail) consulte → « Cannot read properties of undefined (reading 'nom') ». */
+    VO_SCRUTINS = r.scrutins || [];
+    const publies = VO_SCRUTINS.filter(s => s.statut !== 'brouillon');
     if (!publies.length) {
       el.innerHTML = `<div style="text-align:center;padding:40px;color:var(--muted);">Aucun vote publié pour le moment. Un scrutin apparaît ici dès qu'il est ouvert.</div>`;
       return;
@@ -10872,10 +10874,19 @@ async function voEnregistrerEtPublierScrutin(){
 }
 
 async function voOuvrirDetail(scrutinId){
-  VO_SCRUTIN_ACTUEL = VO_SCRUTINS.find(s=>s.id===scrutinId);
+  VO_SCRUTIN_ACTUEL = VO_SCRUTINS.find(s=>Number(s.id)===Number(scrutinId));
   const el = document.getElementById('votes-init-content');
   el.innerHTML = '<div style="text-align:center;padding:30px;color:var(--muted);">Chargement…</div>';
   try{
+    /* Filet de sécurité : scrutin absent de la liste en mémoire (autre onglet, liste rafraîchie…) → on le relit sur le serveur, archivés compris. */
+    if(!VO_SCRUTIN_ACTUEL && window.__vitrineInitId){
+      for(const arch of [0,1]){
+        const rl = await api('GET', `/initiatives/${window.__vitrineInitId}/vote-scrutins?archived=${arch}`);
+        const trouve = (rl.scrutins||[]).find(s=>Number(s.id)===Number(scrutinId));
+        if(trouve){ VO_SCRUTINS = rl.scrutins||[]; VO_SCRUTIN_ACTUEL = trouve; break; }
+      }
+    }
+    if(!VO_SCRUTIN_ACTUEL) throw new Error("Ce scrutin est introuvable. Rechargez la page puis réessayez.");
     const [rr, re, rp] = await Promise.all([
       api('GET', `/vote-scrutins/${scrutinId}/resolutions`),
       api('GET', `/vote-scrutins/${scrutinId}/electeurs`).catch(()=>({electeurs:[]})),
