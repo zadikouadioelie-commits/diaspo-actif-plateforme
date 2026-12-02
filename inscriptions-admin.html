@@ -1314,6 +1314,115 @@ function iaOuvrirImportInscrits() {
     } catch (err) { ia_toast(err.message || 'Import impossible.', false); bouton.disabled = false; }
   });
 }
+/* « 📤 Exporter les inscrits » (2026-12-02, demande explicite) — fiche partageable des inscrits : tous, par type d'inscription, ou des personnes
+   précises (une seule = sa fiche individuelle). Colonnes : nom, prénom, e-mail, téléphone, adresse postale (réponses du formulaire), statut, etc.,
+   plus un récapitulatif. Téléchargement Excel / CSV / PDF, ou envoi par e-mail (fichiers joints). Mise en forme côté serveur (server/insc-export.js). */
+async function iaOuvrirExportInscrits(idsInitiaux) {
+  const fiche = selectedFiche();
+  if (!fiche) return;
+  let liste = [];
+  try { liste = (await api('GET', `/insc/fiches/${fiche.id}/inscriptions`)).inscriptions || []; }
+  catch (e) { ia_toast(e.message || 'Chargement des inscrits impossible.', false); return; }
+  if (!liste.length) { ia_toast('Aucun inscrit à exporter pour le moment.', false); return; }
+  const typesFiche = state.ficheDetail?.types || [];
+  const etat = { mode: (idsInitiaux && idsInitiaux.length) ? 'personnes' : 'tous', types: new Set(), ids: new Set(idsInitiaux || []), inclure: false, filtre: '' };
+  const visibles = () => liste.filter(i => etat.inclure || (i.statut !== 'annule' && !i.archive));
+  const choisis = () => etat.mode === 'personnes' ? liste.filter(i => etat.ids.has(i.id))
+    : etat.mode === 'types' ? visibles().filter(i => etat.types.has(i.type_id)) : visibles();
+  const requete = () => {
+    const q = new URLSearchParams();
+    if (etat.mode === 'personnes') q.set('ids', [...etat.ids].join(','));
+    else { if (etat.mode === 'types') q.set('type_ids', [...etat.types].join(',')); if (etat.inclure) q.set('inclure', '1'); }
+    return q;
+  };
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(20,20,30,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;';
+  const champ = 'width:100%;box-sizing:border-box;padding:9px 11px;border:1.5px solid oklch(0.85 0.004 30);border-radius:9px;font:inherit;font-size:13px;';
+  const bouton = 'border:1px solid oklch(0.8 0.006 30);background:#fff;color:oklch(0.2 0.006 30);font-weight:700;font-size:13px;padding:10px 16px;border-radius:9px;cursor:pointer;';
+  const comptes = (typeId) => visibles().filter(i => i.type_id === typeId).length;
+  overlay.innerHTML = `
+    <div style="background:#fff;color:oklch(0.2 0.006 30);border-radius:16px;max-width:640px;width:100%;max-height:92vh;overflow-y:auto;padding:24px;box-sizing:border-box;">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:4px;">
+        <h3 style="margin:0;font-size:17px;color:inherit;">📤 Exporter les inscrits — « ${escH(fiche.nom)} »</h3>
+        <button type="button" data-ex-fermer style="background:none;border:none;font-size:20px;cursor:pointer;color:oklch(0.55 0.006 30);flex-shrink:0;">✕</button>
+      </div>
+      <p style="font-size:12.5px;color:oklch(0.5 0.006 30);margin:0 0 14px;line-height:1.55;">Une fiche avec une colonne par information (nom, prénom, e-mail, téléphone, adresse postale, réponses au formulaire, statut, paiement, présence…) et un récapitulatif par type d'inscription.</p>
+      <div style="font-size:13px;font-weight:700;margin-bottom:6px;">Qui exporter ?</div>
+      <label style="display:flex;gap:8px;align-items:center;font-size:13.5px;padding:4px 0;cursor:pointer;"><input type="radio" name="ex-mode" value="tous" ${etat.mode === 'tous' ? 'checked' : ''}> Tous les inscrits</label>
+      <label style="display:flex;gap:8px;align-items:center;font-size:13.5px;padding:4px 0;cursor:pointer;"><input type="radio" name="ex-mode" value="types"> Un ou plusieurs types d'inscription</label>
+      <div data-ex-types style="display:none;margin:2px 0 6px 26px;">
+        ${typesFiche.map(t => `<label style="display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0;cursor:pointer;"><input type="checkbox" data-ex-type="${t.id}"> ${escH(t.label || t.nom || 'Type')} <span style="color:oklch(0.55 0.006 30);">(<span data-ex-nbtype="${t.id}">${comptes(t.id)}</span>)</span></label>`).join('') || '<div style="font-size:12.5px;color:oklch(0.55 0.006 30);">Aucun type d\'inscription.</div>'}
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;font-size:13.5px;padding:4px 0;cursor:pointer;"><input type="radio" name="ex-mode" value="personnes" ${etat.mode === 'personnes' ? 'checked' : ''}> Des personnes précises <span style="color:oklch(0.55 0.006 30);font-size:12px;">(une seule = sa fiche individuelle)</span></label>
+      <div data-ex-pers style="display:${etat.mode === 'personnes' ? 'block' : 'none'};margin:4px 0 6px 26px;">
+        <input type="search" data-ex-filtre placeholder="Chercher un nom, un e-mail…" style="${champ}margin-bottom:6px;">
+        <div data-ex-liste style="max-height:190px;overflow-y:auto;border:1px solid oklch(0.9 0.004 30);border-radius:9px;padding:4px 10px;"></div>
+      </div>
+      <label data-ex-inclure-ligne style="display:${etat.mode === 'personnes' ? 'none' : 'flex'};gap:8px;align-items:center;font-size:12.5px;color:oklch(0.4 0.006 30);margin-top:8px;cursor:pointer;"><input type="checkbox" data-ex-inclure> Inclure aussi les inscriptions annulées ou archivées</label>
+      <div data-ex-compte style="margin:14px 0 10px;font-size:13.5px;font-weight:700;"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" data-ex-fmt="excel" style="${bouton}">📊 Excel</button>
+        <button type="button" data-ex-fmt="csv" style="${bouton}">⬇️ CSV</button>
+        <button type="button" data-ex-fmt="pdf" style="${bouton}" title="Ouvre un aperçu imprimable — choisissez « Enregistrer en PDF » dans la boîte d'impression.">🖨️ PDF / imprimer</button>
+      </div>
+      <div style="margin-top:18px;padding-top:16px;border-top:1px solid oklch(0.92 0.004 30);">
+        <div style="font-size:13px;font-weight:700;margin-bottom:6px;">✉️ Envoyer la fiche par e-mail</div>
+        <input type="text" data-ex-dest placeholder="Adresse(s) e-mail, séparées par une virgule (5 maximum)" value="${escH((IA_ME && IA_ME.email) || '')}" style="${champ}">
+        <textarea data-ex-msg rows="2" placeholder="Message d'accompagnement (facultatif)" style="${champ}margin-top:8px;resize:vertical;"></textarea>
+        <div style="font-size:11.5px;color:oklch(0.5 0.006 30);margin:6px 0 10px;line-height:1.5;">Le message contient le récapitulatif ; les fichiers Excel et CSV joints contiennent toutes les colonnes. Ce sont des données personnelles : n'envoyez-les qu'à des personnes qui en ont besoin pour l'événement.</div>
+        <button type="button" data-ex-envoyer style="background:oklch(0.32 0.09 258);border:none;color:#fff;font-weight:700;font-size:13px;padding:11px 18px;border-radius:9px;cursor:pointer;">✉️ Envoyer la fiche</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  const $ = (s) => overlay.querySelector(s);
+  const dessinerListe = () => {
+    const f = etat.filtre.trim().toLowerCase();
+    const l = liste.filter(i => !f || `${i.prenom} ${i.nom} ${i.email || ''}`.toLowerCase().includes(f));
+    $('[data-ex-liste]').innerHTML = l.map(i => `<label style="display:flex;gap:8px;align-items:center;font-size:13px;padding:4px 0;cursor:pointer;"><input type="checkbox" data-ex-pid="${i.id}" ${etat.ids.has(i.id) ? 'checked' : ''}> <span>${escH(i.prenom)} ${escH(i.nom)} <span style="color:oklch(0.55 0.006 30);font-size:12px;">— ${escH(i.type_label || '')}${i.statut === 'annule' ? ' · annulée' : ''}${i.archive ? ' · archivée' : ''}</span></span></label>`).join('') || '<div style="font-size:12.5px;color:oklch(0.55 0.006 30);padding:8px 0;">Personne ne correspond.</div>';
+  };
+  const maj = () => {
+    const n = choisis().length;
+    $('[data-ex-compte]').textContent = n ? `${n} inscrit${n > 1 ? 's' : ''} ser${n > 1 ? 'ont' : 'a'} exporté${n > 1 ? 's' : ''}.` : 'Aucun inscrit sélectionné.';
+    overlay.querySelectorAll('[data-ex-fmt],[data-ex-envoyer]').forEach(b => { b.disabled = !n; b.style.opacity = n ? '1' : '.45'; b.style.cursor = n ? 'pointer' : 'not-allowed'; });
+    typesFiche.forEach(t => { const s = overlay.querySelector(`[data-ex-nbtype="${t.id}"]`); if (s) s.textContent = comptes(t.id); });
+  };
+  dessinerListe(); maj();
+  overlay.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.name === 'ex-mode') {
+      etat.mode = t.value;
+      $('[data-ex-types]').style.display = etat.mode === 'types' ? 'block' : 'none';
+      $('[data-ex-pers]').style.display = etat.mode === 'personnes' ? 'block' : 'none';
+      $('[data-ex-inclure-ligne]').style.display = etat.mode === 'personnes' ? 'none' : 'flex';
+    } else if (t.dataset.exType) { const id = parseInt(t.dataset.exType); t.checked ? etat.types.add(id) : etat.types.delete(id); }
+    else if (t.dataset.exPid) { const id = parseInt(t.dataset.exPid); t.checked ? etat.ids.add(id) : etat.ids.delete(id); }
+    else if (t.hasAttribute('data-ex-inclure')) { etat.inclure = t.checked; }
+    maj();
+  });
+  overlay.addEventListener('input', (e) => { if (e.target.hasAttribute('data-ex-filtre')) { etat.filtre = e.target.value; dessinerListe(); } });
+  overlay.addEventListener('click', async (e) => {
+    if (e.target === overlay || e.target.closest('[data-ex-fermer]')) { overlay.remove(); return; }
+    const fmt = e.target.closest('[data-ex-fmt]');
+    if (fmt && !fmt.disabled) {
+      const q = requete(); q.set('format', fmt.dataset.exFmt);
+      window.open(`/api/insc/fiches/${fiche.id}/export-inscrits?${q.toString()}`, '_blank');
+      return;
+    }
+    const envoyer = e.target.closest('[data-ex-envoyer]');
+    if (envoyer && !envoyer.disabled) {
+      const q = requete();
+      envoyer.disabled = true; const ancien = envoyer.textContent; envoyer.textContent = 'Envoi en cours…';
+      try {
+        const r = await api('POST', `/insc/fiches/${fiche.id}/export-inscrits/envoyer`, {
+          ids: q.get('ids') || '', type_ids: q.get('type_ids') || '', inclure: q.get('inclure') || '',
+          destinataires: $('[data-ex-dest]').value, message: $('[data-ex-msg]').value,
+        });
+        ia_toast(`Fiche envoyée (${r.nb} inscrit${r.nb > 1 ? 's' : ''}).`, true);
+        overlay.remove();
+      } catch (err) { ia_toast(err.message || 'Envoi impossible.', false); envoyer.disabled = false; envoyer.textContent = ancien; }
+    }
+  });
+}
 /* « 💛 Don / Cagnotte » (2026-10-07, demande explicite) — relie CE formulaire à un don ou à une cagnotte de l'organisateur, avec la
    possibilité d'en créer un(e) sur place quand il n'y en a pas encore. Aucun nouveau type de champ ni nouvelle route : on réutilise le
    lien déjà existant cagnottes.insc_fiche_id (PUT /api/cagnottes/:id) ; la page publique du formulaire affiche déjà le bouton « Soutenir »
@@ -3259,6 +3368,7 @@ function renderPresences() {
       <div style="display:flex;justify-content:space-between;gap:10px;"><span style="color:oklch(0.55 0.006 30);">Référence</span><span style="font-weight:600;font-family:'IBM Plex Mono',monospace;">${escH(selected.reference||'—')}</span></div>
       <div style="display:flex;justify-content:space-between;gap:10px;"><span style="color:oklch(0.55 0.006 30);">Statut d'inscription</span><span style="font-weight:600;">${IA_STATUT_INSC_LABEL[selected.statut] || selected.statut}</span></div>
     </div>
+    <div style="margin-top:12px;"><button data-action="exporterInscrits" data-id="${selected.id}" style="background:#fff;border:1px solid oklch(0.8 0.006 30);color:oklch(0.2 0.006 30);font-size:12.5px;font-weight:600;padding:7px 14px;border-radius:8px;cursor:pointer;">📄 Exporter sa fiche (Excel, PDF, e-mail)</button></div>
     <div style="margin-top:14px;padding-top:14px;border-top:1px solid oklch(0.92 0.004 30);">
       <h4 style="margin:0 0 6px;font-size:13px;font-weight:700;">Réponses au formulaire</h4>
       ${iaRenderReponses((() => { try { return JSON.parse(selected.reponses_json || '{}'); } catch(e) { return {}; } })(), iaChampsMap(selected.type_id))}
@@ -3272,6 +3382,7 @@ function renderPresences() {
 
   return `
     ${iaConsigne("Suivez qui s'est réellement présenté à l'événement, une fois les entrées contrôlées.")}
+    ${state.presences.length ? `<div style="display:flex;justify-content:flex-end;margin-bottom:12px;"><button data-action="exporterInscrits" title="Fiche des inscrits (Excel, CSV, PDF, e-mail) : tous, par type ou une personne" style="background:oklch(0.32 0.09 258);border:none;color:#fff;font-size:12.5px;font-weight:700;padding:8px 14px;border-radius:8px;cursor:pointer;white-space:nowrap;">📤 Exporter les inscrits</button></div>` : ''}
     <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:16px;align-items:start;">
       <div style="background:#fff;border:1px solid oklch(0.9 0.004 30);border-radius:12px;padding:20px;overflow-x:auto;">
         <h3 style="margin:0 0 14px;font-size:15px;font-weight:700;">Présences</h3>
@@ -3341,6 +3452,7 @@ function renderListeInscrits() {
   const barreActions = toutes.length ? `
     <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
       ${toggleArchivesBtn}
+      <button data-action="exporterInscrits" title="Fiche des inscrits (Excel, CSV, PDF, e-mail) : tous, par type ou une personne" style="background:oklch(0.32 0.09 258);border:none;color:#fff;font-size:12px;font-weight:700;padding:6px 12px;border-radius:8px;cursor:pointer;white-space:nowrap;">📤 Exporter les inscrits</button>
       <button data-action="archiverToutesInscriptions" style="background:none;border:1px solid oklch(0.8 0.006 30);color:oklch(0.4 0.006 30);font-size:12px;font-weight:600;padding:6px 12px;border-radius:8px;cursor:pointer;white-space:nowrap;">📦 Archiver tout</button>
       <button data-action="supprimerToutesInscriptions" style="background:#fff;border:1px solid #dc2626;color:#dc2626;font-size:12px;font-weight:600;padding:6px 12px;border-radius:8px;cursor:pointer;white-space:nowrap;">🗑 Tout supprimer</button>
     </div>` : '';
@@ -3367,6 +3479,7 @@ function renderListeInscrits() {
          serveur (message interne si compte Diaspo'Actif, sinon e-mail), jamais un choix manuel ici ;
          réservé aux inscriptions confirmées car un autre statut n'a pas de billet/QR valide. */
       const renvoyerQrBtn = i.statut === 'confirme' ? `<button data-action="renvoyerQr" data-id="${i.id}" style="background:none;border:1px solid oklch(0.8 0.006 30);color:oklch(0.2 0.006 30);font-size:11.5px;font-weight:600;padding:5px 10px;border-radius:20px;cursor:pointer;white-space:nowrap;">🔄 Renvoyer le QR code</button>` : '';
+      const ficheBtn = `<button data-action="exporterInscrits" data-id="${i.id}" title="Exporter la fiche de cette personne (Excel, PDF, e-mail)" style="background:none;border:1px solid oklch(0.8 0.006 30);color:oklch(0.2 0.006 30);font-size:11.5px;font-weight:600;padding:5px 10px;border-radius:20px;cursor:pointer;white-space:nowrap;">📄 Sa fiche</button>`;
       const archiveBtn = i.archive
         ? `<button data-action="desarchiverInscription" data-id="${i.id}" style="background:none;border:1px solid oklch(0.8 0.006 30);color:oklch(0.4 0.006 30);font-size:11.5px;font-weight:600;padding:5px 10px;border-radius:20px;cursor:pointer;white-space:nowrap;">↩️ Désarchiver</button>`
         : `<button data-action="archiverInscription" data-id="${i.id}" style="background:none;border:1px solid oklch(0.8 0.006 30);color:oklch(0.4 0.006 30);font-size:11.5px;font-weight:600;padding:5px 10px;border-radius:20px;cursor:pointer;white-space:nowrap;">📦 Archiver</button>`;
@@ -3377,7 +3490,7 @@ function renderListeInscrits() {
         <div style="flex:1;min-width:180px;font-size:12.5px;color:oklch(0.4 0.006 30);">${i.email ? '✉️ ' + escH(i.email) : '<span style="color:oklch(0.65 0.006 30);">Aucun e-mail</span>'}</div>
         <div style="min-width:140px;font-size:12.5px;color:oklch(0.4 0.006 30);">${i.telephone ? '📞 ' + escH(i.telephone) : '<span style="color:oklch(0.65 0.006 30);">Aucun téléphone</span>'}</div>
         <span style="font-size:11px;font-weight:600;padding:3px 9px;border-radius:20px;background:${bg};color:${color};white-space:nowrap;">${label}</span>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;width:100%;">${emailBtn}${contactBtn}${renvoyerQrBtn}${archiveBtn}${supprimerBtn}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;width:100%;">${emailBtn}${contactBtn}${ficheBtn}${renvoyerQrBtn}${archiveBtn}${supprimerBtn}</div>
       </div>`;
     }).join('');
     return `
@@ -3712,6 +3825,7 @@ const actions = {
   },
   selectType(el) { state.selectedTypeId = parseInt(el.dataset.id); },
   importerInscrits() { iaOuvrirImportInscrits(); },
+  exporterInscrits(el) { iaOuvrirExportInscrits(el && el.dataset.id ? [parseInt(el.dataset.id)] : null); },
   async dupliquerFiche() {
     try { const r = await api('POST', `/insc/fiches/${state.selectedFicheId}/dupliquer`, {}); ia_toast('Fiche dupliquée.', true); state.selectedFicheId = r.fiche_id; await iaChargerFiche(r.fiche_id); }
     catch (e) { ia_toast(e.message, false); }

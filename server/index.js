@@ -54228,6 +54228,88 @@ route("GET", "/api/insc/fiches/:id/inscriptions", async (req, res, params, body,
   const inscriptions = await db.prepare(sql).all(...args);
   sendJSON(res, 200, { inscriptions });
 });
+/* ── Exporter les inscrits en fiche partageable (2026-12-02) ──
+   Un par un (ids), par type d'inscription (type_ids) ou tous ; téléchargement Excel / CSV / page imprimable (PDF),
+   ou envoi par e-mail (récapitulatif dans le message + fichiers Excel et CSV joints). Même droit d'accès que la liste
+   des inscrits : propriétaire de la fiche ou administrateur — jamais un accès invité Relais Diaspora (aucun export pour lui).
+   Mise en forme dans server/insc-export.js. */
+async function inscExportPreparer(req, ficheId, sel) {
+  const ctx = await inscFicheProprietaire(req, ficheId);
+  if (ctx.erreur) return ctx;
+  const { fiche } = ctx;
+  const entiers = (v) => String(v == null ? "" : v).split(",").map((x) => parseInt(x, 10)).filter((n) => Number.isInteger(n) && n > 0).slice(0, 5000);
+  const typeIds = entiers(sel.type_ids), ids = entiers(sel.ids);
+  const toutInclure = String(sel.inclure || "") === "1" || sel.inclure === true;
+  let sql = "SELECT i.*, t.label AS type_label, e.titre AS evenement_titre FROM insc_inscriptions i JOIN insc_types t ON t.id=i.type_id LEFT JOIN evenements e ON e.id=i.evenement_id WHERE i.fiche_id=?";
+  const args = [fiche.id];
+  if (ids.length) { sql += ` AND i.id IN (${ids.map(() => "?").join(",")})`; args.push(...ids); }
+  else {
+    if (typeIds.length) { sql += ` AND i.type_id IN (${typeIds.map(() => "?").join(",")})`; args.push(...typeIds); }
+    if (!toutInclure) sql += " AND i.statut<>'annule' AND (i.archive IS NULL OR i.archive=0)";
+  }
+  sql += " ORDER BY t.ordre ASC, t.label ASC, i.nom ASC, i.prenom ASC";
+  const inscriptions = await db.prepare(sql).all(...args);
+  if (!inscriptions.length) return { erreur: 404, msg: "Aucun inscrit ne correspond à cette sélection." };
+  const typesRows = await db.prepare("SELECT id, label FROM insc_types WHERE fiche_id=?").all(fiche.id);
+  const champsRows = await db.prepare("SELECT c.nom, c.libelle, c.position, c.type_id FROM insc_champs c JOIN insc_types t ON t.id=c.type_id WHERE t.fiche_id=? ORDER BY c.position ASC").all(fiche.id);
+  const types = typesRows.map((t) => ({ id: t.id, label: t.label, champs: champsRows.filter((c) => Number(c.type_id) === Number(t.id)) }));
+  const comptes = {};
+  const userIds = [...new Set(inscriptions.map((i) => i.user_id).filter(Boolean))];
+  if (userIds.length) {
+    for (const u of await db.prepare(`SELECT id, ville, pays FROM users WHERE id IN (${userIds.map(() => "?").join(",")})`).all(...userIds)) comptes[u.id] = { ville: u.ville, pays: u.pays };
+  }
+  const scans = {};
+  for (const s of await db.prepare("SELECT inscription_id, direction, created_at FROM insc_checkins WHERE fiche_id=? AND resultat='accepted' ORDER BY id ASC").all(fiche.id)) {
+    const cur = scans[s.inscription_id] || (scans[s.inscription_id] = { entree: null, derniere: null });
+    if (s.direction === "entree" && !cur.entree) cur.entree = s.created_at;
+    cur.derniere = s.direction;
+  }
+  const ex = require("./insc-export").construire({ fiche, inscriptions, types, comptes, scans });
+  return { ...ctx, ex };
+}
+route("GET", "/api/insc/fiches/:id/export-inscrits", async (req, res, params, body, query) => {
+  const p = await inscExportPreparer(req, params.id, query || {});
+  if (p.erreur) return sendJSON(res, p.erreur, { error: p.msg });
+  const X = require("./insc-export");
+  const format = ["excel", "pdf"].includes(query?.format) ? query.format : "csv";
+  await inscJournaliser(p.fiche.id, p.user, "export_inscrits", `${p.ex.nb} inscrit(s) exporté(s) (${format}).`);
+  if (format === "excel") {
+    res.writeHead(200, { "Content-Type": "application/vnd.ms-excel; charset=utf-8", "Content-Disposition": `attachment; filename="${X.nomFichier(p.ex, "xls")}"` });
+    return res.end(X.versExcel(p.ex));
+  }
+  if (format === "pdf") {
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    return res.end(X.versImprimable(p.ex));
+  }
+  res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${X.nomFichier(p.ex, "csv")}"` });
+  res.end(X.versCsv(p.ex));
+});
+route("POST", "/api/insc/fiches/:id/export-inscrits/envoyer", async (req, res, params, body) => {
+  const p = await inscExportPreparer(req, params.id, body || {});
+  if (p.erreur) return sendJSON(res, p.erreur, { error: p.msg });
+  const adresses = [...new Set(String(body?.destinataires || "").split(/[\s,;]+/).map((a) => a.trim()).filter(Boolean))];
+  if (!adresses.length) return sendJSON(res, 400, { error: "Indiquez au moins une adresse e-mail destinataire." });
+  if (adresses.length > 5) return sendJSON(res, 400, { error: "Cinq destinataires au maximum par envoi." });
+  const mauvaise = adresses.find((a) => !SEC.isValidEmail(a));
+  if (mauvaise) return sendJSON(res, 400, { error: `L'adresse « ${mauvaise} » n'est pas valide.` });
+  const X = require("./insc-export");
+  const { sendEmail } = require("./mailer");
+  const expediteur = `${p.user.prenom || ""} ${p.user.nom || ""}`.trim();
+  const message = String(body?.message || "").slice(0, 1500);
+  const r = await sendEmail({
+    to: adresses,
+    subject: `Fiche des inscrits — ${p.ex.titre}${p.ex.nb === 1 ? " (" + [p.ex.lignes[0][3], p.ex.lignes[0][2]].filter(Boolean).join(" ") + ")" : ""}`,
+    html: X.versEmailHtml(p.ex, { message, expediteur }),
+    attachments: [
+      { filename: X.nomFichier(p.ex, "xls"), content: Buffer.from(X.versExcel(p.ex), "utf8").toString("base64") },
+      { filename: X.nomFichier(p.ex, "csv"), content: Buffer.from(X.versCsv(p.ex), "utf8").toString("base64") },
+    ],
+    replyTo: p.user.email || undefined,
+  });
+  if (!r.ok) return sendJSON(res, 502, { error: r.reason === "no_key" ? "L'envoi d'e-mails n'est pas disponible pour le moment." : "L'e-mail n'a pas pu être envoyé. Réessayez dans un instant." });
+  await inscJournaliser(p.fiche.id, p.user, "export_inscrits_mail", `${p.ex.nb} inscrit(s) envoyé(s) par e-mail à ${adresses.length} destinataire(s).`);
+  sendJSON(res, 200, { ok: true, nb: p.ex.nb, destinataires: adresses.length });
+});
 route("PATCH", "/api/insc/inscriptions/:id/statut", async (req, res, params, body) => {
   const insc = await db.prepare("SELECT i.*, f.owner_user_id, f.nom AS fiche_nom FROM insc_inscriptions i JOIN insc_fiches f ON f.id=i.fiche_id WHERE i.id=?").get(params.id);
   if (!insc) return sendJSON(res, 404, { error: "Inscription introuvable." });
