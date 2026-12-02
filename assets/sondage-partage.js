@@ -25,12 +25,17 @@
   /* ── Textes de partage ── */
   const absolu = u => { try { return new URL(u, location.origin).href; } catch (e) { return String(u || ''); } };
   /* type : « sondage » (par défaut) ou « portefeuille » (un ensemble de sondages) */
-  const NOMS = { sondage: { le: 'ce sondage', un: 'Sondage', du: 'du sondage', art: 'le sondage' }, portefeuille: { le: 'ce portefeuille de sondages', un: 'Portefeuille de sondages', du: 'du portefeuille', art: 'le portefeuille' } };
+  /* « compte_rendu » (2026-12-02) : compte-rendu d'événement (comptes-rendus.html, version téléphone) ; lien = …/compte-rendu.html?evt=N */
+  const NOMS = {
+    sondage: { le: 'ce sondage', un: 'Sondage', du: 'du sondage', art: 'le sondage', pic: '📊', appel: 'donnez votre avis en quelques minutes', invite: 'donner votre avis sur ce sondage', fichier: 'sondage' },
+    portefeuille: { le: 'ce portefeuille de sondages', un: 'Portefeuille de sondages', du: 'du portefeuille', art: 'le portefeuille', pic: '📊', appel: 'donnez votre avis en quelques minutes', invite: 'donner votre avis sur ce portefeuille de sondages', fichier: 'sondage' },
+    compte_rendu: { le: 'ce compte-rendu', un: 'Compte-rendu', du: 'du compte-rendu', art: 'le compte-rendu', pic: '📄', appel: 'lisez-le en quelques minutes', invite: 'lire ce compte-rendu', fichier: 'compte-rendu' },
+  };
   const nom = type => NOMS[type] || NOMS.sondage;
-  const texte = (titre, url, type) => '📊 ' + nom(type).un + ' Diaspo\'Actif : « ' + titre + ' » — donnez votre avis en quelques minutes : ' + url;
+  const texte = (titre, url, type) => nom(type).pic + ' ' + nom(type).un + ' Diaspo\'Actif :« ' + titre + ' » — ' + nom(type).appel + ' : ' + url;
   const lienWhatsApp = (titre, url, type) => 'https://wa.me/?text=' + encodeURIComponent(texte(titre, url, type));
   const lienMail = (titre, url, type) => 'mailto:?subject=' + encodeURIComponent(nom(type).un + ' Diaspo\'Actif : ' + titre) +
-    '&body=' + encodeURIComponent('Bonjour,\n\nJe vous invite à donner votre avis sur ' + nom(type).le + ' Diaspo\'Actif :\n« ' + titre + ' »\n\n' + url + '\n\nMerci !');
+    '&body=' + encodeURIComponent('Bonjour,\n\nJe vous invite à ' + nom(type).invite + ' Diaspo\'Actif :\n« ' + titre + ' »\n\n' + url + '\n\nMerci !');
 
   /* ── Styles : Nuit dorée (la fenêtre est sombre sur toutes les pages) ── */
   function css() {
@@ -127,21 +132,21 @@
     }
   }
 
-  function telechargerQR(titre) {
+  function telechargerQR(titre, type) {
     const cadre = document.getElementById('sp-qr-cadre');
     const cv = cadre && cadre.querySelector('canvas'), im = cadre && cadre.querySelector('img');
     const src = cv ? cv.toDataURL('image/png') : (im && im.src);
     if (!src) { message('Le QR code n\'est pas encore prêt.', true); return; }
     const a = document.createElement('a'); a.href = src;
-    a.download = 'QR-sondage-' + (String(titre).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'diaspoactif') + '.png';
+    a.download = 'QR-' + nom(type).fichier + '-' + (String(titre).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'diaspoactif') + '.png';
     document.body.appendChild(a); a.click(); a.remove();
     message('Image du QR code téléchargée.');
   }
 
   function ouvrir(opts) {
     opts = opts || {};
-    const type = opts.type === 'portefeuille' ? 'portefeuille' : 'sondage';
-    const url = absolu(opts.url), titre = String(opts.titre || 'Sondage Diaspo\'Actif');
+    const type = opts.type === 'portefeuille' || opts.type === 'compte_rendu' ? opts.type : 'sondage';
+    const url = absolu(opts.url), titre = String(opts.titre || nom(type).un + ' Diaspo\'Actif');
     css(); fermer();
     courant = { url, titre };
     precedentFocus = document.activeElement;
@@ -176,7 +181,7 @@
     document.getElementById('sp-copier2').onclick = () => copier(url);
     document.getElementById('sp-lien').onclick = e => e.target.select();
     document.getElementById('sp-qr-btn').onclick = e => basculerQR(url, titre, e.currentTarget);
-    document.getElementById('sp-qr-dl').onclick = () => telechargerQR(titre);
+    document.getElementById('sp-qr-dl').onclick = () => telechargerQR(titre, type);
     const n = document.getElementById('sp-natif');
     if (n) n.onclick = () => { navigator.share({ title: titre, text: texte(titre, '', type), url }).catch(() => { /* fermé par l'utilisateur */ }); };
     document.addEventListener('keydown', surTouche, true);

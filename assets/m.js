@@ -1690,7 +1690,24 @@
     return html.replace('<article class="card post"', '<article class="card post actu"').replace(/^(<article[^>]*>)/, '$1<div class="actu-band"><span aria-hidden="true">📰</span><b>ACTUALITÉ</b><small>de la communauté</small></div>');
   }
   /* Cartouche d'un compte-rendu dans les actualités : affiche, titre, date, ville, organisateur, aperçu du résumé, « Voir plus » et « Compte-rendu ». */
+  /* Partager un compte-rendu (2026-12-02) : même panneau que les sondages (assets/sondage-partage.js, chargé au toucher) ; lien = page publique du compte-rendu. */
+  const CR_TITRES = {};
+  let crPartagePromesse = null;
+  document.addEventListener('click', async e => {
+    const b = e.target.closest && e.target.closest('[data-cr-partage]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const id = b.getAttribute('data-cr-partage'), titre = CR_TITRES[id] || 'Compte-rendu';
+    const url = location.origin + '/compte-rendu.html?evt=' + encodeURIComponent(id);
+    try {
+      if (!window.SondagePartage) await (crPartagePromesse || (crPartagePromesse = new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = '/assets/sondage-partage.js?v=2'; sc.onload = ok; sc.onerror = () => { crPartagePromesse = null; ko(new Error('chargement')); }; document.head.appendChild(sc); })));
+      window.SondagePartage.ouvrir({ url, titre, type: 'compte_rendu' });
+    } catch (err) {
+      if (navigator.share) navigator.share({ title: titre, url }).catch(() => { });
+      else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast('Lien copié'), () => { });
+    }
+  }, true);
   function crCarte(c) {
+    CR_TITRES[c.evenement_id] = c.titre;
     const lien = '#/cr/' + encodeURIComponent(c.evenement_id);
     const ap = strip(c.resume || '').replace(/\s+/g, ' ');
     const coupe = ap.length > 260 ? (ap.lastIndexOf(' ', 260) > 180 ? ap.lastIndexOf(' ', 260) : 260) : -1;
@@ -1705,7 +1722,7 @@
         ${meta ? `<div class="meta">${ic('cal', 's')}<span>${meta}</span></div>` : ''}
         ${c.organisateur ? `<div class="meta">${ic('user', 's')}<span>Par <b style="color:var(--text)">${esc(c.organisateur)}</b></span></div>` : ''}
         ${court ? `<p class="crn-ap">${esc(court)}</p><a class="crn-plus" href="${lien}">Voir plus ›</a>` : ''}
-        <div class="crn-btns"><a class="cr-bleu" href="${lien}">📝<span>Lire le compte-rendu</span><i aria-hidden="true">→</i></a><a class="cr-synth" href="${lien}/synthese"><span aria-hidden="true">📋</span> Synthèse</a></div></div></article>`;
+        <div class="crn-btns"><a class="cr-bleu" href="${lien}">📝<span>Lire le compte-rendu</span><i aria-hidden="true">→</i></a><a class="cr-synth" href="${lien}/synthese"><span aria-hidden="true">📋</span> Synthèse</a><button type="button" class="cr-synth cr-partage" data-cr-partage="${esc(c.evenement_id)}" aria-label="Partager le compte-rendu"><span aria-hidden="true">📤</span> Partager</button></div></div></article>`;
   }
   /* Espace « Compte-rendu d'événement » (2026-11-02, demande explicite) : tous les comptes-rendus publiés, recherche + « Voir plus » par lots de 10. */
   function paneCRListe() {

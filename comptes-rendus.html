@@ -110,7 +110,23 @@ function apercu(txt) {
   const c = t.lastIndexOf(' ', 260);
   return t.slice(0, c > 180 ? c : 260) + '…';
 }
+/* Partager un compte-rendu (2026-12-02, demande explicite) : même panneau que les sondages (WhatsApp, e-mail, copie du lien, QR code), chargé au clic.
+   Le lien partagé est la page publique du compte-rendu (aperçu WhatsApp avec titre et image). */
+const TITRES = {};
+let _partageScript = null;
+function chargerPartage() {
+  if (window.SondagePartage) return Promise.resolve();
+  return _partageScript || (_partageScript = new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = '/assets/sondage-partage.js?v=2'; sc.onload = ok; sc.onerror = () => { _partageScript = null; ko(new Error('chargement')); }; document.head.appendChild(sc); }));
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('.crl-partage'); if (!b) return;
+  const id = b.dataset.evt, titre = TITRES[id] || 'Compte-rendu';
+  const url = location.origin + '/compte-rendu.html?evt=' + encodeURIComponent(id);
+  try { await chargerPartage(); window.SondagePartage.ouvrir({ url, titre, type: 'compte_rendu' }); }
+  catch (err) { if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => alert('Lien copié : ' + url), () => prompt('Copiez ce lien :', url)); else prompt('Copiez ce lien :', url); }
+});
 function carte(c) {
+  TITRES[c.evenement_id] = c.titre;
   const lien = 'compte-rendu.html?evt=' + encodeURIComponent(c.evenement_id);
   const meta = [dateLongue(c.date_evt), c.ville].filter(Boolean).map(esc).join(' · ');
   const ap = apercu(c.resume);
@@ -123,7 +139,7 @@ function carte(c) {
     + (meta ? '<div class="crl-meta">📅 ' + meta + '</div>' : '')
     + (c.organisateur ? '<div class="crl-meta">👤 Par <b>' + esc(c.organisateur) + '</b></div>' : '')
     + (ap ? '<p class="crl-ap">' + esc(ap) + '</p>' : '')
-    + '<div class="crl-btns"><a class="cr-btn pri" href="' + lien + '">📄 Lire le compte-rendu</a><a class="cr-btn sec" href="' + lien + '&synthese=1">📋 Synthèse</a></div>'
+    + '<div class="crl-btns"><a class="cr-btn pri" href="' + lien + '">📄 Lire le compte-rendu</a><a class="cr-btn sec" href="' + lien + '&synthese=1">📋 Synthèse</a><button type="button" class="cr-btn out crl-partage" data-evt="' + esc(c.evenement_id) + '" aria-label="Partager le compte-rendu « ' + esc(c.titre) + ' »">📤 Partager</button></div>'
     + '</div></article>';
 }
 async function charger(debut) {
