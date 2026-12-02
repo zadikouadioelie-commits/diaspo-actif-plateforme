@@ -304,6 +304,7 @@
 <script src="assets/chatbot.js"></script>
 <script>
 let ALL_SONDS = [];
+const SOND_TITRES = {};   /* id → titre, pour la fenêtre de partage */
 let ME_SOND = null;
 let QS_BUILDER = [];
 let QS_IDX = 0;
@@ -474,6 +475,7 @@ function renderSonds(){
     majBoutonsAlerte(); return;
   }
   grid.innerHTML=liste.map(s=>{
+    SOND_TITRES[s.id]=s.titre;
     const jours=daysLeft(s.date_cloture);
     const ouvert=s.statut==='ouvert', repondu=Number(s.ai_repondu)===1;
     return `<article class="sond-card" tabindex="0" onclick="openSond(${s.id})" onkeydown="if(event.key==='Enter'&&event.target===this)openSond(${s.id})">
@@ -490,7 +492,8 @@ function renderSonds(){
       <div class="interact-bar" onclick="event.stopPropagation()">
         <button type="button" class="ibtn" aria-label="J'aime" onclick="toggleRxnSond(${s.id},this)">❤ ${s.nb_reactions||0}</button>
         <button type="button" class="ibtn" aria-label="Ajouter aux favoris" onclick="toggleFavSond(${s.id},this)">⭐</button>
-        <button type="button" class="ibtn" aria-label="Commentaires" onclick="openSond(${s.id})">💬 ${s.nb_commentaires||0}</button>
+        <button type="button" class="ibtn" aria-label="Commenter ce sondage" title="Lire et écrire un commentaire" onclick="commenterSond(${s.id})">💬 ${s.nb_commentaires||0}</button>
+        <button type="button" class="ibtn" aria-label="Partager ce sondage" title="Partager : WhatsApp, e-mail, lien, QR code" onclick="partagerSond(${s.id})">📤 Partager</button>
         ${ouvert&&!repondu?`<button type="button" class="ibtn principal" onclick="openSond(${s.id})">Participer</button>`:`<button type="button" class="ibtn principal" onclick="openSond(${s.id})">${ouvert?'Voir':'Résultats'}</button>`}
       </div>
     </article>`;
@@ -506,6 +509,7 @@ async function openSond(sid){
   try{
     const r=await api('GET','/sondages/'+sid);
     const s=r.sondage; const qs=r.questions||[]; const maP=r.ma_participation;
+    SOND_TITRES[sid]=s.titre;
     const estCreateur=ME_SOND&&(ME_SOND.id===s.createur_id||ME_SOND.role==='administrateur');
     const ferme=s.statut!=='ouvert';
     const dejaRepondu=!!maP;
@@ -533,7 +537,7 @@ async function openSond(sid){
       <div class="interact-bar" style="margin-top:16px;">
         <button class="ibtn ${s.ma_reaction?'active':''}" onclick="toggleRxnSond(${sid},this)">❤️ ${s.nb_reactions||0}</button>
         <button class="ibtn ${s.est_favori?'active':''}" onclick="toggleFavSond(${sid},this)">⭐ ${s.est_favori?'Sauvegardé':'Favoris'}</button>
-        <button class="ibtn" onclick="navigator.clipboard.writeText(location.origin+'/sondage.html?id=${sid}');DA.toast('Lien copié !',{type:'success'})">📤 Copier</button>
+        ${s.statut==='brouillon'?'':`<button class="ibtn" aria-label="Partager ce sondage" title="WhatsApp, e-mail, lien, QR code" onclick="partagerSond(${sid})">📤 Partager</button>`}
         ${estCreateur?`<button class="btn btn-sm" style="border-color:#2563EB;color:#2563EB;" onclick="closeMod('modal-sond-bg');ouvrirDiffusion(${sid})">📣 Diffusion</button>`:''}
         ${estCreateur?`<button class="btn btn-sm" style="border-color:#2563EB;color:#2563EB;" onclick="closeMod('modal-sond-bg');PF.ajouterA(${sid})">🗂️ Ajouter à un portefeuille</button>`:''}
         ${estCreateur?`<button class="btn btn-sm" style="border-color:#2563EB;color:#2563EB;" onclick="closeMod('modal-sond-bg');openStatsSond(${sid})">📊 Stats</button>`:''}
@@ -546,7 +550,7 @@ async function openSond(sid){
       <div style="margin-top:20px;border-top:1px solid var(--border);padding-top:16px;">
         <strong style="font-size:14px;">💬 Commentaires</strong>
         <div id="sond-coms-${sid}" style="margin-top:10px;"></div>
-        ${ME_SOND?`<div style="display:flex;gap:8px;margin-top:10px;"><input type="text" id="sond-com-${sid}" placeholder="Votre commentaire…" style="flex:1;height:36px;padding:0 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;"><button class="btn btn-sm btn-orange" onclick="postComSond(${sid})">Envoyer</button></div>`:''}
+        ${ME_SOND?`<div style="display:flex;gap:8px;margin-top:10px;"><input type="text" id="sond-com-${sid}" placeholder="Votre commentaire…" maxlength="1000" aria-label="Votre commentaire" onkeydown="if(event.key==='Enter'){event.preventDefault();postComSond(${sid})}" style="flex:1;height:36px;padding:0 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;"><button class="btn btn-sm btn-orange" onclick="postComSond(${sid})">Envoyer</button></div>`:`<div style="margin-top:10px;font-size:13px;color:var(--muted);">💬 <a href="login.html" style="color:#2563EB;font-weight:700;">Connectez-vous</a> pour commenter ce sondage.</div>`}
       </div>`;
     loadComsSond(sid);
   }catch(e){el.innerHTML=`<div style="padding:20px;color:#ef4444;">Erreur : ${escH(e.message)}</div>`;}
@@ -608,6 +612,23 @@ async function loadResMini(sid){
   }catch(e){el.innerHTML='<div style="color:#ef4444;font-size:12px;margin-top:6px;">Résultats non disponibles.</div>';}
 }
 
+/* ── Partager et commenter depuis la carte (2026-12-02) ── */
+let _spPromesse=null;
+function chargerPartageSond(){
+  if(window.SondagePartage) return Promise.resolve();
+  return _spPromesse||(_spPromesse=new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='/assets/sondage-partage.js?v=1';sc.onload=ok;sc.onerror=()=>{_spPromesse=null;ko(new Error('chargement'));};document.head.appendChild(sc);}));
+}
+async function partagerSond(sid){
+  const t=SOND_TITRES[sid]||((typeof ALL_SONDS!=='undefined'&&ALL_SONDS||[]).find(x=>Number(x.id)===Number(sid))||{}).titre||'Sondage';
+  try{ await chargerPartageSond(); SondagePartage.ouvrir({url:'/sondage.html?id='+sid,titre:t}); }
+  catch(e){ DA.toast('Le partage est indisponible pour le moment. Réessayez dans un instant.',{type:'danger'}); }
+}
+async function commenterSond(sid){
+  await openSond(sid);
+  const zone=document.getElementById('sond-coms-'+sid), champ=document.getElementById('sond-com-'+sid);
+  if(zone) zone.scrollIntoView({behavior:'smooth',block:'center'});
+  if(champ) champ.focus({preventScroll:true});
+}
 async function toggleRxnSond(sid,btn){
   if(!ME_SOND){DA.toast('Connexion requise.',{type:'warning'});return;}
   try{const r=await api('POST','/sondages/'+sid+'/reaction',{type:'jaime'});btn.textContent='❤️ '+r.nb_reactions;btn.classList.toggle('active',r.action!=='removed');}catch(_){}
