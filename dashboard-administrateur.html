@@ -11745,7 +11745,9 @@ async function submitAccordDirect(){
     document.getElementById("fin-abonnes").textContent   = r.abonnes_actifs ?? "—";
     document.getElementById("fin-vente-jour").textContent = (r.vente_jour?.total||0).toFixed(2) + " €";
 
-    const TYPE_LABEL = { abonnement:"Abonnements", publicite:"Publicités", boost:"Boosts", remboursement:"Remboursements" };
+    const TYPE_LABEL = { abonnement:"Abonnements", publicite:"Publicités", boost:"Boosts", remboursement:"Remboursements",
+      adhesion:"Cotisations", formation:"Formations", credits_koffi:"Crédits Koffi",
+      commande_boutique:"Boutique", billet_evenement:"Billetterie", inscription_evenement:"Inscriptions" };
     const srcEl = document.getElementById("fin-par-source");
     if (srcEl) {
       const maxSrc = Math.max(...(r.par_source||[]).map(s => s.total), 1);

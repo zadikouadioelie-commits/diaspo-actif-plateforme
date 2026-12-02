@@ -30021,24 +30021,72 @@ route("GET", "/api/admin/contenu", async (req, res) => {
 
 /* ===== MODULE FINANCES ===== */
 
+/* Avant le 2026-12-02, TOUTES les requêtes ci-dessous ne lisaient que la table "transactions"
+   (boutique + billets + inscriptions) — jamais les cotisations (adhesion_paiements), achats de
+   formation (formation_commandes), abonnements Premium (accred_paiements) ni crédits Koffi
+   (kofi_commandes), qui ont chacun leur propre table (même bug que /api/admin/transactions,
+   corrigé juste avant). Conséquence concrète : le MRR, qui ne cherchait que type='abonnement'
+   dans "transactions" où ce type n'a jamais existé, était à 0 en permanence ; et "Abonnés actifs"
+   comptait "abonnements" (= suit une initiative, sans rapport avec un abonnement payant — voir
+   /api/admin/abonnes juste au-dessus, qui documentait déjà ce piège) au lieu de user_accreditations.
+   Demande explicite de l'utilisateur (2026-12-02) : corriger le MRR — et, par cohérence, tout le
+   reste de cet onglet qui partage la même source. */
+const TX_CTE = `
+  WITH tx AS (
+    SELECT t.user_id AS user_id, t.type AS type,
+           CASE WHEN t.statut='reussi' THEN 'reussi' ELSE t.statut END AS statut,
+           t.montant AS montant, t.date_transaction AS date_transaction
+    FROM transactions t
+
+    UNION ALL
+
+    SELECT am.linked_user_id, 'adhesion',
+           CASE WHEN ap.statut='paye' THEN 'reussi' ELSE ap.statut END,
+           ap.montant, COALESCE(ap.date_paiement, ap.created_at)
+    FROM adhesion_paiements ap
+    LEFT JOIN adhesion_membres am ON am.id = ap.membre_id
+
+    UNION ALL
+
+    SELECT fc.user_id, 'formation',
+           CASE WHEN fc.statut='payee' THEN 'reussi' WHEN fc.statut='expiree' THEN 'echoue' ELSE fc.statut END,
+           fc.montant, COALESCE(fc.paye_le, fc.created_at)
+    FROM formation_commandes fc
+
+    UNION ALL
+
+    SELECT acp.user_id, 'abonnement',
+           CASE WHEN acp.statut='paye' THEN 'reussi' ELSE acp.statut END,
+           acp.montant, acp.updated_at
+    FROM accred_paiements acp
+
+    UNION ALL
+
+    SELECT kc.user_id, 'credits_koffi',
+           CASE WHEN kc.statut='payee' THEN 'reussi' WHEN kc.statut='expiree' THEN 'echoue' ELSE kc.statut END,
+           kc.montant, COALESCE(kc.paye_le, kc.created_at)
+    FROM kofi_commandes kc
+  )
+`;
+
 route("GET", "/api/admin/finances", async (req, res) => {
   const user = await getCurrentUser(req);
   if (!user || user.role !== "administrateur") return sendJSON(res, 403, { error: "Réservé." });
 
-  // Abonnés actifs (abonnements table)
-  const abonnesActifs = (await db.prepare("SELECT COUNT(*) n FROM abonnements").get())?.n;
+  // Abonnés actifs (vrais abonnements payants = user_accreditations, voir /api/admin/abonnes)
+  const abonnesActifs = (await db.prepare("SELECT COUNT(*) n FROM user_accreditations WHERE statut='active'").get())?.n;
 
   // Transactions du mois courant
-  const txMois = await db.prepare(`
+  const txMois = await db.prepare(`${TX_CTE}
     SELECT type, statut, SUM(montant) total, COUNT(*) nb
-    FROM transactions
+    FROM tx
     WHERE date_transaction >= datetime('now','-30 days')
     GROUP BY type, statut
   `).all();
 
   // MRR = revenus abonnements réussis du mois en cours
-  const mrrRow = await db.prepare(`
-    SELECT COALESCE(SUM(montant),0) mrr FROM transactions
+  const mrrRow = await db.prepare(`${TX_CTE}
+    SELECT COALESCE(SUM(montant),0) mrr FROM tx
     WHERE type='abonnement' AND statut='reussi'
       AND date_transaction >= datetime('now','-30 days')
   `).get();
@@ -30046,37 +30094,37 @@ route("GET", "/api/admin/finances", async (req, res) => {
   const arr = Math.round(mrr * 12 * 100) / 100;
 
   // Revenus par source
-  const parSource = await db.prepare(`
+  const parSource = await db.prepare(`${TX_CTE}
     SELECT type, COALESCE(SUM(CASE WHEN statut='reussi' THEN montant ELSE 0 END),0) AS total,
       COUNT(CASE WHEN statut='reussi' THEN 1 END) AS nb_reussis,
       COUNT(CASE WHEN statut='echoue' THEN 1 END) AS nb_echoues
-    FROM transactions
+    FROM tx
     WHERE date_transaction >= datetime('now','-30 days')
     GROUP BY type
   `).all();
 
   // Tendance revenus 30 jours
-  const tendance30j = await db.prepare(`
+  const tendance30j = await db.prepare(`${TX_CTE}
     SELECT date(date_transaction) jour, SUM(CASE WHEN statut='reussi' THEN montant ELSE 0 END) revenu,
       COUNT(CASE WHEN statut='reussi' THEN 1 END) nb_ventes
-    FROM transactions
+    FROM tx
     WHERE date_transaction >= datetime('now','-29 days')
     GROUP BY date(date_transaction) ORDER BY jour ASC
   `).all();
 
   // Paiements réussis / échoués / remboursements
-  const paiementsStatuts = await db.prepare(`
+  const paiementsStatuts = await db.prepare(`${TX_CTE}
     SELECT statut, COUNT(*) nb, COALESCE(SUM(montant),0) total
-    FROM transactions GROUP BY statut
+    FROM tx GROUP BY statut
   `).all();
 
   // Top clients (utilisateurs avec le plus de dépenses)
-  const topClients = await db.prepare(`
-    SELECT u.nom, u.role, u.pays, COUNT(t.id) nb_achats,
-      SUM(t.montant) total_depense
-    FROM transactions t JOIN users u ON u.id = t.user_id
-    WHERE t.statut='reussi'
-    GROUP BY t.user_id, u.nom, u.role, u.pays ORDER BY total_depense DESC LIMIT 5
+  const topClients = await db.prepare(`${TX_CTE}
+    SELECT u.nom, u.role, u.pays, COUNT(tx.user_id) nb_achats,
+      SUM(tx.montant) total_depense
+    FROM tx JOIN users u ON u.id = tx.user_id
+    WHERE tx.statut='reussi'
+    GROUP BY tx.user_id, u.nom, u.role, u.pays ORDER BY total_depense DESC LIMIT 5
   `).all();
 
   // Taux de conversion (abonnés / total utilisateurs)
@@ -30084,9 +30132,9 @@ route("GET", "/api/admin/finances", async (req, res) => {
   const tauxConversion = totalUtilisateurs > 0 ? ((abonnesActifs / totalUtilisateurs) * 100).toFixed(1) : "0.0";
 
   // Ventes du jour
-  const venteJour = await db.prepare(`
+  const venteJour = await db.prepare(`${TX_CTE}
     SELECT COUNT(*) nb, COALESCE(SUM(montant),0) total
-    FROM transactions WHERE statut='reussi' AND date(date_transaction)=date('now')
+    FROM tx WHERE statut='reussi' AND date(date_transaction)=date('now')
   `).get();
 
   sendJSON(res, 200, {
