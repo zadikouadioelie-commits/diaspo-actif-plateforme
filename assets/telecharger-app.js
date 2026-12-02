@@ -38,6 +38,8 @@
      entourée d'un rond doré qui pulse. Les textes des étapes disent la même chose : l'illustration ne remplace rien,
      elle aide à retrouver le bon bouton (role="img" + description pour les lecteurs d'écran). */
   const DORE = '#F59E0B', MARINE = '#102A43';
+  /* Adresse du site écrite dans les dessins : raccourcie si elle est longue (elle ne doit jamais déborder du cadre). */
+  const hote = () => { const h = location.host || 'diaspoactif'; return esc(h.length > 22 ? h.slice(0, 21) + '…' : h); };
   /* Icône « Partager » d'iOS : un carré ouvert en haut, une flèche qui en sort. (cx, cy) = centre, t = taille (1 = 22 px). */
   const iconePartager = (cx, cy, couleur, t) => `<g transform="translate(${cx} ${cy}) scale(${t || 1})" fill="none" stroke="${couleur}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M-6.5 -1.5H-8.5V9.5Q-8.5 11 -7 11H7Q8.5 11 8.5 9.5V-1.5H6.5"/><path d="M0 6V-10.5M-4.6 -6 0 -10.5 4.6 -6"/></g>`;
   /* Rond doré qui pulse autour de l'élément à toucher (statique si l'utilisateur limite les animations). */
@@ -52,7 +54,7 @@
       <g clip-path="url(#dai-e-${id})">${contenu}</g></svg>`;
   const barreAccueil = y => `<rect x="110" y="${y}" width="80" height="4" rx="2" fill="#111827" fill-opacity=".85"/>`;
   const entetePage = `<rect x="22" y="-30" width="256" height="58" fill="${MARINE}"/><image href="/assets/logo.png" x="34" y="4" width="20" height="20" preserveAspectRatio="xMidYMid meet"/><rect x="62" y="10" width="74" height="6" rx="3" fill="#fff" fill-opacity=".8"/><rect x="62" y="19" width="46" height="4" rx="2" fill="#fff" fill-opacity=".4"/>`;
-  const adresse = () => `<rect x="40" y="114" width="220" height="28" rx="14" fill="#e5e7eb"/><text x="54" y="132.5" font-size="10" font-weight="700" fill="#64748b">AA</text><text x="150" y="132.5" text-anchor="middle" font-size="12" fill="#334155">${esc(location.host || 'diaspoactif')}</text>`;
+  const adresse = () => `<rect x="40" y="114" width="220" height="28" rx="14" fill="#e5e7eb"/><text x="54" y="132.5" font-size="10" font-weight="700" fill="#64748b">AA</text><text x="150" y="132.5" text-anchor="middle" font-size="12" fill="#334155">${hote()}</text>`;
 
   const ILLUS = {
     /* 1 — Safari : le bouton Partager, au milieu de la barre du bas */
@@ -68,7 +70,7 @@
     partagerHaut: () => ({ alt: 'Dessin d\'un navigateur sur iPhone : le bouton Partager, en haut à droite près de l\'adresse, est entouré d\'un rond doré.', svg: iphone('h', `
       <rect x="22" y="-30" width="256" height="240" fill="#fff"/>
       <rect x="22" y="-30" width="256" height="70" fill="#f3f4f6"/>
-      <rect x="34" y="6" width="190" height="26" rx="13" fill="#e5e7eb"/><text x="129" y="23.5" text-anchor="middle" font-size="12" fill="#334155">${esc(location.host || 'diaspoactif')}</text>
+      <rect x="34" y="6" width="190" height="26" rx="13" fill="#e5e7eb"/><text x="129" y="23.5" text-anchor="middle" font-size="12" fill="#334155">${hote()}</text>
       ${cible(250, 19, 19)}${iconePartager(250, 19, '#1A2332', .95)}
       <rect x="34" y="58" width="232" height="20" rx="7" fill="#eef2f7"/><rect x="34" y="86" width="160" height="9" rx="4.5" fill="#e2e8f0"/><rect x="34" y="102" width="190" height="9" rx="4.5" fill="#e2e8f0"/>
       ${bulle(104, 124, 108, 'Touchez ici')}<path d="M196 124 C 222 124 240 90 248 50" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M196 124 C 222 124 240 90 248 50" fill="none" stroke="${DORE}" stroke-width="3.6" stroke-linecap="round"/><path d="M240 58 248 46 254 60" fill="none" stroke="${DORE}" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -78,7 +80,7 @@
     accueil: () => ({ alt: 'Dessin du menu Partager de l\'iPhone : la ligne « Sur l\'écran d\'accueil » est entourée d\'un rond doré.', svg: iphone('a', `
       <rect x="22" y="-30" width="256" height="240" fill="#e2e8f0"/>${entetePage}<rect x="22" y="-30" width="256" height="64" fill="#0f172a" fill-opacity=".5"/>
       <rect x="22" y="34" width="256" height="170" rx="18" fill="#f3f4f6"/>
-      <image href="/assets/logo.png" x="34" y="44" width="30" height="30" preserveAspectRatio="xMidYMid meet"/><text x="74" y="56" font-size="12" font-weight="700" fill="#111827">Diaspo'Actif</text><text x="74" y="69" font-size="10" fill="#64748b">${esc(location.host || 'diaspoactif')}</text>
+      <image href="/assets/logo.png" x="34" y="44" width="30" height="30" preserveAspectRatio="xMidYMid meet"/><text x="74" y="56" font-size="12" font-weight="700" fill="#111827">Diaspo'Actif</text><text x="74" y="69" font-size="10" fill="#64748b">${hote()}</text>
       <circle cx="254" cy="58" r="10" fill="#d1d5db"/><path d="M250 54 258 62M258 54 250 62" stroke="#475569" stroke-width="2" stroke-linecap="round"/>
       <rect x="34" y="86" width="232" height="120" rx="12" fill="#fff"/>
       <text x="48" y="105" font-size="12" fill="#111827">Copier</text><rect x="48" y="113" width="218" height="1" fill="#e5e7eb"/>
@@ -97,7 +99,7 @@
       <rect class="dai-pouls dai-pouls-bouton" x="206" y="4" width="64" height="28" rx="14" fill="none" stroke="${DORE}" stroke-width="3"/><rect x="206" y="4" width="64" height="28" rx="14" fill="${DORE}" fill-opacity=".24" stroke="${DORE}" stroke-width="3"/><text x="238" y="23" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0A84FF">Ajouter</text>
       <rect x="34" y="48" width="232" height="70" rx="12" fill="#fff"/>
       <image href="/assets/logo.png" x="46" y="60" width="44" height="44" preserveAspectRatio="xMidYMid meet"/>
-      <text x="102" y="78" font-size="13" font-weight="700" fill="#111827">Diaspo'Actif</text><rect x="102" y="85" width="150" height="1" fill="#e5e7eb"/><text x="102" y="101" font-size="10" fill="#64748b">${esc(location.host || 'diaspoactif')}</text>
+      <text x="102" y="78" font-size="13" font-weight="700" fill="#111827">Diaspo'Actif</text><rect x="102" y="85" width="150" height="1" fill="#e5e7eb"/><text x="102" y="101" font-size="10" fill="#64748b">${hote()}</text>
       <rect x="34" y="128" width="232" height="36" rx="12" fill="#fff"/><text x="48" y="150" font-size="12" fill="#111827">Ouvrir comme app web</text>
       <rect x="216" y="136" width="38" height="22" rx="11" fill="#34C759"/><circle cx="243" cy="147" r="9" fill="#fff"/>
       <text x="150" y="184" text-anchor="middle" font-size="10" fill="#64748b">Une icône va apparaître sur votre écran</text>`, 214) }),

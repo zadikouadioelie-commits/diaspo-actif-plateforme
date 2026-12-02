@@ -24,7 +24,7 @@ const UA = {
 };
 
 /* Faux navigateur minimal : de quoi faire tourner le module et lire le HTML de la fenêtre qu'il construit. */
-function ouvrirGuide(ua) {
+function ouvrirGuide(ua, hote = 'exemple.test') {
   const elements = {};
   const faux = (id) => {
     const e = { id, style: {}, dataset: {}, classList: { add() {}, remove() {} }, children: [], innerHTML: '', textContent: '',
@@ -38,7 +38,7 @@ function ouvrirGuide(ua) {
     querySelectorAll: () => [], addEventListener() {}, removeEventListener() {},
   };
   const fenetre = {
-    document, navigator: { userAgent: ua, maxTouchPoints: 0 }, location: { origin: 'https://exemple.test', host: 'exemple.test' },
+    document, navigator: { userAgent: ua, maxTouchPoints: 0 }, location: { origin: 'https://' + hote, host: hote },
     matchMedia: () => ({ matches: false }), addEventListener() {}, URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} },
     Blob: function () {}, setTimeout, console,
   };
@@ -116,4 +116,13 @@ test('le rond doré qui pulse respecte « réduire les animations »', () => {
   const { css } = ouvrirGuide(UA.safariIphone);
   assert.match(css, /prefers-reduced-motion:no-preference\)\{\.dai-pouls\{animation/);
   assert.match(css, /prefers-reduced-motion:reduce\)\{\.dai-pouls\{display:none\}/);
+});
+
+test('une adresse de site très longue est raccourcie dans les dessins (jamais de débordement)', () => {
+  const longue = 'diaspo-actif-plateforme.vercel.app';
+  const { html } = ouvrirGuide(UA.safariIphone, longue);
+  assert.ok(!html.includes(longue), "l'adresse complète ne doit pas être écrite dans les dessins");
+  assert.match(html, /diaspo-actif-platefor…/);
+  const courte = ouvrirGuide(UA.safariIphone, 'diaspoactif.com').html;
+  assert.match(courte, />diaspoactif\.com</);
 });
