@@ -29562,12 +29562,13 @@ route("GET", "/api/fil", async (req, res, params, body, query) => {
   {
     const excludeClause = orderedIds.size ? `AND p.id NOT IN (${[...orderedIds].map(()=>"?").join(",")})` : "";
     const excludeArgs = orderedIds.size ? [...orderedIds] : [];
-    const since90 = new Date(Date.now() - 90*24*60*60*1000).toISOString().slice(0,19).replace("T"," ");
+    // 2026-12-02 (demande explicite) : plus de fenêtre de 90 jours ni de plafond de 200 : TOUTES les actualités, depuis la
+    // première publication, sont présentées par ordre de publication (voir le bloc 4 plus bas).
     const candidats = await db.prepare(`
       SELECT p.* FROM fil_posts p JOIN users u ON u.id=p.auteur_id
-      WHERE p.created_at >= ? ${excludeClause} AND (u.is_demo IS NULL OR u.is_demo=FALSE)${catClause}
-      ORDER BY p.created_at DESC LIMIT 200
-    `).all(since90, ...excludeArgs, ...catArgs);
+      WHERE (u.is_demo IS NULL OR u.is_demo=FALSE) ${excludeClause}${catClause}
+      ORDER BY p.created_at DESC LIMIT 5000
+    `).all(...excludeArgs, ...catArgs);
 
     let filPrefs = {};
     let behaviorMap = {};
@@ -29650,17 +29651,17 @@ route("GET", "/api/fil", async (req, res, params, body, query) => {
      publications les plus récentes ; tout le reste est brassé. Ordre déterministe : clé = hash(période de FIL_BRASSAGE_HEURES h + id
      de la publication), donc identique pour tout le monde pendant la période (la pagination ne saute pas) et une nouvelle publication
      ne rebat pas les autres. La date affichée (created_at) n'est jamais modifiée. Désactivé quand une catégorie est filtrée. */
-  if (!catFiltre) {
-    const FIL_BRASSAGE_HEURES = 6, FIL_TETE_RECENTE = 4;
-    const periode = Math.floor(Date.now() / (FIL_BRASSAGE_HEURES * 3600 * 1000));
-    const cle = p => crypto.createHash("md5").update(`${periode}:${p.id}`).digest("hex");
+  /* ORDRE CHRONOLOGIQUE (2026-12-02, demande explicite, « garde ce principe ») : le brassage ci-dessus est ABANDONNÉ. Les
+     actualités sont présentées strictement par ordre de publication (la plus récente en haut, jusqu'à la toute première), pour
+     que les actualités soient réellement des actualités. Seules les annonces officielles actives et les promotions ciblées
+     restent épinglées tout en haut. Les publications des comptes suivis ne passent plus devant les plus récentes. Ne PAS
+     réintroduire de brassage ni de tri par pertinence sans nouvelle demande du titulaire. Vaut aussi quand une catégorie est filtrée. */
+  {
     const epingles = allPosts.filter(p => p.source === "annonce" || p.source === "promo");
     const autres = allPosts.filter(p => p.source !== "annonce" && p.source !== "promo");
-    autres.sort((a, b) => (new Date(b.created_at).getTime() || 0) - (new Date(a.created_at).getTime() || 0));
-    const tete = autres.slice(0, FIL_TETE_RECENTE);
-    const reste = autres.slice(FIL_TETE_RECENTE).map(p => ({ p, k: cle(p) })).sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : 0)).map(x => x.p);
+    autres.sort((a, b) => (new Date(b.created_at).getTime() || 0) - (new Date(a.created_at).getTime() || 0) || (Number(b.id) || 0) - (Number(a.id) || 0));
     allPosts.length = 0;
-    allPosts.push(...epingles, ...tete, ...reste);
+    allPosts.push(...epingles, ...autres);
   }
 
   // 5) Cartes vitrine (vitrines/catalogues/promotions/meilleures ventes) — intercalées, plafonnées à ~30%

@@ -7,11 +7,10 @@
      filtre : tout (défaut) · textes · photos · videos · articles · evenements · abonnements · mes
      Réponse : { posts: [...publications enrichies comme /api/fil...], suivant: <curseur>|null, filtre, conseil? }
 
-   ORDRE D'AFFICHAGE (demande du 2026-11-02) — « les publications de Diaspo'Actif, puis ses publications à lui », ordre rafraîchi chaque heure :
-     1. les dernières publications du compte officiel Diaspo'Actif (6 au plus) ;
-     2. les autres publications de la plateforme : les 4 plus récentes d'abord, puis le reste BRASSÉ — l'ordre change à chaque heure
-        (tirage déterministe : rang = hachage(identifiant, heure), jamais Math.random → stable pendant l'heure, donc sans saut ni doublon) ;
-     3. à la suite : toutes les publications du compte connecté, de la plus récente à la plus ancienne.
+   ORDRE D'AFFICHAGE (demande du 2026-12-02, « garde ce principe ») : STRICTEMENT CHRONOLOGIQUE. Toutes les publications, depuis la première,
+   de la plus récente à la plus ancienne, pour que les actualités soient réellement des actualités. Plus de brassage horaire, plus de compte
+   officiel ni de publications du compte connecté placés devant (ils prennent leur place par date). NE PAS réintroduire de brassage ni
+   d'épinglage sans nouvelle demande du titulaire. (Avant : officielles en tête, 4 récentes fixes, reste brassé chaque heure, miennes en dernier.)
    « Mes actualités » = seulement ce que le compte connecté a publié ou republié, du plus récent au plus ancien (tout, Reels compris).
    Le curseur « suivant » est « <heure>-<position> » : l'heure y est gardée, si bien qu'un défilement qui passe l'heure pile garde le même ordre.
 
@@ -24,7 +23,7 @@
 
 const FILTRES = ['tout', 'textes', 'photos', 'videos', 'articles', 'evenements', 'abonnements', 'mes'];
 const HEURE_MS = 3600000;
-const CAP_AUTRES = 500, CAP_MIENS = 300, OFFICIELLES_EN_TETE = 6, RECENTES_FIXES = 4, VALIDITE_CACHE_MS = 60000;
+const CAP_AUTRES = 5000, CAP_MIENS = 2000, VALIDITE_CACHE_MS = 60000;
 
 /* Publication « événement » : catégorie Événement, promotion d'un événement, compte-rendu d'événement. */
 const SQL_EVENEMENT = "(COALESCE(p.categorie,'') IN ('Événement','Événements','événement','événements','Evenement','Evenements','evenement','evenements','EVENEMENT') OR p.promo_evenement_id IS NOT NULL OR p.compte_rendu_evenement_id IS NOT NULL OR p.type IN ('evenement','compte_rendu') OR p.pub_type='compte_rendu')";
@@ -38,15 +37,14 @@ function rang(id, heure) {
 }
 const heureCourante = () => Math.floor(Date.now() / HEURE_MS);
 
-/* Ordre du fil : officielles en tête, récentes fixes, reste brassé pour l'heure donnée, puis les publications du compte. */
-function ordonner({ autres, miens, officiels, heure }) {
-  const off = [], reste = [];
-  for (const p of autres) {
-    if (officiels.has(Number(p.auteur_id)) && off.length < OFFICIELLES_EN_TETE) off.push(p); else reste.push(p);
-  }
-  const recentes = reste.slice(0, RECENTES_FIXES);
-  const brassees = reste.slice(RECENTES_FIXES).sort((a, b) => (rang(a.id, heure) - rang(b.id, heure)) || (Number(b.id) - Number(a.id)));
-  return [...off, ...recentes, ...brassees, ...miens].map(p => Number(p.id));
+/* Ordre du fil (2026-12-02) : strictement chronologique, la plus récente d'abord (l'identifiant croît avec la date de publication).
+   Les paramètres « officiels » et « heure » sont conservés pour la compatibilité des appels mais n'influencent plus l'ordre. */
+function ordonner({ autres, miens }) {
+  const vus = new Set();
+  return [...(autres || []), ...(miens || [])]
+    .filter(p => { const id = Number(p.id); if (vus.has(id)) return false; vus.add(id); return true; })
+    .sort((a, b) => Number(b.id) - Number(a.id))
+    .map(p => Number(p.id));
 }
 
 function register({ route, db, sendJSON, getCurrentUser, enrichPost, filMediasDuPost, dateParisISO, TutoPartage, verifierProgrammes }) {

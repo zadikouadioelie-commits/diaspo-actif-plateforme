@@ -59,7 +59,7 @@ test('fil de l\'accueil : filtres, Mes actualités, abonnements, pagination', as
   const DEMO = ajouter(idD, { contenu: 'demo' });
   const mien = (r) => r.data.posts.filter(p => String(p.contenu || '').includes(marque)).map(p => p.id);
 
-  await t.test('Tout : toute la plateforme (les miennes en dernier), sans Reels/brouillon/archive/programmé/démo/privé d\'autrui', async () => {
+  await t.test('Tout : toute la plateforme, par ordre chronologique, sans Reels/brouillon/archive/programmé/démo/privé d\'autrui', async () => {
     const r = await c(jarA, '/api/fil/accueil?filtre=tout&limit=20');
     assert.equal(r.status, 200, JSON.stringify(r.data));
     const ids = mien(r);
@@ -67,7 +67,7 @@ test('fil de l\'accueil : filtres, Mes actualités, abonnements, pagination', as
     for (const id of [RA, RB]) assert.ok(!ids.includes(id), `le Reel ${id} a sa propre bande : il n'est pas dans le fil du bas`);
     for (const id of [BROUILLON, ARCHIVE, PROG, PRIVE_B, DEMO]) assert.ok(!ids.includes(id), `la publication ${id} n'est pas dans le fil`);
     const miennes = [T2, VA, RP, PRIVE_A], autres = [T1, PH, VI, AR, EV];
-    assert.ok(Math.max(...autres.map(id => ids.indexOf(id))) < Math.min(...miennes.map(id => ids.indexOf(id))), 'mes publications viennent à la suite de celles de la plateforme');
+    assert.deepEqual(ids, [...ids].sort((x, y) => y - x), 'ordre strictement chronologique (2026-12-02) : mes publications ne sont plus renvoyées à la fin');
     assert.deepEqual(miennes.map(id => ids.indexOf(id)).sort((x, y) => x - y).map(i => ids[i]), [PRIVE_A, RP, VA, T2], 'mes publications : de la plus récente à la plus ancienne');
   });
 
@@ -138,25 +138,26 @@ test('fil de l\'accueil : filtres, Mes actualités, abonnements, pagination', as
     assert.equal(new Set(videos).size, videos.length);
   });
 
-  await t.test('le compte officiel passe en tête, puis la plateforme, puis mes publications', async () => {
+  await t.test('ordre strictement chronologique (2026-12-02) : le compte officiel et mes publications ne passent plus devant', async () => {
     sql(d => d.prepare('UPDATE users SET is_official=1 WHERE id=?').run(idB));
     try {
       const r = await c(jarA, '/api/fil/accueil?filtre=tout&limit=20');
       const ids = mien(r);
-      assert.deepEqual(ids.slice(0, 5), [EV, AR, VI, PH, T1], 'les publications officielles d\'abord, de la plus récente à la plus ancienne');
-      assert.ok(ids.indexOf(T2) > ids.indexOf(T1), 'mes publications ensuite');
+      assert.ok(ids.length >= 5, 'des publications sont renvoyées');
+      assert.deepEqual(ids, [...ids].sort((x, y) => y - x), 'de la plus récente à la plus ancienne, sans exception');
     } finally { sql(d => d.prepare('UPDATE users SET is_official=0 WHERE id=?').run(idB)); }
   });
 
-  await t.test('brassage horaire : l\'ordre change à chaque heure, reste stable dans l\'heure ; récentes fixes ; miennes en dernier', async () => {
+  await t.test('plus de brassage : l\'ordre est chronologique, identique à toute heure, miennes comprises, sans doublon', async () => {
     const { ordonner, rang } = require('../server/fil-accueil');
     const autres = Array.from({ length: 40 }, (_, i) => ({ id: 1000 - i, auteur_id: 7 }));
     const miens = [{ id: 5, auteur_id: 9 }, { id: 3, auteur_id: 9 }];
     const o = (heure) => ordonner({ autres, miens, officiels: new Set(), heure });
     assert.deepEqual(o(100), o(100), 'stable pendant l\'heure');
-    assert.notDeepEqual(o(100), o(101), 'un autre ordre à l\'heure suivante');
-    assert.deepEqual(o(100).slice(0, 4), [1000, 999, 998, 997], 'les 4 plus récentes restent en tête');
-    assert.deepEqual(o(100).slice(-2), [5, 3], 'mes publications à la suite');
+    assert.deepEqual(o(100), o(101), 'le même ordre à l\'heure suivante : plus de brassage');
+    assert.deepEqual(o(100).slice(0, 4), [1000, 999, 998, 997], 'les plus récentes en tête');
+    assert.deepEqual(o(100).slice(-2), [5, 3], 'les plus anciennes à la fin, miennes comprises');
+    assert.deepEqual(o(100), [...o(100)].sort((x, y) => y - x), 'strictement de la plus récente à la plus ancienne');
     assert.equal(new Set(o(100)).size, 42, 'aucun doublon');
     assert.equal(rang(12, 5), rang(12, 5));
   });
