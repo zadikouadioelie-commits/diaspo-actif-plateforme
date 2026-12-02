@@ -314,15 +314,7 @@
     }
   }
   async function needLoginSond() { if (S.me) return true; A.openLogin(); return false; }
-  /* Panneau de partage commun au site (assets/sondage-partage.js, chargé au toucher) : WhatsApp, e-mail, copie du lien, QR code.
-     En cas d'échec de chargement : l'ancien partage simple ci-dessous. */
-  let spPromesse = null;
-  function chargerPanneauPartage() {
-    if (window.SondagePartage) return Promise.resolve();
-    return spPromesse || (spPromesse = new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = '/assets/sondage-partage.js?v=1'; sc.onload = ok; sc.onerror = () => { spPromesse = null; ko(new Error('chargement')); }; document.head.appendChild(sc); }));
-  }
-  async function partager(url, titre, type) {
-    try { await chargerPanneauPartage(); window.SondagePartage.ouvrir({ url, titre, type }); return; } catch (e) { /* repli : partage simple */ }
+  async function partager(url, titre) {
     try { if (navigator.share) { await navigator.share({ title: titre, text: titre, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(url); toast('Lien copié'); } catch (e) { toast('Partage impossible sur cet appareil.', true); }
   }
@@ -872,7 +864,7 @@
       agir('#mpl-pub', async () => { await sauver(); const r = await api(PFAPI + '/' + pid + '/publier', { method: 'POST' }); toast((r && r.message) || 'Portefeuille publié ✓'); await pfCharger(); rendre(); });
       agir('#mpl-dep', async () => { const r = await api(PFAPI + '/' + pid + '/depublier', { method: 'POST' }); toast((r && r.message) || 'Portefeuille retiré ✓'); await pfCharger(); rendre(); });
       $('#mpl-lien', sb).onclick = ev => ev.currentTarget.select();
-      $('#mpl-copy', sb).onclick = () => partager(lien, p.titre, 'portefeuille');
+      $('#mpl-copy', sb).onclick = () => partager(lien, p.titre);
     };
     rendre();
   }

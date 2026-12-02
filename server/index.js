@@ -6910,18 +6910,33 @@ async function ajouterContactListe(listeId, membre) {
   if (membre.linked_user_id) {
     const existe = await db.prepare("SELECT id FROM listes_diffusion_contacts WHERE liste_id=? AND user_id=?").get(listeId, membre.linked_user_id);
     if (existe) {
-      await db.prepare("UPDATE listes_diffusion_contacts SET nom=?, email=COALESCE(?,email) WHERE id=?").run(nomComplet, membre.email || null, existe.id);
+      await db.prepare("UPDATE listes_diffusion_contacts SET nom=?, email=COALESCE(?,email), telephone=COALESCE(?,telephone) WHERE id=?").run(nomComplet, membre.email || null, membre.telephone || null, existe.id);
     } else {
-      await db.prepare("INSERT INTO listes_diffusion_contacts (liste_id,user_id,email,nom,created_at) VALUES (?,?,?,?,datetime('now'))")
-        .run(listeId, membre.linked_user_id, membre.email || null, nomComplet);
+      /* email est NOT NULL dans ce schéma (même pour un contact lié à un compte) — chaîne vide,
+         jamais null, quand l'appelant n'a pas d'adresse à fournir. */
+      await db.prepare("INSERT INTO listes_diffusion_contacts (liste_id,user_id,email,telephone,nom,created_at) VALUES (?,?,?,?,?,datetime('now'))")
+        .run(listeId, membre.linked_user_id, membre.email || "", membre.telephone || null, nomComplet);
     }
   } else if (membre.email) {
     const existe = await db.prepare("SELECT id FROM listes_diffusion_contacts WHERE liste_id=? AND email=?").get(listeId, membre.email);
     if (existe) {
+      await db.prepare("UPDATE listes_diffusion_contacts SET nom=?, telephone=COALESCE(?,telephone) WHERE id=?").run(nomComplet, membre.telephone || null, existe.id);
+    } else {
+      await db.prepare("INSERT INTO listes_diffusion_contacts (liste_id,email,telephone,nom,created_at) VALUES (?,?,?,?,datetime('now'))")
+        .run(listeId, membre.email, membre.telephone || null, nomComplet);
+    }
+  } else if (membre.telephone) {
+    /* Personne sans compte ET sans e-mail — inscription par téléphone seul, déjà acceptée par
+       POST /api/insc/public/:slug/inscriptions ("un e-mail OU un téléphone est requis"). Sans cet
+       embranchement elle n'était jamais ajoutée à la liste Réseau Pro (demande explicite
+       2026-12-02 : « prendre en compte les personnes qui n'ont pas de compte Diaspo'Actif »). */
+    const existe = await db.prepare("SELECT id FROM listes_diffusion_contacts WHERE liste_id=? AND telephone=?").get(listeId, membre.telephone);
+    if (existe) {
       await db.prepare("UPDATE listes_diffusion_contacts SET nom=? WHERE id=?").run(nomComplet, existe.id);
     } else {
-      await db.prepare("INSERT INTO listes_diffusion_contacts (liste_id,email,nom,created_at) VALUES (?,?,?,datetime('now'))")
-        .run(listeId, membre.email, nomComplet);
+      // email est NOT NULL dans ce schéma — chaîne vide, jamais null, faute d'adresse à fournir ici.
+      await db.prepare("INSERT INTO listes_diffusion_contacts (liste_id,telephone,email,nom,created_at) VALUES (?,?,?,?,datetime('now'))")
+        .run(listeId, membre.telephone, "", nomComplet);
     }
   }
 }
@@ -21964,7 +21979,7 @@ async function handleStripeWebhook(req, res) {
         /* Réseau Pro (2026-12-02, demande explicite) : pour une inscription payante, on n'ajoute
            la personne qu'une fois le paiement réellement confirmé (même principe que les
            notifications/confirmations ci-dessous, jamais à la simple création de la ligne). */
-        try { await ajouterContactListe(await inscListeReseauPro(fiche), { prenom: insc.prenom, nom: insc.nom, email: insc.email, linked_user_id: insc.user_id || null }); }
+        try { await ajouterContactListe(await inscListeReseauPro(fiche), { prenom: insc.prenom, nom: insc.nom, email: insc.email, telephone: insc.telephone, linked_user_id: insc.user_id || null }); }
         catch (e) { logError(e, 'insc-inscription-reseau-pro-webhook'); }
         await db.prepare(`INSERT INTO wallet_transactions (insc_inscription_id,type,beneficiaire_id,montant,commission_rate,prix_billet,platform_fee,organizer_amount) VALUES (?,'platform_fee',NULL,?,?,?,?,?)`)
           .run(inscriptionId, platform_fee, COMMISSION_RATE, montant, platform_fee, organizer_amount);
@@ -52694,7 +52709,7 @@ route("POST", "/api/insc/fiches/:id/importer", async (req, res, params, body) =>
       .run(fiche.id, type.id, lie ? lie.evenement_id : null, null, reference, p.nom, p.prenom, p.email, p.telephone, JSON.stringify(reponses), p.present ? 'present' : 'confirme', 'non_concerne', '{}', 'import', ...(dateSql ? [dateSql] : []));
     /* Réseau Pro (2026-12-02, demande explicite) : les inscrits importés sont des inscrits comme
        les autres, ils rejoignent eux aussi la liste dédiée de la fiche. */
-    try { await ajouterContactListe(await inscListeReseauPro(fiche), { prenom: p.prenom, nom: p.nom, email: p.email, linked_user_id: null }); }
+    try { await ajouterContactListe(await inscListeReseauPro(fiche), { prenom: p.prenom, nom: p.nom, email: p.email, telephone: p.telephone, linked_user_id: null }); }
     catch (e) { logError(e, 'insc-import-reseau-pro'); }
     importes++;
   }
@@ -55116,7 +55131,7 @@ route("POST", "/api/insc/public/:slug/inscriptions", async (req, res, params, bo
     /* Réseau Pro (2026-12-02, demande explicite) : toute personne qui s'inscrit rejoint la liste
        dédiée de la fiche, même si son inscription reste "en attente de validation" — jamais
        bloquant pour l'inscription elle-même. */
-    try { await ajouterContactListe(await inscListeReseauPro(fiche), { prenom: body.prenom, nom: body.nom, email: body.email || null, linked_user_id: user?.id || null }); }
+    try { await ajouterContactListe(await inscListeReseauPro(fiche), { prenom: body.prenom, nom: body.nom, email: body.email || null, telephone: body.telephone || null, linked_user_id: user?.id || null }); }
     catch (e) { logError(e, 'insc-inscription-reseau-pro'); }
 
     if (statutInitial === "confirme") await envoyerConfirmationInscription(id);

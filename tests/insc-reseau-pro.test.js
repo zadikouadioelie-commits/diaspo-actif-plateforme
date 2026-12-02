@@ -100,3 +100,32 @@ test("import CSV d'inscrits : eux aussi rejoignent la liste Réseau Pro", async 
   assert.equal(contacts.length, 1, "l'inscrit importé doit être ajouté à la liste Réseau Pro");
   assert.equal(contacts[0].nom, 'Moussa Diallo');
 });
+
+test("inscrit sans compte Diaspo'Actif ET sans e-mail (téléphone seul) : rejoint quand même la liste Réseau Pro", async () => {
+  const jar = H.cookieJar();
+  const rnd = Date.now() + 2;
+  const c = H.compte(rnd, 'Organisateur3', 'utilisateur');
+  const signup = await env.call(jar, 'POST', '/api/auth/signup', c);
+  assert.equal(signup.status, 201, JSON.stringify(signup.data));
+  sql("UPDATE users SET role='initiative' WHERE email=?", c.email);
+  await env.call(jar, 'POST', '/api/auth/login', { email: c.email, password: c.password });
+
+  const nomFiche = `Sans Compte Test ${rnd}`;
+  const creation = await env.call(jar, 'POST', '/api/insc/fiches', { nom: nomFiche, visibilite: 'public' });
+  assert.equal(creation.status, 201, JSON.stringify(creation.data));
+  const fiche = creation.data.fiche;
+  sql("INSERT INTO insc_types (fiche_id, cle, label, actif, gratuit, validation_auto) VALUES (?, 'standard', 'Standard', 1, 1, 1)", fiche.id);
+  sql("UPDATE insc_fiches SET statut='publiee' WHERE id=?", fiche.id);
+  const typeId = sql('SELECT id FROM insc_types WHERE fiche_id=?', fiche.id)[0].id;
+
+  // Aucun compte connecté (pas de cookie jar), aucun e-mail — seulement un téléphone, accepté par la route publique.
+  const r = await env.call(null, 'POST', `/api/insc/public/${fiche.slug}/inscriptions`, { type_id: typeId, nom: 'Bamba', prenom: 'Issa', telephone: `+225${rnd}` });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+
+  const contacts = sql('SELECT * FROM listes_diffusion_contacts WHERE liste_id=?', fiche.reseau_pro_liste_id);
+  assert.equal(contacts.length, 1, "la personne sans compte et sans e-mail doit quand même rejoindre la liste Réseau Pro");
+  assert.equal(contacts[0].nom, 'Issa Bamba');
+  assert.equal(contacts[0].telephone, `+225${rnd}`);
+  assert.equal(contacts[0].user_id, null);
+  assert.equal(contacts[0].email, ''); // email est NOT NULL dans ce schéma : chaîne vide quand aucune adresse n'est fournie.
+});

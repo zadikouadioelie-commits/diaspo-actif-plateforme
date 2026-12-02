@@ -1724,6 +1724,12 @@ const _ldCols = db.prepare("PRAGMA table_info(listes_diffusion)").all().map(c=>c
   .forEach(([def,col])=>{ if(!_ldCols.includes(col)) try{db.prepare(`ALTER TABLE listes_diffusion ADD COLUMN ${def}`).run();}catch(e){} });
 const _ldcCols = db.prepare("PRAGMA table_info(listes_diffusion_contacts)").all().map(c=>c.name);
 if(!_ldcCols.includes('user_id')) try{db.prepare("ALTER TABLE listes_diffusion_contacts ADD COLUMN user_id INTEGER REFERENCES users(id) ON DELETE SET NULL").run();}catch(e){}
+// Téléphone (2026-12-02, demande explicite : « prendre en compte les personnes qui n'ont pas de
+// compte Diaspo'Actif ») — une personne sans compte ET sans e-mail (inscription par téléphone
+// seul, cas déjà accepté par POST /api/insc/public/:slug/inscriptions) n'avait jusqu'ici aucun
+// moyen d'être reconnue dans une liste Réseau Pro : ajouterContactListe() ne savait dédoublonner
+// que par compte lié ou par e-mail. Voir le 3ᵉ embranchement ajouté dans cette fonction.
+if(!_ldcCols.includes('telephone')) try{db.prepare("ALTER TABLE listes_diffusion_contacts ADD COLUMN telephone TEXT").run();}catch(e){}
 if(!_ldcCols.includes('email') && _ldcCols.includes('email')) {} // email already exists
 const _vsaCols = db.prepare("PRAGMA table_info(vitrine_site_admins)").all().map(c=>c.name);
 [["reset_token TEXT","reset_token"],["reset_expires INTEGER","reset_expires"],["twofa_code TEXT","twofa_code"],["twofa_expires INTEGER","twofa_expires"]]
