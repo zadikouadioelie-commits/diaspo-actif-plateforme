@@ -229,13 +229,14 @@ function cfRenderComptes(el) {
     <div class="cf-card">
       <h3 style="margin-top:0;">💼 Stripe Connect</h3>
       ${d.connect ? `
+        ${!d.connect.connecte ? cfChoixTypeHtml('cf-connect-type') : ''}
         <div class="cf-provider-row">
           <div>
             <strong>${cfEsc(d.connect.initiative_nom)}</strong>
             <div style="font-size:12px;color:var(--muted);margin-top:2px;">Statut : <span class="cf-badge ${d.connect.statut}">${cfEsc(d.connect.statut)}</span>
               ${d.connect.payouts_enabled ? ' · ✅ Virements activés' : ' · ⏳ Virements non encore activés'}</div>
           </div>
-          <button class="btn-primary btn-sm" onclick="cfConnectOnboard(${d.connect.initiative_id})">${d.connect.connecte ? 'Gérer / Compléter' : 'Connecter Stripe'}</button>
+          <button class="btn-primary btn-sm" onclick="cfConnectOnboard(${d.connect.initiative_id}${d.connect.connecte ? '' : ", 'cf-connect-type'"})">${d.connect.connecte ? 'Gérer / Compléter' : 'Connecter Stripe'}</button>
         </div>
       ` : `
         <div class="cf-empty">Vous devez posséder une Initiative pour connecter un compte de réception. <a href="dashboard-initiative.html">Créer mon initiative →</a></div>
@@ -266,9 +267,29 @@ function cfRenderComptes(el) {
     </div>
   `;
 }
-async function cfConnectOnboard(initiativeId) {
+/* Choix « particulier ou structure » (2026-12-03) — affiché uniquement quand le compte reste à
+   créer : le type est transmis à Stripe à la création et n'est plus modifiable ensuite. Même
+   contenu que dashboard-initiative.html, volontairement : ce sont deux surfaces indépendantes qui
+   peuvent l'une comme l'autre ouvrir le compte. */
+function cfChoixTypeHtml(zoneId) {
+  return `
+    <fieldset id="${zoneId}" style="border:1px solid #e5e7eb;border-radius:10px;padding:10px 12px 12px;margin:0 0 12px;">
+      <legend style="font-size:12px;font-weight:800;padding:0 6px;">Qui va encaisser ?</legend>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:0 0 8px;cursor:pointer;">
+        <input type="radio" name="${zoneId}-choix" value="company" checked style="margin-top:3px;flex:none;">
+        <span><strong>Une structure</strong> — association, société, coopérative. Stripe demandera vos documents d'entreprise. Donne droit au badge <strong>🏢 Organisation testée avec Stripe</strong>.</span>
+      </label>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:0;cursor:pointer;">
+        <input type="radio" name="${zoneId}-choix" value="individual" style="margin-top:3px;flex:none;">
+        <span><strong>Moi, en tant que particulier</strong> — aucune structure juridique. Stripe demandera votre pièce d'identité. Vous encaissez normalement, sans le badge d'organisation.</span>
+      </label>
+    </fieldset>`;
+}
+/* zoneChoix : passé seulement quand le compte reste à créer (voir cfChoixTypeHtml). */
+async function cfConnectOnboard(initiativeId, zoneChoix) {
   try {
-    const r = await api('POST', `/initiatives/${initiativeId}/connect/onboard`);
+    const coche = zoneChoix ? document.querySelector(`#${zoneChoix} input[type="radio"]:checked`) : null;
+    const r = await api('POST', `/initiatives/${initiativeId}/connect/onboard`, coche ? { business_type: coche.value } : undefined);
     if (r.url) window.location.href = r.url;
   } catch(e) { cfToast(e.message || 'Erreur Stripe Connect', 'error'); }
 }
