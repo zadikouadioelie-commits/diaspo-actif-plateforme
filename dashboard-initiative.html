@@ -2387,7 +2387,7 @@ async function initRelaisDiasporaWidget(me, api) {
         <button class="btn btn-sm btn-outline" onclick="renderPaiementMarketplace()" style="font-size:12px;">↺ Actualiser</button>
   if (window.PubMedias) window.PubMedias.monter(document.getElementById('pub-medias-zone'));   // photo + musique MP3 (2026-12-01)
       </div>
-      <p style="font-size:13px;color:var(--muted);margin:0 0 14px;">Activez les paiements réels pour recevoir directement l'argent des ventes de votre boutique. La plateforme prélève une commission sur chaque vente. Vos documents d'entreprise sont vérifiés et hébergés par Stripe — Diaspo'Actif ne les stocke jamais.</p>
+      <p style="font-size:13px;color:var(--muted);margin:0 0 14px;">Activez les paiements réels pour recevoir directement l'argent des ventes de votre boutique. La plateforme prélève une commission sur chaque vente. Que vous encaissiez au nom d'une structure ou en tant que particulier, vos pièces justificatives sont vérifiées et hébergées par Stripe — Diaspo'Actif ne les stocke jamais.</p>
       <div id="paiement-marketplace-body"><div style="text-align:center;padding:20px;color:var(--muted);">Chargement…</div></div>
     </div>
 
@@ -7516,8 +7516,13 @@ async function pvRendreEtapePaiements() {
     const texte = actif ? 'Paiements activés : votre boutique peut recevoir de vrais paiements et des virements.'
       : !r.connecte ? 'Aucun compte de paiement configuré pour l\'instant. Sans compte, vos clients ne peuvent pas payer en ligne.'
       : r.details_submitted ? 'Documents envoyés : Stripe termine sa vérification.' : 'Configuration commencée : des informations manquent encore.';
+    /* Cette étape de l'assistant peut elle aussi CRÉER le compte : le choix particulier/structure y
+       est donc présenté à l'identique (2026-12-03), sinon ce bouton ouvrirait un compte « company »
+       sans jamais poser la question. Zone distincte de celle du module paiement, voir
+       connectChoixTypeHtml(). */
     zone.innerHTML = '<p style="font-size:14px;font-weight:700;margin:0 0 10px;">' + _mvEsc(texte) + '</p>' +
-      (actif ? '' : '<button type="button" class="btn btn-orange" onclick="startConnectOnboarding()">' + (r.connecte ? 'Compléter la configuration' : 'Activer les paiements') + '</button> ') +
+      (r.connecte ? '' : connectChoixTypeHtml('connect-type-assistant')) +
+      (actif ? '' : '<button type="button" class="btn btn-orange" onclick="startConnectOnboarding(' + (r.connecte ? '' : '&quot;connect-type-assistant&quot;') + ')">' + (r.connecte ? 'Compléter la configuration' : 'Activer les paiements') + '</button> ') +
       '<button type="button" class="btn btn-outline" onclick="pvOuvrirSection(\'paiement\')">Ouvrir le module paiement</button>' +
       '<p id="connect-err" style="color:#dc2626;font-size:12px;margin:8px 0 0;display:none;"></p>' +
       '<p class="pvw-vide" style="margin-top:12px;">La TVA et la facturation se règlent dans votre compte Stripe. Aucune donnée de carte bancaire n\'est stockée sur la plateforme.</p>';
@@ -8240,7 +8245,8 @@ async function renderPaiementMarketplace(){
     if(!r.connecte){
       body.innerHTML = `
         <p style="font-size:13px;color:var(--muted);margin:0 0 12px;">Aucun compte de paiement configuré pour l'instant.</p>
-        <button class="btn btn-orange" id="connect-start-btn" onclick="startConnectOnboarding()">💳 Activer les paiements</button>
+        ${connectChoixTypeHtml('connect-type-module')}
+        <button class="btn btn-orange" id="connect-start-btn" onclick="startConnectOnboarding('connect-type-module')">💳 Activer les paiements</button>
         <p id="connect-err" style="color:#dc2626;font-size:12px;margin:8px 0 0;display:none;"></p>`;
     } else if(r.charges_enabled && r.payouts_enabled){
       body.innerHTML = `
@@ -8254,7 +8260,7 @@ async function renderPaiementMarketplace(){
         ${r.organisation_verifiee ? `<p style="font-size:12px;color:var(--muted);margin:0;">🏢 Organisation testée avec Stripe le ${new Date(r.organisation_verifiee_le).toLocaleDateString('fr-FR')}, valable jusqu'au ${new Date(r.organisation_expire_le).toLocaleDateString('fr-FR')}.</p>` : ''}`;
     } else {
       body.innerHTML = `
-        <p style="font-size:13px;color:var(--muted);margin:0 0 12px;">Configuration en cours — Stripe vérifie encore vos informations d'entreprise.
+        <p style="font-size:13px;color:var(--muted);margin:0 0 12px;">Configuration en cours — Stripe vérifie encore ${r.business_type === 'individual' ? 'votre pièce d\'identité' : 'vos informations d\'entreprise'}.
         ${r.details_submitted ? ' Documents envoyés, vérification en cours.' : ' Merci de compléter les informations manquantes.'}</p>
         <button class="btn btn-orange" id="connect-start-btn" onclick="startConnectOnboarding()">${r.details_submitted ? '↺ Vérifier / actualiser' : '📝 Compléter la configuration'}</button>
         <p id="connect-err" style="color:#dc2626;font-size:12px;margin:8px 0 0;display:none;"></p>`;
@@ -8264,13 +8270,37 @@ async function renderPaiementMarketplace(){
   }
 }
 
-async function startConnectOnboarding(){
+/* Choix « particulier ou structure » (2026-12-03) — rendu UNE fois par surface, avec un
+   identifiant de zone distinct : le module paiement et l'assistant boutique peuvent coexister dans
+   le DOM, et un nom de groupe de boutons radio partagé ferait lire le choix de la section masquée.
+   Le nom du groupe est donc dérivé de zoneId, et la lecture est faite dans cette zone seulement. */
+function connectChoixTypeHtml(zoneId){
+  return `
+    <fieldset id="${zoneId}" style="border:1px solid var(--border);border-radius:10px;padding:10px 12px 12px;margin:0 0 12px;">
+      <legend style="font-size:12px;font-weight:800;padding:0 6px;">Qui va encaisser ?</legend>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:0 0 8px;cursor:pointer;">
+        <input type="radio" name="${zoneId}-choix" value="company" checked style="margin-top:3px;flex:none;">
+        <span><strong>Une structure</strong> — association, société, coopérative. Stripe demandera vos documents d'entreprise et vos bénéficiaires effectifs. Donne droit au badge <strong>🏢 Organisation testée avec Stripe</strong>.</span>
+      </label>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:0;cursor:pointer;">
+        <input type="radio" name="${zoneId}-choix" value="individual" style="margin-top:3px;flex:none;">
+        <span><strong>Moi, en tant que particulier</strong> — aucune structure juridique. Stripe demandera votre pièce d'identité. Vous encaissez vos ventes normalement, mais sans le badge d'organisation.</span>
+      </label>
+      <p style="font-size:11.5px;color:var(--muted);margin:10px 0 0;">Ce choix est transmis à Stripe à la création du compte : il ne peut plus être changé ici ensuite.</p>
+    </fieldset>`;
+}
+
+/* zoneChoix : identifiant de la zone de choix à lire, uniquement quand le compte RESTE À CRÉER.
+   Appelé sans argument depuis les boutons « compléter / actualiser », où le compte existe déjà et où
+   le type n'est plus modifiable (le serveur ignore alors ce champ). */
+async function startConnectOnboarding(zoneChoix){
   const initId = window.__vitrineInitId;
   const btn = document.getElementById('connect-start-btn');
   const err = document.getElementById('connect-err');
+  const coche = zoneChoix ? document.querySelector(`#${zoneChoix} input[type="radio"]:checked`) : null;
   if(btn) btn.disabled = true;
   try{
-    const r = await api('POST', `/initiatives/${initId}/connect/onboard`, {});
+    const r = await api('POST', `/initiatives/${initId}/connect/onboard`, coche ? { business_type: coche.value } : {});
     window.location.href = r.url;
   } catch(e){
     if(err){ err.textContent = e.message || 'Erreur lors du lancement.'; err.style.display = 'block'; }
