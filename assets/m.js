@@ -2071,8 +2071,21 @@
     catch (e) { return setPane('Publication', `<div class="empty"><div class="ei">${ic('doc', 'l')}</div><b>Publication introuvable</b>Elle a peut-être été supprimée, ou elle n’est plus publique.<br><br><a class="btn" href="#/accueil">Voir le fil d’actualité</a></div>`); }
     const p = r.post; if (!p) return setPane('Publication', '<div class="empty"><b>Publication introuvable</b></div>');
     postCache[p.id] = p;
-    const invite = S.me ? '' : '<div class="card" style="margin-top:12px"><div class="pad"><b>Rejoignez Diaspo’Actif</b><p class="small muted" style="margin:4px 0 10px">La plateforme de la diaspora engagée : réagissez, commentez et suivez vos organisations.</p><a class="btn sm" href="inscription.html">Créer un compte gratuit</a></div></div>';
-    setPane('Publication', '<div style="padding-top:12px">' + postHtml(p) + '</div>' + invite);
+    /* Porte d'entrée (2026-12-03, demande explicite) : le lien partagé laisse voir les autres publications du compte
+       et propose « Créer un compte » / « Se connecter » ; le retour après inscription/connexion ramène sur cette publication. */
+    const retour = encodeURIComponent('fil-actualite.html?post=' + p.id);
+    const invite = S.me ? '' : '<div class="card" style="margin-top:12px"><div class="pad"><b>Rejoignez Diaspo’Actif</b><p class="small muted" style="margin:4px 0 10px">Suivez ' + esc(p.auteur_nom || 'ce compte') + ', réagissez et commentez.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm" href="inscription.html?redirect=' + retour + '">Créer un compte</a><button type="button" class="btn sm out" id="pp-login">Se connecter</button></div></div></div>';
+    const autres = p.auteur_id ? '<div id="pp-autres"></div>' : '';
+    setPane('Publication', '<div style="padding-top:12px">' + postHtml(p) + '</div>' + invite + autres);
+    const bl = $('#pp-login'); if (bl) bl.onclick = () => openLogin('Connectez-vous pour réagir et commenter.');
+    if (p.auteur_id) api('/api/profil/' + encodeURIComponent(p.auteur_id) + '/publications').then(rr => {
+      const zone = $('#pp-autres');
+      const l = ((rr && rr.publications) || []).filter(x => String(x.id) !== String(p.id) && x.type !== 'carte_vitrine' && x.type !== 'bio').slice(0, 6);
+      if (!zone || !l.length) return;
+      zone.innerHTML = '<div class="h2" style="margin-top:14px">AUTRES PUBLICATIONS DE ' + esc(String(p.auteur_nom || 'CE COMPTE').toUpperCase()) + '</div><div class="lst">'
+        + l.map(x => '<a class="li" href="#/post/' + encodeURIComponent(x.id) + '"><span class="sp"><span class="t">' + esc(strip(x.titre || x.corps || x.contenu || 'Publication').slice(0, 90)) + '</span><br><span class="d">' + esc(ago(x.created_at)) + '</span></span></a>').join('')
+        + '</div><a class="btn sm out" style="margin-top:10px" href="#/profil/' + encodeURIComponent(p.auteur_id) + '">Voir le profil et toutes ses publications</a>';
+    }).catch(() => { /* facultatif : la publication reste lisible sans la liste */ });
     $$('#pane-body [data-clamp]').forEach(c => { if (c.scrollHeight > c.clientHeight + 2) { const b = c.parentNode.querySelector('[data-more]'); if (b) b.hidden = false; } });
     if ((p.visibilite || 'public') === 'public') paneShare(location.origin + '/fil-actualite.html?post=' + encodeURIComponent(p.id) + '&r=' + jetonPartage(), strip(p.titre || p.corps || 'Publication sur Diaspo’Actif').slice(0, 80));
   }

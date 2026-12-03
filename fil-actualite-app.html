@@ -361,10 +361,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   const postId = urlParams.get('post');
   const decouvrir = urlParams.get('decouvrir');
   if (postId || decouvrir) {
-    fetch(`/api/fil?mode=${feedMode}&page=1&limit=15`, { credentials: 'include' }).then(r => r.json()).then(r => {
+    fetch(`/api/fil?mode=${feedMode}&page=1&limit=15`, { credentials: 'include' }).then(r => r.json()).then(async r => {
       const posts = r.posts || [];
       Posts.renderFeed(posts, 'feed-list', { currentUserId: currentUser?.id });
       renderPagination(r.page, r.pages, r.total);
+      /* Lien partagé : le défilement ‹ › parcourt les publications du MÊME compte (porte d'entrée, 2026-12-03). */
+      if (postId) await chargerSequenceCompte(postId);
       let cible = postId;
       if (!cible && posts.length) cible = posts[Math.floor(Math.random() * posts.length)].id;
       if (cible) Posts.openDetail(cible);
@@ -387,6 +389,36 @@ document.addEventListener('DOMContentLoaded', async () => {
   loadSuggestionsComptes();
   loadEvenementsAVenir();
 });
+
+/* Séquence de la vue détaillée = publications du compte qui a publié ?post=<id> (2026-12-03, demande explicite :
+   le lien d'une publication partagée doit laisser voir les autres publications et activités du compte). Pages
+   suivantes chargées à la demande ; en cas d'échec, on garde la séquence par défaut (le fil). */
+async function chargerSequenceCompte(postId) {
+  try {
+    const un = await fetch(`/api/fil/${encodeURIComponent(postId)}`, { credentials: 'include' }).then(r => r.json());
+    const p = un && un.post;
+    if (!p || !p.auteur_id) return;
+    const ids = [];
+    let page = 1, plus = true;
+    const charger = async () => {
+      const r = await fetch(`/api/profil/${p.auteur_id}/publications?page=${page}`, { credentials: 'include' }).then(r => r.json());
+      const avant = ids.length;
+      (r.publications || []).forEach(x => {
+        if (x.type === 'carte_vitrine' || x.type === 'bio' || ids.includes(x.id)) return;
+        ids.push(x.id);
+      });
+      page++;
+      plus = (r.publications || []).length > 0 && page <= (r.pages || 1);
+      return ids.slice(avant).map(id => ({ kind: 'post', id }));
+    };
+    const premiers = await charger();
+    if (!ids.includes(p.id)) { ids.unshift(p.id); premiers.unshift({ kind: 'post', id: p.id }); }
+    Posts.setDetailSequence(premiers, async () => {
+      const suite = await charger();
+      Posts.appendDetailItems(suite, plus);
+    }, plus);
+  } catch (_) { /* repli : séquence par défaut */ }
+}
 
 /* ── Colonne droite : comptes suggérés (2026-09-20) ── */
 async function loadSuggestionsComptes() {

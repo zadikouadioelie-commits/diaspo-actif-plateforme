@@ -991,6 +991,7 @@ function buildDetailModal() {
     <div class="pd-statsbar" id="pd-statsbar"></div>
     <div class="pd-actions" id="pd-actions"></div>
     <div class="pd-comments" id="pd-comments"></div>
+    <div class="pd-invite" id="pd-invite" style="display:none"></div>
     <div class="pd-comment-form">
       <textarea id="pd-comment-input" class="post-comment-input" placeholder="Écrire un commentaire…" rows="1"></textarea>
       <button class="btn-primary btn-sm" onclick="Posts.detailSubmitComment()">Publier</button>
@@ -1189,7 +1190,7 @@ body:has(.pd-overlay:not([style*="display: none"])) #da-cookie-banner{display:no
 @media(prefers-reduced-motion:reduce){.pd-box.pd-anim-next .pd-media,.pd-box.pd-anim-next .pd-side,.pd-box.pd-anim-prev .pd-media,.pd-box.pd-anim-prev .pd-side{animation:none;}}
 /* Case publicitaire dans la navigation (emplacement « Vue publication restreinte ») : pas de
    statistiques, de réactions ni de commentaires — rien à commenter sur une publicité. */
-.pd-overlay.pd-ad-mode .pd-statsbar,.pd-overlay.pd-ad-mode .pd-comments,.pd-overlay.pd-ad-mode .pd-comment-form{display:none;}
+.pd-overlay.pd-ad-mode .pd-statsbar,.pd-overlay.pd-ad-mode .pd-comments,.pd-overlay.pd-ad-mode .pd-comment-form,.pd-overlay.pd-ad-mode .pd-invite{display:none;}
 .pd-ad-media{width:100%;height:100%;display:flex;align-items:center;justify-content:center;position:relative;background:#0b0b0c;}
 .pd-ad-media img,.pd-ad-media video{max-width:100%;max-height:100%;object-fit:contain;display:block;}
 .pd-ad-badge{position:absolute;top:14px;left:14px;background:#B84C1A;color:#fff;font-size:11px;font-weight:800;padding:4px 12px;border-radius:99px;letter-spacing:.03em;}
@@ -1218,6 +1219,14 @@ body:has(.pd-overlay:not([style*="display: none"])) #da-cookie-banner{display:no
 .pd-statsbar{display:flex;gap:14px;padding:8px 16px;font-size:.8rem;color:#6b7280;border-bottom:1px solid #f0f1f3;flex:none;}
 .pd-actions{display:flex;align-items:center;padding:4px 10px;gap:2px;border-bottom:1px solid #f0f1f3;flex:none;flex-wrap:wrap;}
 .pd-comments{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px;}
+.pd-invite{flex:none;padding:14px 16px;background:#1A1204;color:#F3E6C0;border-top:1px solid #3a2c0e;}
+.pd-invite-txt{font-size:13.5px;line-height:1.45;margin-bottom:10px;}
+.pd-invite-txt strong{color:#E8C879;}
+.pd-invite-btns{display:flex;gap:8px;flex-wrap:wrap;}
+.pd-invite-cta,.pd-invite-alt{flex:1 1 130px;text-align:center;font-weight:700;font-size:14px;padding:11px 14px;border-radius:10px;text-decoration:none;min-height:44px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;}
+.pd-invite-cta{background:linear-gradient(135deg,#E8C879,#B98A2E);color:#1A1204;}
+.pd-invite-alt{background:transparent;color:#E8C879;border:1px solid #B98A2E;}
+.pd-invite a:focus-visible{outline:2px solid #fff;outline-offset:2px;}
 .pd-comment-form{flex:none;display:flex;align-items:flex-end;gap:8px;padding:10px 16px;border-top:1px solid #f0f1f3;}
 .pd-comment-form textarea{flex:1;}
 @media(max-width:760px){
@@ -1796,9 +1805,28 @@ const Posts = {
       if (token !== this._detailToken) return; // l'utilisateur est déjà passé à une autre publication
       if (!r.post) { this.closeDetail(); return; }
       this._renderDetailPost(r.post);
+      this._majInvitation(r.post);
       this._loadDetailComments(postId);
       attachMentionPicker(document.getElementById('pd-comment-input'));
     } catch (e) { if (token === this._detailToken) this.closeDetail(); }
+  },
+
+  /* Porte d'entrée (2026-12-03, demande explicite : le lien d'une publication partagée doit laisser voir les autres
+     publications du compte et proposer « Créer un compte » / « Se connecter »). Visiteur non connecté seulement ;
+     le retour après connexion ramène sur CETTE publication. */
+  _majInvitation(post) {
+    const el = document.getElementById('pd-invite');
+    if (!el) return;
+    if (this._currentUserId || !post) { el.style.display = 'none'; el.innerHTML = ''; return; }
+    const nom = post.auteur_nom || "ce compte";
+    const retour = encodeURIComponent('fil-actualite.html?post=' + post.id);
+    el.innerHTML = `
+      <div class="pd-invite-txt">Rejoignez Diaspo'Actif pour suivre <strong>${escHtml(nom)}</strong>, réagir et commenter.</div>
+      <div class="pd-invite-btns">
+        <a class="pd-invite-cta" href="inscription.html?redirect=${retour}">Créer un compte</a>
+        <a class="pd-invite-alt" href="login.html?redirect=${retour}">Se connecter</a>
+      </div>`;
+    el.style.display = '';
   },
 
   closeDetail() {
