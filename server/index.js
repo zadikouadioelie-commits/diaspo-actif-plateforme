@@ -4666,6 +4666,80 @@ async function boutiquesEnMaintenance() {
     return !row || row.valeur !== 'false';
   } catch (e) { return false; }
 }
+
+/* ── Garde-fou UNIQUE de la mise en ligne publique d'une boutique (2026-12-03) ──
+   DEUX routes savent écrire initiatives.vitrine_active=1 : celle du propriétaire
+   (PUT /api/initiatives/:id/vitrine) et la correction par accès délégué
+   (PUT /api/admin/acces-demandes/:id/initiative). La seconde ne contrôlait RIEN : une boutique
+   pouvait être rendue publique sans aucun moyen d'encaissement — c'est-à-dire avec des paiements
+   qui arrivaient sur le compte de Diaspo'Actif au lieu de celui du vendeur, exactement la situation
+   que le refus 409 ci-dessous qualifie d'inacceptable. Les contrôles vivent donc ici, et les deux
+   routes appellent cette fonction : elles ne peuvent plus diverger.
+
+   Les trois conditions s'appliquent aussi à la correction administrative, délibérément : un
+   administrateur peut tout réparer d'une boutique bloquée, sauf la publier alors qu'elle ne peut
+   pas encaisser. Publier à la place du propriétaire ne rend pas le problème d'argent acceptable.
+
+   Retourne null si la mise en ligne est permise, sinon { statut, corps } à renvoyer tel quel.
+   N'est à appeler QUE sur un passage au public : masquer une boutique reste toujours possible,
+   sans aucune condition. */
+async function refusMiseEnLigneBoutique(init) {
+  if (await boutiquesEnMaintenance()) {
+    return {
+      statut: 423,
+      corps: {
+        error: "Les boutiques sont en cours de réorganisation. Vous pouvez continuer à préparer la vôtre, mais sa mise en ligne est temporairement bloquée — vous serez averti dès que ce sera rouvert.",
+        maintenance: true,
+      },
+    };
+  }
+  /* Le Premium se vérifie sur le PROPRIÉTAIRE de la boutique, jamais sur l'appelant : dans la route
+     du propriétaire les deux sont la même personne (contrôle d'appartenance déjà fait), dans la
+     correction administrative l'appelant est un administrateur. */
+  const estPremium = await hasAccreditation(init.owner_user_id, 'initiative_abonne');
+  if (!estPremium) return { statut: 402, corps: { error: "Rendre votre boutique visible au public est réservé aux comptes Premium.", accred_type: 'initiative_abonne' } };
+
+  const PaysCouverture = require("./payments/pays-couverture");
+  /* ⚠ LIMITE CONNUE, mesurée le 2026-12-03 : PaysCouverture attend un code ISO2, et des trois
+     colonnes lues ici une seule en contient un (pays_immatriculation, alimentée par une liste
+     déroulante). vitrine_pays est un champ TEXTE LIBRE et pays contient un nom : « France » ne vaut
+     donc pas « FR », et ce contrôle ne s'applique pas à ces vendeurs.
+     La conversion des noms a été écrite puis RETIRÉE de ce lot, parce qu'elle ouvre trois questions
+     de produit non tranchées, chacune vérifiée dans le code :
+     • la table de conversion du dépôt (PAYS_NOM_VERS_ISO2) ne connaît que 10 des 48 pays couverts
+       par Stripe — « Suède », « Pays-Bas », « Brésil », « Japon » renvoient null ;
+     • une vitrine qui ne VEND rien (portfolio, vidéo, impact, événements) se verrait refuser la
+       mise en ligne au nom de l'encaissement, alors qu'elle n'encaisse jamais ;
+     • un vendeur d'un pays couvert par Stripe mais où ce code ne sait pas ouvrir de compte
+       utilisable (accounts.create ne transmet aucun country, le compte hérite du pays de la
+       plateforme) serait bloqué définitivement, sans recours.
+     À reprendre dans un lot dédié, avec ces trois décisions prises. */
+  const codePaysVendeur = String(init.pays_immatriculation || init.vitrine_pays || init.pays || '').trim().toUpperCase();
+  const providerRecommande = PaysCouverture.prestataireRecommande(codePaysVendeur);
+  if (providerRecommande === 'stripe') {
+    /* Exactement le test de Payments.verifierBeneficiaire (server/payments/index.js), qui décide
+       RÉELLEMENT si une commande peut être payée : statut 'active' ET charges_enabled. Ce contrôle
+       ne lisait que charges_enabled (2026-12-03) : une boutique dont le compte n'était pas actif
+       pouvait donc être publiée, pour voir ensuite CHAQUE commande refusée en
+       BENEFICIAIRE_NON_PRET. Les deux tests doivent rester identiques. */
+    const connect = await db.prepare("SELECT statut, charges_enabled FROM stripe_connect_accounts WHERE initiative_id=?").get(init.id);
+    if (!connect || !connect.charges_enabled || connect.statut !== 'active') {
+      return {
+        statut: 409,
+        corps: {
+          /* Message rectifié (2026-12-03) : depuis le paiement direct au commerçant du 2026-11-10,
+             Diaspo'Actif ne PEUT PAS recevoir l'argent à la place du vendeur — verifierBeneficiaire
+             refuse toute commande en amont. L'ancien texte (« sinon c'est Diaspo'Actif qui
+             recevrait l'argent à votre place ») annonçait un risque qui n'existait plus. */
+          error: "Votre compte de paiement n'est pas encore actif : activez-le avant de rendre votre boutique visible, sans quoi aucune commande ne pourra être payée.",
+          moyen_encaissement_requis: true,
+          provider_recommande: providerRecommande,
+        },
+      };
+    }
+  }
+  return null;
+}
 async function definirBoutiquesMaintenance(actif, adminId) {
   const valeur = actif ? 'true' : 'false';
   const existe = await db.prepare("SELECT cle FROM parametres_plateforme WHERE cle=?").get(CLE_BOUTIQUES_MAINTENANCE);
@@ -4795,28 +4869,8 @@ route("PUT", "/api/initiatives/:id/vitrine", async (req, res, params, body) => {
      (décision explicite du 2026-11-02 : jamais de repli silencieux sur le portefeuille pour un
      vendeur qui avait une vraie option). La masquer reste toujours possible, sans condition. */
   if (body.vitrine_active === true && init.vitrine_active !== 1) {
-    if (await boutiquesEnMaintenance()) {
-      return sendJSON(res, 423, {
-        error: "Les boutiques sont en cours de réorganisation. Vous pouvez continuer à préparer la vôtre, mais sa mise en ligne est temporairement bloquée — vous serez averti dès que ce sera rouvert.",
-        maintenance: true,
-      });
-    }
-    const estPremium = await hasAccreditation(user.id, 'initiative_abonne');
-    if (!estPremium) return sendJSON(res, 402, { error: "Rendre votre boutique visible au public est réservé aux comptes Premium.", accred_type: 'initiative_abonne' });
-
-    const PaysCouverture = require("./payments/pays-couverture");
-    const codePaysVendeur = String(init.pays_immatriculation || init.vitrine_pays || init.pays || '').trim().toUpperCase();
-    const providerRecommande = PaysCouverture.prestataireRecommande(codePaysVendeur);
-    if (providerRecommande === 'stripe') {
-      const connect = await db.prepare("SELECT charges_enabled FROM stripe_connect_accounts WHERE initiative_id=?").get(init.id);
-      if (!connect || !connect.charges_enabled) {
-        return sendJSON(res, 409, {
-          error: "Votre pays est couvert par Stripe : vous devez choisir un moyen d'encaissement avant de rendre votre boutique visible, sinon c'est Diaspo'Actif qui recevrait l'argent à votre place.",
-          moyen_encaissement_requis: true,
-          provider_recommande: providerRecommande,
-        });
-      }
-    }
+    const refus = await refusMiseEnLigneBoutique(init);
+    if (refus) return sendJSON(res, refus.statut, refus.corps);
   }
 
   const {
@@ -14985,6 +15039,21 @@ route("PUT", "/api/admin/acces-demandes/:id/initiative", async (req, res, params
   if (!init) return sendJSON(res, 404, { error: "Ce compte n'a pas d'initiative." });
   const THEMES_VALIDES = ["bordeaux", "ocean", "emeraude", "prune", "or"];
   const { nom, description, tel_responsable, email_responsable, vitrine_theme, vitrine_active } = body || {};
+  /* Cette correction administrative pouvait rendre une boutique PUBLIQUE sans aucun des contrôles de
+     la route du propriétaire (2026-12-03) — donc sans moyen d'encaissement, donc avec des paiements
+     arrivant chez Diaspo'Actif au lieu du vendeur. Elle passe désormais par le même garde-fou
+     unique. Le refus est renvoyé tel quel à l'administrateur : il apprend ainsi POURQUOI la
+     publication est impossible, et les autres champs de la correction restent modifiables. */
+  if (vitrine_active === true && init.vitrine_active !== 1) {
+    const refus = await refusMiseEnLigneBoutique(init);
+    if (refus) {
+      /* La tentative refusée est journalisée AVANT de répondre : ce journal existe pour « produire
+         les preuves plus tard au besoin », et une tentative de publication refusée est précisément
+         ce qu'on veut pouvoir retrouver. Sans cette ligne, le refus ne laissait aucune trace. */
+      await journaliserAccesDelegue(admin, demande, "PUT", `/admin/acces-demandes/${demande.id}/initiative`, JSON.stringify({ refus_mise_en_ligne: refus.statut, motif: refus.corps.error }));
+      return sendJSON(res, refus.statut, refus.corps);
+    }
+  }
   await db.prepare(`
     UPDATE initiatives SET
       nom=COALESCE(?,nom), description=?, tel_responsable=?, email_responsable=?,
