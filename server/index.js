@@ -22505,26 +22505,74 @@ async function handleStripeWebhook(req, res) {
       }
     } else if (event.type === "account.updated") {
       const account = event.data.object;
-      const row = await db.prepare("SELECT initiative_id FROM stripe_connect_accounts WHERE stripe_account_id=?").get(account.id);
+      const row = await db.prepare("SELECT * FROM stripe_connect_accounts WHERE stripe_account_id=?").get(account.id);
       if (row) {
         const detailsSubmitted = account.details_submitted ? 1 : 0;
         const chargesEnabled = account.charges_enabled ? 1 : 0;
         const payoutsEnabled = account.payouts_enabled ? 1 : 0;
+        /* Cet UPDATE est le SEUL écrivain de charges_enabled / payouts_enabled / statut : il ne doit
+           jamais échouer pour une raison nouvelle. Il est donc laissé strictement tel qu'avant
+           l'ouverture aux particuliers, et business_type est écrit séparément juste après — voir le
+           commentaire de cette seconde écriture. */
         await db.prepare(
           "UPDATE stripe_connect_accounts SET details_submitted=?, charges_enabled=?, payouts_enabled=?, statut=?, updated_at=datetime('now') WHERE stripe_account_id=?"
         ).run(detailsSubmitted, chargesEnabled, payoutsEnabled, (chargesEnabled && payoutsEnabled) ? "active" : "pending", account.id);
 
-        if (chargesEnabled && payoutsEnabled && detailsSubmitted) {
-          const init = await db.prepare("SELECT organisation_verifiee, owner_user_id, nom FROM initiatives WHERE id=?").get(row.initiative_id);
-          if (init && !init.organisation_verifiee) {
+        /* Stripe est la SOURCE AUTORITATIVE du type de compte : la personne peut avoir corrigé son
+           statut dans le parcours hébergé, et les comptes ouverts avant le 2026-12-03 ont
+           business_type NULL en base. On enregistre la valeur telle que Stripe l'envoie, sans liste
+           blanche : Stripe connaît d'autres types ("non_profit", "government_entity"…) qui sont tous
+           des organisations, et inventer un NULL à leur place ferait mentir la base. Un événement
+           sans le champ ne remplace jamais une valeur connue.
+           ÉCRITURE ISOLÉE, volontairement : si la colonne n'existe pas encore (fenêtre entre un
+           déploiement et la migration — api/index.js sert les requêtes même quand pgInit() a
+           échoué, voir son commentaire), seule cette ligne échoue. Sans cette séparation,
+           l'exception remonterait au catch global qui répond 200 « pour éviter les réessais infinis
+           de Stripe » : l'événement serait perdu DÉFINITIVEMENT et le compte jamais activé en base. */
+        let typeCompte = row.business_type;
+        const typeStripe = String(account.business_type == null ? "" : account.business_type).trim();
+        if (typeStripe && typeStripe !== String(row.business_type || "")) {
+          try {
+            await db.prepare("UPDATE stripe_connect_accounts SET business_type=? WHERE stripe_account_id=?").run(typeStripe, account.id);
+            typeCompte = typeStripe;
+          } catch (e) { logError(e, "connect-business-type-sync", req); }
+        }
+
+        /* Le badge "🏢 Organisation testée avec Stripe" atteste d'une ORGANISATION : un compte
+           'individual' qui termine son onboarding encaisse normalement, mais ne le reçoit pas —
+           sans quoi la plateforme afficherait publiquement (annuaire, boutique, indice de
+           fiabilité) une organisation vérifiée là où il n'y a qu'une personne physique. */
+        const init = await db.prepare("SELECT organisation_verifiee, owner_user_id, nom FROM initiatives WHERE id=?").get(row.initiative_id);
+        if (connectPorteUneOrganisation(typeCompte)) {
+          if (chargesEnabled && payoutsEnabled && detailsSubmitted && init && !init.organisation_verifiee) {
             const now = new Date().toISOString();
             await db.prepare(
               "UPDATE initiatives SET organisation_verifiee=1, organisation_verifiee_le=?, organisation_expire_le=? WHERE id=?"
             ).run(now, addMonths(now, IDENTITY_VALIDITY_MONTHS), row.initiative_id);
+            /* Le badge est un critère de l'indice de fiabilité : on purge le cache comme le fait tout
+               autre écrivain de ces critères (même idiome que verifierImmatriculationAuto), sinon le
+               score afficherait l'ancien calcul jusqu'à expiration. */
+            try { await db.prepare("DELETE FROM trust_cache WHERE user_id=?").run(init.owner_user_id); } catch (_) {}
             if (init.owner_user_id) {
               creerNotif(init.owner_user_id, "organisation_verifiee", "Organisation testée avec Stripe 🏢",
                 `« ${init.nom} » a obtenu le badge Organisation testée avec Stripe.`, { initiative_id: row.initiative_id });
             }
+          }
+        } else if (init && init.organisation_verifiee) {
+          /* Stripe vient de confirmer une PERSONNE PHYSIQUE sur un compte qui portait déjà le badge
+             (ouvert avant le 2026-12-03, quand « company » était imposé à tout le monde). Le laisser
+             en place, c'est publier dans l'annuaire une organisation vérifiée qui n'existe pas : on
+             le retire, et on le dit au titulaire plutôt que de le faire disparaître en silence. */
+          await db.prepare(
+            "UPDATE initiatives SET organisation_verifiee=0, organisation_verifiee_le=NULL, organisation_expire_le=NULL WHERE id=?"
+          ).run(row.initiative_id);
+          /* Même purge qu'à l'octroi : sans elle, le score continuerait de compter les points d'un
+             badge qui vient d'être retiré. */
+          try { await db.prepare("DELETE FROM trust_cache WHERE user_id=?").run(init.owner_user_id); } catch (_) {}
+          if (init.owner_user_id) {
+            creerNotif(init.owner_user_id, "organisation_badge_retire", "Badge d'organisation retiré",
+              `Stripe a confirmé que le compte de paiement de « ${init.nom} » est celui d'un particulier : le badge « Organisation testée avec Stripe » a été retiré. Vos paiements, eux, continuent de fonctionner normalement.`,
+              { initiative_id: row.initiative_id });
           }
         }
       }
@@ -23034,10 +23082,28 @@ route("DELETE", "/api/admin/ads/:id", async (req, res, params) => {
    Le statut "🏢 Organisation vérifiée" découle de l'onboarding Connect
    (Stripe collecte et vérifie lui-même les documents d'entreprise),
    voir mise à jour dans handleStripeWebhook() sur account.updated.
+
+   OUVERT AUX PARTICULIERS (2026-12-03) : jusque-là business_type était figé à "company", ce qui
+   interdisait d'encaisser à toute personne sans structure juridique. Le propriétaire choisit
+   désormais son type ('individual' ou 'company'), et ce choix a DEUX conséquences :
+   • Stripe ne demande pas les mêmes pièces (entité morale + bénéficiaires effectifs pour une
+     société, pièce d'identité pour un particulier) ;
+   • le badge "🏢 Organisation testée avec Stripe" n'est accordé QU'aux comptes 'company' — un
+     particulier qui termine son onboarding encaisse normalement, mais ne peut pas se présenter
+     comme une organisation vérifiée (voir handleStripeWebhook(), account.updated).
    ═══════════════════════════════════════════════════════════════ */
 
+/* Types de compte Connect acceptés. Le défaut est 'company' : les trois surfaces front qui
+   appelaient cette route avant l'ouverture aux particuliers n'envoient aucun corps, et doivent
+   continuer à créer exactement le même compte qu'avant. */
+const CONNECT_TYPES_COMPTE = ["individual", "company"];
+const connectTypeDemande = (valeur) => (CONNECT_TYPES_COMPTE.includes(String(valeur || "")) ? String(valeur) : "company");
+/* NULL en base = compte créé avant le 2026-12-03, donc 'company' (seule valeur jamais envoyée
+   jusque-là). Source unique de cette interprétation, utilisée par le webhook et le cron. */
+const connectPorteUneOrganisation = (businessType) => String(businessType || "company") !== "individual";
+
 /* POST /api/initiatives/:id/connect/onboard — owner only, crée/poursuit l'onboarding Stripe Connect */
-route("POST", "/api/initiatives/:id/connect/onboard", async (req, res, params) => {
+route("POST", "/api/initiatives/:id/connect/onboard", async (req, res, params, body) => {
   const user = await getCurrentUser(req);
   if (!user) return sendJSON(res, 401, { error: "Connexion requise." });
   const init = await db.prepare("SELECT id, nom, owner_user_id FROM initiatives WHERE id=?").get(params.id);
@@ -23051,18 +23117,32 @@ route("POST", "/api/initiatives/:id/connect/onboard", async (req, res, params) =
     let existing = await db.prepare("SELECT * FROM stripe_connect_accounts WHERE initiative_id=?").get(init.id);
     let accountId;
     if (existing) {
+      /* Compte déjà ouvert : on ne fait que relancer le parcours hébergé. Le business_type reçu est
+         volontairement IGNORÉ ici — le compte existe déjà chez Stripe avec son propre type, et
+         l'écrire en base sans que Stripe l'ait reçu produirait une donnée fausse. La seule
+         resynchronisation légitime vient du webhook account.updated. */
       accountId = existing.stripe_account_id;
     } else {
+      const businessType = connectTypeDemande(body && body.business_type);
       const account = await stripe.accounts.create({
         type: "express",
-        business_type: "company",
+        business_type: businessType,
         business_profile: { name: init.nom },
         metadata: { diaspoactif_initiative_id: String(init.id) },
       });
       accountId = account.id;
+      /* La ligne est créée avec les seules colonnes d'origine, puis le type est écrit à part. Motif :
+         le compte vient d'être ouvert chez Stripe en clé LIVE. Si l'INSERT échouait — par exemple
+         parce que la colonne business_type n'existe pas encore (fenêtre entre un déploiement et la
+         migration) — aucune ligne ne serait enregistrée, et chaque nouvelle tentative du membre
+         créerait un compte Stripe de plus, tous orphelins. Le type, lui, est resynchronisé de toute
+         façon par le webhook account.updated, qui est la source autoritative. */
       await db.prepare(
         "INSERT INTO stripe_connect_accounts (initiative_id, stripe_account_id, statut) VALUES (?,?,?)"
       ).run(init.id, accountId, "pending");
+      try {
+        await db.prepare("UPDATE stripe_connect_accounts SET business_type=? WHERE initiative_id=?").run(businessType, init.id);
+      } catch (e) { logError(e, "connect-business-type-creation", req); }
     }
 
     const origin = getOrigin(req);
@@ -23086,13 +23166,18 @@ route("GET", "/api/initiatives/:id/connect/status", async (req, res, params) => 
   if (!init) return sendJSON(res, 404, { error: "Initiative introuvable." });
   if (Number(init.owner_user_id) !== Number(user.id)) return sendJSON(res, 403, { error: "Réservé au propriétaire de cette initiative." });
 
-  const account = await db.prepare("SELECT statut, charges_enabled, payouts_enabled, details_submitted FROM stripe_connect_accounts WHERE initiative_id=?").get(params.id);
+  /* SELECT * et non la liste des colonnes : nommer business_type ferait échouer cette lecture — et
+     donc tout l'affichage de l'état du compte — pendant la fenêtre où la colonne n'existe pas encore. */
+  const account = await db.prepare("SELECT * FROM stripe_connect_accounts WHERE initiative_id=?").get(params.id);
   sendJSON(res, 200, {
     connecte: !!account,
     statut: account?.statut || "non_demarre",
     charges_enabled: !!account?.charges_enabled,
     payouts_enabled: !!account?.payouts_enabled,
     details_submitted: !!account?.details_submitted,
+    /* 'individual' ou 'company' — NULL en base (compte antérieur au 2026-12-03) est renvoyé comme
+       'company', pour que le front n'ait jamais à connaître cette règle d'historique. */
+    business_type: account ? (connectPorteUneOrganisation(account.business_type) ? "company" : "individual") : null,
     organisation_verifiee: !!init.organisation_verifiee,
     organisation_verifiee_le: init.organisation_verifiee_le || null,
     organisation_expire_le: init.organisation_expire_le || null,
@@ -35450,9 +35535,22 @@ async function handleRequest(req, res) {
         const r = await verifierImmatriculationAuto(row.id);
         if (r.statut === 'ok') bilan.verifiees++; else if (r.statut === 'introuvable' || r.statut === 'cle_invalide') bilan.introuvables++; else if (r.statut === 'format' || r.statut === 'manuel') bilan.etrangers++; else if (r.statut === 'indisponible') bilan.indisponibles++; else if (r.statut === 'nom_different') bilan.nom_different++;
       }
+      /* Un particulier SANS numéro d'immatriculation est exclu de cette relance (2026-12-03,
+         ouverture de l'encaissement aux particuliers) : sa première variante lui demanderait de
+         saisir un RNA ou un SIRET de structure qu'il n'a pas, tous les 30 jours, indéfiniment.
+         L'exclusion s'arrête là, volontairement. Un particulier QUI A un numéro (une
+         micro-entreprise est un particulier chez Stripe et possède bien un SIRET) continue de
+         recevoir les variantes « votre numéro n'a pas pu être confirmé » et « envoyez votre
+         justificatif » : elles mènent à initiatives.immat_verifiee_ligne, c'est-à-dire au critère
+         « Immatriculation de la structure » de l'indice de fiabilité, qui lui reste accessible et
+         n'a RIEN à voir avec le badge « Organisation testée avec Stripe » restreint ici (voir le
+         commentaire du barème, qui sépare ces deux sens du mot « vérifiée »). Le couper le priverait
+         du seul message qui lui signale que son numéro est erroné. */
       const aRappeler = await db.prepare(`SELECT i.id, i.nom, i.owner_user_id, i.numero_immatriculation, i.type_immatriculation FROM initiatives i JOIN users u ON u.id=i.owner_user_id
         WHERE COALESCE(i.statut_creation,'existante')='existante' AND COALESCE(i.immat_verifiee_ligne,0)=0
           AND NOT EXISTS (SELECT 1 FROM verifications_organisation v WHERE v.initiative_id=i.id AND v.statut='en_attente') AND (u.compte_masque IS NULL OR u.compte_masque=0) AND (u.is_demo IS NULL OR u.is_demo=FALSE)
+          AND NOT (COALESCE(TRIM(i.numero_immatriculation),'')=''
+                   AND EXISTS (SELECT 1 FROM stripe_connect_accounts sc WHERE sc.initiative_id=i.id AND sc.business_type='individual'))
         ORDER BY RANDOM() LIMIT 40`).all();
       for (const i of aRappeler) {
         const dernier = await db.prepare(`SELECT created_at FROM notifications WHERE user_id=? AND type='immat_rappel' ORDER BY id DESC LIMIT 1`).get(i.owner_user_id);

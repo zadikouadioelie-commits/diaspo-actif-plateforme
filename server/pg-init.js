@@ -1386,6 +1386,10 @@ const COLONNES_MIGRATION = [
     ['adhesion_membres', 'relances_jours_json', 'TEXT'],
     ['adhesion_membres', 'relances_canal', 'TEXT'],
     ['initiatives', 'adh_manuel_defaut_json', 'TEXT'],
+    // Encaissement ouvert aux particuliers (2026-12-03) — miroir de l'ALTER db.js
+    // (["stripe_connect_accounts", "business_type TEXT"]) : 'individual' ou 'company', NULL = compte
+    // antérieur, lu comme 'company'.
+    ['stripe_connect_accounts', 'business_type', 'TEXT'],
 ];
 
 async function migratePg(pool) {

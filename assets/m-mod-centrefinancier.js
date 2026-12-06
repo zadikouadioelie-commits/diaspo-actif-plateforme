@@ -176,6 +176,13 @@
       const act = !!c.payouts_enabled;
       return `<div class="row" style="margin-bottom:8px"><div class="sp"><b>${esc(c.initiative_nom)}</b><div class="small muted">Statut Stripe : ${pastille(c.statut)}</div></div></div>
         <div class="small" style="margin-bottom:12px">${act ? '✅ Virements activés' : '⏳ Virements non encore activés'}</div>
+        ${c.connecte ? '' : `<fieldset id="cf-type" style="border:1px solid #e5e7eb;border-radius:10px;padding:10px 12px;margin:0 0 12px">
+          <legend class="small" style="font-weight:800;padding:0 6px">Qui va encaisser ?</legend>
+          <label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px"><input type="radio" name="cf-type-choix" value="company" checked style="margin-top:3px;flex:none">
+            <span class="small"><b>Une structure</b> — association, société. Stripe demandera vos documents d’entreprise. Donne droit au badge 🏢 Organisation testée avec Stripe.</span></label>
+          <label style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="cf-type-choix" value="individual" style="margin-top:3px;flex:none">
+            <span class="small"><b>Moi, en tant que particulier</b> — aucune structure juridique. Stripe demandera votre pièce d’identité. Vous encaissez normalement, sans le badge d’organisation.</span></label>
+        </fieldset>`}
         <button class="btn block" id="cf-connect" data-id="${Number(c.initiative_id)}">${c.connecte ? 'Gérer / compléter mon compte' : 'Connecter Stripe'}</button>
         <p id="cf-cerr" class="cf-err" role="alert"></p>`;
     })() : `<p class="cf-note" style="margin:0">Vous devez posséder une initiative pour connecter un compte de réception.</p><a class="btn out block" style="margin-top:12px" href="#/moi">Retour à mon espace</a>`;
@@ -187,7 +194,10 @@
     if (b) b.onclick = async () => {
       const err = $('#cf-cerr'); err.textContent = ''; b.disabled = true; b.textContent = 'Ouverture de Stripe…';
       try {
-        const r = await api('/api/initiatives/' + Number(b.dataset.id) + '/connect/onboard', { method: 'POST', body: {} });
+        /* Type de compte (2026-12-03) : lu seulement quand le compte reste à créer — le bloc de
+           choix n'est pas rendu si c.connecte, et le serveur ignore ce champ dans ce cas. */
+        const coche = $('#cf-type input[type="radio"]:checked');
+        const r = await api('/api/initiatives/' + Number(b.dataset.id) + '/connect/onboard', { method: 'POST', body: coche ? { business_type: coche.value } : {} });
         if (r && r.url) { window.location.href = r.url; return; }
         throw new Error('Stripe n’a pas renvoyé de lien.');
       } catch (e) { err.textContent = (e.message || 'Erreur Stripe Connect.') + ' Vous pouvez réessayer.'; b.disabled = false; b.textContent = c.connecte ? 'Gérer / compléter mon compte' : 'Connecter Stripe'; }

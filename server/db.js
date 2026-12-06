@@ -2715,6 +2715,13 @@ const MIGRATIONS = [
   // référence listes_diffusion.id SANS clé étrangère : la liste doit survivre à la suppression
   // de la fiche (voir DELETE /api/insc/fiches/:id, qui ne touche jamais à listes_diffusion).
   ["insc_fiches", "reseau_pro_liste_id INTEGER"],
+  // Encaissement ouvert aux particuliers (2026-12-03) : 'individual' ou 'company'. Miroir de la
+  // colonne ajoutée au CREATE TABLE de stripe_connect_accounts (voir le commentaire là-bas) — cette
+  // table est créée APRÈS le premier appel à appliquerMigrations(), c'est le second passage (bas de
+  // ce fichier) qui applique cette entrée aux bases déjà existantes.
+  // ⚠ Rappel : les ALTER TABLE SQLite ne sont JAMAIS joués sur PostgreSQL — l'entrée équivalente est
+  // dans COLONNES_MIGRATION de server/pg-init.js, seul chemin automatique vers la production.
+  ["stripe_connect_accounts", "business_type TEXT"],
 ];
 
 /* Initialise updated_at pour les initiatives déjà existantes (jamais modifiées depuis) —
@@ -8810,6 +8817,12 @@ db.exec(`
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     initiative_id INTEGER NOT NULL UNIQUE,
     stripe_account_id TEXT NOT NULL UNIQUE,
+    -- Type de compte déclaré à Stripe : 'individual' (particulier) ou 'company' (structure) — 2026-12-03,
+    -- ouverture de l'encaissement aux particuliers. NULL = compte créé AVANT cette ouverture, donc
+    -- forcément 'company' (seule valeur jamais envoyée jusque-là) : tout le code lit NULL comme 'company'.
+    -- Jamais écrit depuis le navigateur : à la création d'après ce qui est réellement envoyé à Stripe,
+    -- puis resynchronisé depuis le webhook account.updated, qui est la source autoritative.
+    business_type TEXT,
     statut TEXT DEFAULT 'pending' CHECK(statut IN ('pending','active','restricted','rejected')),
     charges_enabled INTEGER DEFAULT 0,
     payouts_enabled INTEGER DEFAULT 0,
