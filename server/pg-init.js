@@ -1293,6 +1293,13 @@ const COLONNES_MIGRATION = [
     ['initiative_membres', 'date_debut', 'TEXT'],
     ['initiative_membres', 'date_fin', 'TEXT'],
     ['initiative_membres', 'visible_publiquement', 'INTEGER DEFAULT 1'],
+    // Partenaires identifiés depuis les affiliations (2026-12-06) : miroir des ALTER db.js
+    ['initiative_membres', 'partenaire', 'INTEGER DEFAULT 0'],
+    ['initiative_membres', 'partenariat_debut', 'TEXT'],
+    ['initiative_membres', 'partenariat_fin', 'TEXT'],
+    ['initiative_partenaires', 'source', 'TEXT'],
+    ['initiative_partenaires', 'date_debut', 'TEXT'],
+    ['initiative_partenaires', 'date_fin', 'TEXT'],
     ['initiatives', 'affichage_membres', "TEXT DEFAULT 'tous'"],
     // Liste générale "Tous les membres" (2026-08-08) : miroir de l'ALTER db.js
     ['initiatives', 'liste_membres_generale_id', 'INTEGER'],

@@ -2303,6 +2303,21 @@ async function initRelaisDiasporaWidget(me, api) {
           <option>Partenaire</option><option>Ambassadeur</option><option value="__autre">Autre (préciser)…</option>
         </select>
         <input type="text" id="aff-invite-poste-autre" placeholder="Préciser le poste…" style="display:none;width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13.5px;margin-bottom:12px;">
+        <!-- Partenaire (2026-12-06) : le compte affilié peut aussi être identifié comme partenaire, pour une durée choisie ; le responsable est alerté à l'approche de l'échéance (mêmes délais que les adhésions) et le partenaire apparaît sur le profil public une fois l'affiliation acceptée. -->
+        <div id="aff-part-bloc" style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:12px;background:var(--bg);">
+          <label style="display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;cursor:pointer;margin:0;">
+            <input type="checkbox" id="aff-part-check" onchange="affPartToggle()" style="width:16px;height:16px;accent-color:#0f766e;"> 🤝 Ce compte est un partenaire
+          </label>
+          <p id="aff-part-aide" style="margin:4px 0 0 24px;font-size:12px;color:var(--muted);">Il apparaîtra sur votre profil public (« Nos partenaires ») dès qu'il aura accepté, et vous serez alerté avant la fin du partenariat.</p>
+          <div id="aff-part-duree" style="display:none;margin:10px 0 0 24px;">
+            <label style="font-size:12.5px;font-weight:700;color:var(--muted);display:block;margin-bottom:4px;">Durée du partenariat</label>
+            <select id="aff-part-select" onchange="affPartToggle()" style="width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13.5px;">
+              <option value="12">1 an</option><option value="6">6 mois</option><option value="3">3 mois</option><option value="24">2 ans</option><option value="36">3 ans</option>
+              <option value="0">Sans limite de durée</option><option value="date">Jusqu'à une date précise…</option>
+            </select>
+            <input type="date" id="aff-part-date" style="display:none;width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13.5px;margin-top:8px;">
+          </div>
+        </div>
         <label style="font-size:12.5px;font-weight:700;color:var(--muted);display:block;margin-bottom:4px;">Message (optionnel)</label>
         <textarea id="aff-invite-message" rows="3" style="width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13.5px;resize:vertical;"></textarea>
         <div id="aff-invite-error" style="display:none;color:#EF4444;font-size:12.5px;margin-top:8px;"></div>
@@ -11561,6 +11576,9 @@ async function supprimerAssoDoc(id) {
    sélection cumulative (affSelection, {userId: nom}) affichée en puces sous le champ de
    recherche, envoyée en une fois via le bouton "Envoyer l'affiliation". */
 let affSelection = {};
+/* Type de chaque compte sélectionné (utilisateur / initiative / collectivite) : une organisation ne peut être invitée qu'en tant que partenaire (2026-12-06). */
+let affRoles = {};
+const AFF_ROLE_LABEL = { initiative: '🏢 Organisation', collectivite: '🏛️ Collectivité' };
 
 /* Cartouche compte affilié (2026-09-09, demande explicite : "une liste ... avec une petite
    cartouche pour les identifier", puis "crée une liste [pour les refusés] avec une cartouche
@@ -11656,7 +11674,8 @@ async function affChargerSuggestions(q) {
   const box = document.getElementById('aff-search-results');
   try {
     const { users } = await api('GET', `/users/search?q=${encodeURIComponent(q)}&prioriser_abonnes=1`);
-    const candidats = (users || []).filter(u => u.role === 'utilisateur');
+    /* Les organisations (initiatives, collectivités) sont proposées aussi : ce sont les partenaires typiques (2026-12-06). */
+    const candidats = (users || []).filter(u => ['utilisateur', 'initiative', 'collectivite'].includes(u.role));
     /* Bug trouvé par exécution réelle le 2026-09-09 en construisant la sélection multiple :
        l'ancien onmousedown="affOuvrirInvite(id, JSON.stringify(nom))" imbriquait des guillemets
        doubles (ceux de JSON.stringify) DANS un attribut HTML lui-même délimité par des guillemets
@@ -11666,10 +11685,12 @@ async function affChargerSuggestions(q) {
        seul écouteur délégué ci-dessous — plus de JS généré dans une chaîne HTML. */
     box.innerHTML = candidats.length
       ? candidats.map(u => {
-          const nomComplet = (u.prenom ? u.prenom + ' ' : '') + u.nom;
+          const orga = u.role !== 'utilisateur';
+          const nomComplet = orga ? u.nom : (u.prenom ? u.prenom + ' ' : '') + u.nom;
           const coche = !!affSelection[u.id];
-          return `<div class="aff-suggestion-row" data-user-id="${u.id}" data-user-nom="${assoEsc(nomComplet)}" style="padding:9px 12px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;${coche ? 'background:var(--bg);' : ''}">
+          return `<div class="aff-suggestion-row" data-user-id="${u.id}" data-user-role="${assoEsc(u.role)}" data-user-nom="${assoEsc(nomComplet)}" style="padding:9px 12px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;${coche ? 'background:var(--bg);' : ''}">
           <span style="display:flex;align-items:center;gap:8px;pointer-events:none;"><input type="checkbox" ${coche ? 'checked' : ''} style="width:15px;height:15px;accent-color:#B84C1A;">${assoEsc(nomComplet)} <span style="color:var(--muted);font-size:11.5px;">${assoEsc(u.email)}</span></span>
+          ${orga ? `<span style="flex:none;font-size:10.5px;font-weight:700;color:#0f766e;background:#ecfdf5;border-radius:99px;padding:1px 8px;pointer-events:none;">${AFF_ROLE_LABEL[u.role] || assoEsc(u.role)}</span>` : ''}
           ${u.abonne ? '<span style="flex:none;font-size:10.5px;font-weight:700;color:#1d4ed8;background:#eff6ff;border-radius:99px;padding:1px 8px;pointer-events:none;">🔗 Contact</span>' : ''}
         </div>`;
         }).join('')
@@ -11694,7 +11715,7 @@ window.affDelegateSuggestionClick = function(ev) {
   const row = ev.target.closest('.aff-suggestion-row');
   if (!row) return;
   ev.preventDefault();
-  affToggleSelection(Number(row.dataset.userId), row.dataset.userNom);
+  affToggleSelection(Number(row.dataset.userId), row.dataset.userNom, row.dataset.userRole);
 };
 /* Bug trouvé par exécution réelle le 2026-08-30 (signalé : "je commence à écrire un nom...
    propose moi des correspondances" — ne s'affichait jamais) : ce bloc s'exécutait AVANT que
@@ -11714,14 +11735,14 @@ document.addEventListener('mousedown', (ev) => {
   box.style.display = 'none';
 });
 
-window.affToggleSelection = function(userId, nom) {
-  if (affSelection[userId]) delete affSelection[userId];
-  else affSelection[userId] = nom;
+window.affToggleSelection = function(userId, nom, role) {
+  if (affSelection[userId]) { delete affSelection[userId]; delete affRoles[userId]; }
+  else { affSelection[userId] = nom; affRoles[userId] = role || 'utilisateur'; }
   affRenderChips();
   affChargerSuggestions(document.getElementById('aff-search-input').value.trim());
 };
 window.affRetirerSelection = function(userId) {
-  delete affSelection[userId];
+  delete affSelection[userId]; delete affRoles[userId];
   affRenderChips();
 };
 function affRenderChips() {
@@ -11752,8 +11773,35 @@ window.affOuvrirInviteMultiple = function() {
   document.getElementById('aff-invite-error').style.display = 'none';
   document.getElementById('aff-search-input').value = '';
   document.getElementById('aff-search-results').style.display = 'none';
+  /* Case « partenaire » : décochée par défaut ; cochée et verrouillée si un compte choisi est une organisation (elle n'est invitée qu'en tant que partenaire). */
+  { const orga = ids.some(id => (affRoles[id] || 'utilisateur') !== 'utilisateur');
+    const chk = document.getElementById('aff-part-check');
+    chk.checked = orga; chk.disabled = orga;
+    document.getElementById('aff-part-aide').textContent = orga
+      ? "Une organisation est invitée en tant que partenaire : elle apparaîtra sur votre profil public (« Nos partenaires ») dès qu'elle aura accepté."
+      : "Il apparaîtra sur votre profil public (« Nos partenaires ») dès qu'il aura accepté, et vous serez alerté avant la fin du partenariat.";
+    document.getElementById('aff-part-select').value = '12';
+    document.getElementById('aff-part-date').value = '';
+    affPartToggle(); }
   document.getElementById('aff-invite-modal').style.display = 'flex';
 };
+/* Affiche la durée quand « partenaire » est coché, et le champ date quand « une date précise » est choisie. */
+window.affPartToggle = function() {
+  const on = document.getElementById('aff-part-check').checked;
+  document.getElementById('aff-part-duree').style.display = on ? '' : 'none';
+  document.getElementById('aff-part-date').style.display = on && document.getElementById('aff-part-select').value === 'date' ? '' : 'none';
+};
+/* Champs « partenaire » envoyés au serveur ; renvoie { erreur } si la durée est incomplète. */
+function affPartenariatDuFormulaire() {
+  if (!document.getElementById('aff-part-check').checked) return {};
+  const choix = document.getElementById('aff-part-select').value;
+  if (choix === 'date') {
+    const d = document.getElementById('aff-part-date').value;
+    if (!d) return { erreur: 'Choisissez la date de fin du partenariat.' };
+    return { partenaire: true, partenariat_fin: d };
+  }
+  return choix === '0' ? { partenaire: true, indetermine: true } : { partenaire: true, duree_mois: Number(choix) };
+}
 /* Bug trouvé par exécution réelle le 2026-09-09 (en testant l'envoi de la sélection multiple) :
    les DEUX gestionnaires ci-dessous, posés en document.getElementById(...)?.addEventListener(...)
    à ce même endroit du script, ne s'attachaient JAMAIS — exactement la même cause que le bug du
@@ -11773,12 +11821,14 @@ window.affEnvoyerInvitation = async function() {
   const message = document.getElementById('aff-invite-message').value.trim();
   const ids = Object.keys(affSelection);
   if (!ids.length) return;
+  const part = affPartenariatDuFormulaire();
+  if (part.erreur) { errEl.textContent = part.erreur; errEl.style.display = 'block'; return; }
   /* Envoi en lot (2026-09-09) : la route /initiatives/:id/membres n'accepte qu'un userId à la
      fois — pas de changement serveur nécessaire, on l'appelle une fois par compte sélectionné.
      allSettled plutôt que Promise.all : un compte déjà invité ne doit pas empêcher l'envoi aux
      autres — les échecs sont listés à l'utilisateur, les réussites restent acquises. */
   const resultats = await Promise.allSettled(ids.map(id =>
-    api('POST', `/initiatives/${window.__vitrineInitId}/membres`, { userId: Number(id), fonction: fonction || null, message: message || null })
+    api('POST', `/initiatives/${window.__vitrineInitId}/membres`, { userId: Number(id), fonction: fonction || null, message: message || null, ...part })
   ));
   const echecs = resultats
     .map((r, i) => r.status === 'rejected' ? affSelection[ids[i]] : null)
@@ -11787,10 +11837,10 @@ window.affEnvoyerInvitation = async function() {
     errEl.textContent = `Échec pour : ${echecs.join(', ')}.`;
     errEl.style.display = 'block';
     // Ne retire de la sélection que les envois réussis — les échecs restent pour un nouvel essai.
-    resultats.forEach((r, i) => { if (r.status === 'fulfilled') delete affSelection[ids[i]]; });
+    resultats.forEach((r, i) => { if (r.status === 'fulfilled') { delete affSelection[ids[i]]; delete affRoles[ids[i]]; } });
     affRenderChips();
   } else {
-    affSelection = {};
+    affSelection = {}; affRoles = {};
     affRenderChips();
     document.getElementById('aff-invite-modal').style.display = 'none';
   }

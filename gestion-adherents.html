@@ -133,6 +133,15 @@
 .gda-colmenu{position:absolute;right:0;top:calc(100% + 6px);background:var(--pan2);border:1px solid var(--bord);border-radius:12px;padding:10px 14px;z-index:30;min-width:200px;box-shadow:0 14px 34px rgba(0,0,0,.5)}
 .gda-colmenu label{display:flex;gap:8px;align-items:center;padding:4px 0;font-size:13.5px;cursor:pointer}
 .gda [hidden]{display:none!important}
+/* Partenaires identifiés depuis les affiliations (2026-12-06) : bande récapitulative, pastilles de situation, cartouches */
+.gda-bande{display:flex;align-items:center;gap:14px 22px;flex-wrap:wrap;margin-bottom:14px;padding:12px 16px;border-radius:14px;border:1px solid rgba(45,212,191,.45);background:linear-gradient(135deg,rgba(13,148,136,.22),rgba(13,148,136,.07))}
+.gda-bande .tit{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;color:#5eead4}
+.gda-bande .chiffre{display:flex;align-items:baseline;gap:6px;font-size:13px;color:var(--doux)}
+.gda-bande .chiffre b{font-size:22px;color:var(--txt);line-height:1}
+.gda-bande .chiffre.alerte b{color:#fcd34d}.gda-bande .chiffre.ko b{color:#fca5a5}
+.gda-bande .prochaine{flex:1;min-width:200px;font-size:12.5px;color:var(--doux)}
+.pill.part{background:rgba(45,212,191,.16);color:#5eead4;border:1px solid rgba(45,212,191,.5)}
+.pill.warn{background:rgba(245,179,1,.16);color:#fcd34d;border:1px solid rgba(245,179,1,.55)}
 @media (max-width:1100px){.gda-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.gda-main,.gda-main.avec-fiche{grid-template-columns:230px minmax(0,1fr)}
   .gda-fiche{position:fixed;inset:auto 0 0 0;max-height:82vh;z-index:900;border-radius:18px 18px 0 0;box-shadow:0 -20px 50px rgba(0,0,0,.6)}}
 @media (max-width:900px){.gda-main,.gda-main.avec-fiche{grid-template-columns:1fr}.gda-filtres-pan summary{cursor:pointer;font-weight:800}}
@@ -194,6 +203,7 @@
         <button class="gda-onglet" role="tab" data-onglet="membres" aria-selected="true">👥 Membres affiliés</button>
         <button class="gda-onglet" role="tab" data-onglet="attente" aria-selected="false">✉️ Invitations en attente <span class="pt" id="pt-attente" hidden></span></button>
         <button class="gda-onglet" role="tab" data-onglet="demandes" aria-selected="false">📥 Affiliations demandées <span class="pt" id="pt-demandes" hidden></span></button>
+        <button class="gda-onglet" role="tab" data-onglet="partenaires" aria-selected="false">🤝 Partenaires <span class="pt" id="pt-part" hidden></span></button>
         <button class="gda-onglet" role="tab" data-onglet="refusees" aria-selected="false">🚫 Invitations refusées</button>
         <button class="gda-onglet" role="tab" data-onglet="historique" aria-selected="false">📊 Historique &amp; rapports</button>
         <span style="flex:1"></span>
@@ -201,6 +211,7 @@
         <button class="gda-btn or" id="gda-ajouter">＋ Ajouter un adhérent</button>
       </div>
 
+      <div class="gda-bande" id="gda-bande-part" aria-live="polite" hidden></div>
       <div class="gda-kpis" id="gda-kpis" aria-live="polite"></div>
 
       <div id="gda-zone">
@@ -304,10 +315,13 @@ async function recharger() {
     virtuel: true, id: 'u' + a.user_id, user_id: a.user_id, nom: a.nom, prenom: a.prenom, email: a.email, photo: a.avatar_url, fonction: a.fonction,
     statut: 'affilie', numero_affiche: '—', date_adhesion: a.created_at, card_status: null }));
   ST.lignes = [...ST.fiches.map(f => ({ ...f, virtuel: false })), ...virtuels];
+  /* Partenaires (2026-12-06) : chaque ligne qui correspond à un compte affilié partenaire porte sa situation (actif, à renouveler, expiré…). */
+  { const parCompte = new Map(ST.affilies.filter(a => a.statut === 'accepte').map(a => [Number(a.user_id), a]));
+    ST.lignes.forEach(m => { const a = parCompte.get(Number(m.virtuel ? m.user_id : m.linked_user_id)); m.part_sit = a ? situationPart(a) : null; }); }
   const nb = (st, org) => ST.affilies.filter(a => a.statut === st && (org === undefined || (org ? a.origine === 'demande' : a.origine !== 'demande'))).length;
   const pa = nb('en_attente', false), pd = nb('en_attente', true);
   $('#pt-attente').hidden = !pa; $('#pt-attente').textContent = pa; $('#pt-demandes').hidden = !pd; $('#pt-demandes').textContent = pd;
-  rendreKpis(); appliquerFiltres(false);
+  rendreKpis(); rendreBandePartenaires(); appliquerFiltres(false);
 }
 function rendreKpis() {
   const L = ST.lignes, F = L.filter(m => !m.virtuel);
@@ -344,6 +358,7 @@ function rendreOnglet() {
   document.querySelectorAll('.gda-onglet').forEach(b => b.setAttribute('aria-selected', String(b.dataset.onglet === ST.onglet)));
   if (ST.onglet === 'membres') return rendreMembres();
   if (ST.onglet === 'historique') return rendreHistorique();
+  if (ST.onglet === 'partenaires') return rendrePartenaires();
   rendreAffiliations(ST.onglet);
 }
 document.querySelector('.gda-onglets').addEventListener('click', e => {
@@ -392,7 +407,7 @@ function rendreMembres() {
 function celluleCol(m, c) {
   switch (c) {
     case 'numero': return esc(m.numero_affiche);
-    case 'nom': return `<div class="gda-nom">${avatar(m)}<div><b>${esc(m.prenom || '')} ${esc(m.nom || '')}</b><small>${esc(m.fonction || '')}${m.virtuel ? ' · sans fiche' : ''}</small></div></div>`;
+    case 'nom': return `<div class="gda-nom">${avatar(m)}<div><b>${esc(m.prenom || '')} ${esc(m.nom || '')}</b>${m.part_sit && m.part_sit !== 'attente' ? ` <span class="pill part" title="Partenaire — ${esc(PART_SIT[m.part_sit][0])}">🤝 Partenaire</span>` : ''}<small>${esc(m.fonction || '')}${m.virtuel ? ' · sans fiche' : ''}</small></div></div>`;
     case 'fonction': return esc(m.fonction || '—');
     case 'adhesion': return m.date_adhesion ? esc(fr(m.date_adhesion)) : '—';
     case 'naissance': return m.annee_naissance ? esc(m.annee_naissance) : '—';
@@ -463,6 +478,7 @@ function rendreFiche() {
       ${ligneDl("Date d'adhésion", f.date_adhesion ? esc(frLong(f.date_adhesion)) : '')}${ligneDl('E-mail', f.email ? `<a href="mailto:${esc(f.email)}" style="color:#93c5fd">${esc(f.email)}</a>` : '')}
       ${ligneDl('Téléphone', esc(f.telephone))}${ligneDl('Adresse postale', esc(f.adresse))}${ligneDl('Ville', esc(f.ville))}${ligneDl('Pays', esc(f.pays))}
       ${ligneDl('Compte Diaspo\'Actif', f.linked_user_id ? `🟢 Relié${m.compte_nom ? ' à ' + esc(m.compte_nom) : ''} · <a href="profil.html?id=${f.linked_user_id}" target="_blank" rel="noopener" style="color:#93c5fd">voir le profil</a> · <button class="gda-lien" data-fiche-act="relier">gérer</button>` : m.virtuel ? `🟢 <a href="profil.html?id=${m.user_id}" target="_blank" rel="noopener" style="color:#93c5fd">voir le profil</a>` : m.compte_propose ? `🟡 Compte trouvé avec cet e-mail : <b>${esc(m.compte_propose.nom)}</b> · <button class="gda-relier trouve" data-fiche-act="relier">✨ Relier</button>` : '⚪ Externe (sans compte) · <button class="gda-relier" data-fiche-act="relier">🔗 Relier à un compte</button>')}
+      ${(() => { const a = affilieDe(m); return a ? ligneDl('Partenariat', a.partenaire ? `🤝 <b>Partenaire</b> · ${esc(texteDuree(a))} · <button class="gda-lien" data-fiche-act="partenariat">gérer</button>` : `<button class="gda-lien" data-fiche-act="partenariat">Définir comme partenaire</button>`) : ''; })()}
       ${ligneDl('Observations', esc(f.observations))}</dl>
       ${m.virtuel ? `<div style="margin-top:14px;display:grid;gap:8px"><p style="margin:0;font-size:13px;color:var(--doux)">Ce compte est affilié à votre initiative mais n'a pas encore de fiche adhérent (n°, carte, cotisation).</p><button class="gda-btn or" data-fiche-act="creer">＋ Créer sa fiche adhérent</button></div>` : ''}`;
   } else if (ST.sousOnglet === 'carte') {
@@ -502,6 +518,7 @@ document.addEventListener('click', async e => {
   const act = e.target.closest('[data-fiche-act]')?.dataset.ficheAct; if (!act) return;
   if (act === 'modifier') return ouvrirEdition(m.id);
   if (act === 'relier') return ouvrirRelier(m.id);
+  if (act === 'partenariat') { const a = affilieDe(m); return a && ouvrirPartenariat(a.user_id); }
   if (act === 'creer') return ouvrirAjout({ nom: m.nom, prenom: m.prenom, email: m.email, fonction: m.fonction, linked_user_id: m.user_id });
   if (act === 'voircarte') return voirCarte(m);
   if (act === 'cotiser') return ouvrirCotisation(m);
@@ -736,6 +753,120 @@ document.addEventListener('click', async e => {
     toast('Fait ✅'); await recharger(); rendreAffiliations(ST.onglet);
   } catch (err) { toast(err.message || 'Action impossible.', true); }
 });
+
+/* ============ Partenaires (2026-12-06) ============
+   Un compte affilié peut aussi être identifié comme partenaire, pour une durée choisie. Les données viennent de /initiatives/:id/membres
+   (partenaire, partenariat_debut, partenariat_fin) ; le profil public de l'association montre ces partenaires jusqu'à leur date de fin,
+   et le responsable est alerté avant l'échéance avec les mêmes délais que ses adhésions. */
+const PART_SIT = { actif: ['Actif', 'ok'], bientot: ['À renouveler', 'warn'], expire: ['Expiré', 'ko'], sans_limite: ['Sans limite de durée', 'ok'], attente: ["En attente d'acceptation", 'neutre'] };
+const PART_ORDRE = { expire: 0, bientot: 1, attente: 2, actif: 3, sans_limite: 4 };
+const jourLocal = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const joursAvant = iso => { const a = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')), b = /^(\d{4})-(\d{2})-(\d{2})/.exec(jourLocal()); return a ? Math.round((Date.UTC(+a[1], +a[2] - 1, +a[3]) - Date.UTC(+b[1], +b[2] - 1, +b[3])) / 86400000) : null; };
+function ajouterMoisIso(iso, n) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso), cible = new Date(Date.UTC(+m[1], +m[2] - 1 + n, 1)), dernier = new Date(Date.UTC(cible.getUTCFullYear(), cible.getUTCMonth() + 1, 0)).getUTCDate();
+  cible.setUTCDate(Math.min(+m[3], dernier)); return cible.toISOString().slice(0, 10);
+}
+function situationPart(a) {
+  if (!a || !a.partenaire) return null;
+  if (a.statut !== 'accepte') return a.statut === 'en_attente' ? 'attente' : null;
+  if (!a.partenariat_fin) return 'sans_limite';
+  const j = joursAvant(a.partenariat_fin);
+  return j === null ? 'sans_limite' : j < 0 ? 'expire' : j <= 30 ? 'bientot' : 'actif';
+}
+function texteDuree(a) {
+  if (!a.partenariat_fin) return `${a.partenariat_debut ? 'depuis le ' + fr(a.partenariat_debut) + ' · ' : ''}sans limite de durée`;
+  const j = joursAvant(a.partenariat_fin);
+  return `jusqu'au ${fr(a.partenariat_fin)}${j === null ? '' : j < 0 ? ` (expiré depuis ${-j} jour${-j > 1 ? 's' : ''})` : j === 0 ? " (se termine aujourd'hui)" : ` (dans ${j} jour${j > 1 ? 's' : ''})`}`;
+}
+const partenairesListe = () => ST.affilies.filter(a => situationPart(a));
+const affilieDe = m => { const id = Number(m.virtuel ? m.user_id : m.linked_user_id); return id ? ST.affilies.find(a => Number(a.user_id) === id && a.statut === 'accepte') : null; };
+const nomAffilie = a => `${a.prenom || ''} ${a.nom || ''}`.trim() || `Compte n° ${a.user_id}`;
+
+/* Bande récapitulative au-dessus des indicateurs : visible sur toutes les rubriques. */
+function rendreBandePartenaires() {
+  const L = partenairesListe(), c = s => L.filter(a => situationPart(a) === s).length;
+  const actifs = c('actif') + c('sans_limite') + c('bientot'), bientot = c('bientot'), expires = c('expire'), attente = c('attente');
+  const bande = $('#gda-bande-part'), pt = $('#pt-part'), alertes = bientot + expires;
+  pt.hidden = !alertes; pt.textContent = alertes;
+  bande.hidden = false;
+  if (!L.length) { bande.innerHTML = `<span class="tit">🤝 Partenaires</span><span class="prochaine">Aucun partenaire identifié pour l'instant. Invitez un compte depuis « Membres affiliés » du tableau de bord et cochez « Ce compte est un partenaire » : il apparaîtra sur votre profil public.</span>`; return; }
+  const prochaine = L.filter(a => a.partenariat_fin && situationPart(a) !== 'expire' && situationPart(a) !== 'attente').sort((x, y) => String(x.partenariat_fin).localeCompare(String(y.partenariat_fin)))[0];
+  bande.innerHTML = `<span class="tit">🤝 Partenaires</span>
+    <span class="chiffre"><b>${actifs}</b> actif${actifs > 1 ? 's' : ''} sur votre profil public</span>
+    <span class="chiffre ${bientot ? 'alerte' : ''}"><b>${bientot}</b> à renouveler (30 jours)</span>
+    <span class="chiffre ${expires ? 'ko' : ''}"><b>${expires}</b> expiré${expires > 1 ? 's' : ''}</span>
+    ${attente ? `<span class="chiffre"><b>${attente}</b> en attente de réponse</span>` : ''}
+    <span class="prochaine">${prochaine ? `Prochaine échéance : <b>${esc(nomAffilie(prochaine))}</b> — ${esc(texteDuree(prochaine))}` : 'Aucune échéance à venir.'}</span>
+    <button type="button" class="gda-btn sm" data-voir-part>Voir les partenaires</button>`;
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-voir-part]')) { ST.onglet = 'partenaires'; ST.detail = null; rendreOnglet(); } });
+
+/* Rubrique « Partenaires » : un cartouche par partenaire, les plus urgents d'abord. */
+function rendrePartenaires() {
+  const L = partenairesListe().sort((x, y) => PART_ORDRE[situationPart(x)] - PART_ORDRE[situationPart(y)] || nomAffilie(x).localeCompare(nomAffilie(y), 'fr'));
+  $('#gda-zone').innerHTML = `<div class="gda-pan">${L.length ? L.map(a => {
+    const s = situationPart(a), p = PART_SIT[s];
+    return `<div class="gda-cartouche">${avatar({ nom: a.nom, prenom: a.prenom, photo: a.avatar_url })}<div class="inf"><b>${esc(nomAffilie(a))}</b>
+        <div style="font-size:12.5px;color:var(--doux)">${esc(a.fonction || 'Partenaire')} · ${esc(texteDuree(a))}</div></div>
+      <span class="pill ${p[1]}">${esc(p[0])}</span>
+      <button class="gda-btn sm" data-part-modifier="${a.user_id}">${s === 'expire' || s === 'bientot' ? 'Prolonger' : 'Modifier la durée'}</button>
+      <button class="gda-btn sm danger" data-part-retirer="${a.user_id}">Retirer</button></div>`; }).join('')
+    : `<div class="gda-vide">Aucun partenaire pour l'instant.<br><small>Dans « Membres affiliés », invitez un compte et cochez « Ce compte est un partenaire » ; ou ouvrez la fiche d'un membre affilié et choisissez « Définir comme partenaire ».</small></div>`}
+    <p style="margin:14px 0 0;font-size:13px;color:var(--doux)">Un partenaire apparaît sur votre profil public (« Nos partenaires ») une fois son affiliation acceptée, jusqu'à la fin du partenariat. Vous recevez une alerte (notification et e-mail) aux mêmes échéances que vos adhésions.</p></div>`;
+}
+document.addEventListener('click', async e => {
+  const mod = e.target.closest('[data-part-modifier]'), ret = e.target.closest('[data-part-retirer]');
+  if (mod) return ouvrirPartenariat(mod.dataset.partModifier);
+  if (!ret) return;
+  const a = ST.affilies.find(x => String(x.user_id) === ret.dataset.partRetirer); if (!a) return;
+  if (!(await dialogue({ titre: 'Retirer le statut de partenaire ?', texte: `${nomAffilie(a)} reste membre affilié mais n'apparaîtra plus parmi vos partenaires sur votre profil public.`, ok: 'Retirer', danger: true })).ok) return;
+  try { await api('PUT', `/initiatives/${ST.init.id}/membres/${a.user_id}/partenariat`, { partenaire: false }); toast('Statut de partenaire retiré ✅'); await recharger(); rendreOnglet(); }
+  catch (err) { toast(err.message || 'Action impossible.', true); }
+});
+
+/* Fenêtre « Partenariat » : case partenaire + durée (mois, sans limite ou date précise). */
+function ouvrirPartenariat(userId) {
+  const a = ST.affilies.find(x => String(x.user_id) === String(userId)); if (!a) return;
+  const s = situationPart(a), aujourd = jourLocal();
+  const w = modale(`<h3>🤝 Partenariat — ${esc(nomAffilie(a))}</h3>
+    <label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;margin-top:0"><input type="checkbox" id="p-on" ${a.partenaire ? 'checked' : ''} style="width:17px;height:17px"> Ce compte est un partenaire</label>
+    <div id="p-duree" style="margin-top:6px">
+      <label for="p-choix">Durée du partenariat${s === 'expire' || s === 'bientot' ? ' (à partir d\'aujourd\'hui)' : ''}</label>
+      <select id="p-choix"><option value="12">1 an</option><option value="6">6 mois</option><option value="3">3 mois</option><option value="24">2 ans</option><option value="36">3 ans</option>
+        <option value="0">Sans limite de durée</option><option value="date">Jusqu'à une date précise…</option></select>
+      <input type="date" id="p-date" style="margin-top:8px" min="${aujourd}">
+      <div id="p-apercu" style="font-size:13px;color:var(--doux);margin-top:8px;min-height:18px"></div>
+    </div>
+    <p style="margin:12px 0 0;font-size:12.5px;color:var(--doux)">${a.statut === 'accepte' ? "Le partenaire apparaît sur votre profil public jusqu'à la fin du partenariat." : "Le partenaire apparaîtra sur votre profil public une fois son affiliation acceptée."} Vous serez alerté avant l'échéance.</p>
+    <div id="p-err" style="color:#fca5a5;font-size:13px;min-height:18px;margin-top:6px"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="gda-btn" data-x>Annuler</button><button class="gda-btn or" data-ok>Enregistrer</button></div>`);
+  const on = w.querySelector('#p-on'), choix = w.querySelector('#p-choix'), date = w.querySelector('#p-date'), apercu = w.querySelector('#p-apercu');
+  /* Ouverture : un partenariat existant à durée limitée présélectionne « date précise » (sa date actuelle) ; sans limite → « sans limite » ; sinon 1 an. Prolonger = un an de plus. */
+  if (a.partenaire && !a.partenariat_fin) choix.value = '0';
+  else if (a.partenaire && (s === 'expire' || s === 'bientot')) choix.value = '12';
+  else if (a.partenaire) { choix.value = 'date'; date.value = String(a.partenariat_fin).slice(0, 10); }
+  const maj = () => {
+    w.querySelector('#p-duree').style.display = on.checked ? '' : 'none';
+    date.style.display = choix.value === 'date' ? '' : 'none';
+    const fin = choix.value === 'date' ? date.value : choix.value === '0' ? null : ajouterMoisIso(aujourd, +choix.value);
+    apercu.textContent = !on.checked ? '' : choix.value === '0' ? 'Aucune date de fin : le partenariat reste affiché jusqu\'à ce que vous le retiriez.' : fin ? `Fin du partenariat : ${fr(fin)}` : '';
+  };
+  on.onchange = choix.onchange = date.onchange = maj; maj();
+  w.querySelector('[data-x]').onclick = () => w.fermer();
+  w.querySelector('[data-ok]').onclick = async () => {
+    const err = w.querySelector('#p-err'); err.textContent = '';
+    let corps = { partenaire: false };
+    if (on.checked) {
+      corps = { partenaire: true, partenariat_debut: a.partenariat_debut ? String(a.partenariat_debut).slice(0, 10) : aujourd };
+      if (choix.value === '0') corps.indetermine = true;
+      else if (choix.value === 'date') { if (!date.value) { err.textContent = 'Choisissez la date de fin du partenariat.'; return; } corps.partenariat_fin = date.value; }
+      else corps.partenariat_fin = ajouterMoisIso(aujourd, +choix.value);
+      if (corps.partenariat_fin && corps.partenariat_fin < corps.partenariat_debut) corps.partenariat_debut = aujourd;
+    }
+    try { await api('PUT', `/initiatives/${ST.init.id}/membres/${a.user_id}/partenariat`, corps); w.fermer(); toast('Partenariat enregistré ✅'); await recharger(); rendreOnglet(); if (ST.detail) rendreFiche(); }
+    catch (e) { err.textContent = e.message || 'Enregistrement impossible.'; }
+  };
+}
 
 /* ============ Historique & rapports ============ */
 async function rendreHistorique() {

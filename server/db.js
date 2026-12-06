@@ -1949,6 +1949,13 @@ const MIGRATIONS = [
   ["initiative_membres", "date_debut TEXT"],
   ["initiative_membres", "date_fin TEXT"],
   ["initiative_membres", "visible_publiquement INTEGER DEFAULT 1"],
+  // Partenaires identifiés depuis les affiliations (2026-12-06, server/partenariats-affilies.js) : case « partenaire », début et fin du partenariat (fin vide = sans limite).
+  ["initiative_membres", "partenaire INTEGER DEFAULT 0"],
+  ["initiative_membres", "partenariat_debut TEXT"],
+  ["initiative_membres", "partenariat_fin TEXT"],
+  ["initiative_partenaires", "source TEXT"],
+  ["initiative_partenaires", "date_debut TEXT"],
+  ["initiative_partenaires", "date_fin TEXT"],
   // Affichage public des membres, choisi par l'association (incrément 6) : 'tous' (défaut,
   // comportement historique inchangé) / 'dirigeants' / 'nombre' / 'masque'.
   ["initiatives", "affichage_membres TEXT DEFAULT 'tous'"],
@@ -7951,8 +7958,24 @@ db.exec(`
       ordre             INTEGER DEFAULT 0,
       created_at        TEXT DEFAULT (datetime('now')),
       updated_at        TEXT DEFAULT (datetime('now')),
+      source            TEXT,
+      date_debut        TEXT,
+      date_fin          TEXT,
       FOREIGN KEY(initiative_id) REFERENCES initiatives(id) ON DELETE CASCADE,
       FOREIGN KEY(linked_user_id) REFERENCES users(id) ON DELETE SET NULL
+    )
+  `);
+  /* Journal des alertes d'échéance de partenariat (2026-12-06) : une ligne par niveau (j30, j7, j0, j-1…) et par date de fin — prolonger le partenariat change la date et repart sur un cycle neuf. */
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS partenariat_relances (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      membre_id   INTEGER NOT NULL,
+      niveau      TEXT NOT NULL,
+      fin         TEXT NOT NULL,
+      canal       TEXT NOT NULL DEFAULT 'app',
+      message     TEXT,
+      created_at  TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY(membre_id) REFERENCES initiative_membres(id) ON DELETE CASCADE
     )
   `);
 

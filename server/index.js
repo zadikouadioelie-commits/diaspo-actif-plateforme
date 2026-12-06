@@ -7151,7 +7151,7 @@ route("GET", "/api/initiatives/:id/compteurs-cockpit", async (req, res, params) 
   if (!init) return sendJSON(res, 404, { error: "Initiative introuvable." });
   if (Number(init.owner_user_id) !== Number(user.id) && user.role !== "administrateur") return sendJSON(res, 403, { error: "Réservé au propriétaire." });
   const N = async (sql, ...a) => { try { const r = await db.prepare(sql).get(...a); return r ? Number(Object.values(r)[0]) || 0 : 0; } catch (e) { return 0; } };
-  const out = { adherents: null, partenaires: await N("SELECT COUNT(*) c FROM initiative_partenaires WHERE initiative_id=? AND actif=1", init.id) };
+  const out = { adherents: null, partenaires: await N("SELECT COUNT(*) c FROM initiative_partenaires WHERE initiative_id=? AND actif=1 AND (date_fin IS NULL OR date_fin = '' OR date_fin >= date('now'))", init.id) };
   if (["Association", "ONG"].includes(init.type)) {
     out.adherents = {
       a_jour: await N("SELECT COUNT(*) c FROM adhesion_membres WHERE initiative_id=? AND statut='a_jour'", init.id),
@@ -15496,15 +15496,28 @@ route("GET", "/api/users/search", async (req, res, params, body, query) => {
   sendJSON(res, 200, { users: resultats });
 });
 
+/* Partenaires identifiés depuis les affiliations : durée, alertes d'échéance, apparition sur le profil public (server/partenariats-affilies.js). */
+const PartenariatsModule = require("./partenariats-affilies");
+const Partenariats_normaliser = PartenariatsModule.normaliser;
+const Partenariats = PartenariatsModule.creer({ db, creerNotif, envoyerEmail: (m) => require("./mailer").sendEmail(m), journalInit });
+Partenariats.installerRoutes({ route, sendJSON, getCurrentUser, getInitiativeByIdOrSlug });
+
 /* ---------- Membres d'une initiative ---------- */
 route("GET", "/api/initiatives/:id/membres", async (req, res, params) => {
-  const init = await db.prepare("SELECT id, nom FROM initiatives WHERE id = ?").get(params.id);
+  /* Liste réservée au responsable (et à l'administrateur) : elle porte les e-mails des membres et des invités, et n'avait AUCUN contrôle d'accès
+     (constaté le 2026-12-06 : lisible sans connexion). Les écrans qui l'utilisent — tableau de bord et « Gestion de membres » — sont ceux du responsable ;
+     le public passe par /api/initiatives/:id/equipe (nom, poste, photo seulement). */
+  const moi = await getCurrentUser(req);
+  if (!moi) return sendJSON(res, 401, { error: "Connexion requise." });
+  const init = await db.prepare("SELECT id, nom, owner_user_id FROM initiatives WHERE id = ?").get(params.id);
   if (!init) return sendJSON(res, 404, { error: "Initiative introuvable." });
+  if (Number(init.owner_user_id) !== Number(moi.id) && moi.role !== 'administrateur') return sendJSON(res, 403, { error: "Réservé au responsable de l'initiative." });
   /* u.avatar_url n'existe pas dans le schéma (colonne réelle : photo_url) — cette route
      n'avait jamais été exercée jusqu'ici (jamais branchée à une interface), le bug était
      invisible. Alias conservé pour ne pas changer la forme de la réponse. */
   const membres = await db.prepare(`
     SELECT im.id, im.user_id, im.fonction, im.statut, im.message, im.origine, im.created_at,
+           im.partenaire, im.partenariat_debut, im.partenariat_fin,
            u.nom, u.prenom, u.email, u.photo_url AS avatar_url, u.role
     FROM initiative_membres im
     JOIN users u ON u.id = im.user_id
@@ -15610,17 +15623,21 @@ route("POST", "/api/initiatives/:id/membres", async (req, res, params, body) => 
   if (!userId) return sendJSON(res, 400, { error: "userId requis." });
   const target = await db.prepare("SELECT id, nom, prenom FROM users WHERE id = ?").get(userId);
   if (!target) return sendJSON(res, 404, { error: "Utilisateur introuvable." });
+  /* Partenaire (2026-12-06) : la case « partenaire » et la durée sont contrôlées AVANT d'inscrire l'invitation, pour ne jamais laisser une invitation à moitié enregistrée. */
+  const partenariat = Partenariats_normaliser(body);
+  if (partenariat.erreur) return sendJSON(res, 400, { error: partenariat.erreur });
   try {
     await db.prepare("INSERT INTO initiative_membres (initiative_id, user_id, fonction, message, statut) VALUES (?, ?, ?, ?, 'en_attente')").run(params.id, userId, fonction || null, message || null);
   } catch(e) {
     if (e.message.includes("UNIQUE")) return sendJSON(res, 409, { error: "Ce membre a déjà été invité." });
     throw e;
   }
+  if (partenariat.partenaire) await Partenariats.appliquer(Number(params.id), Number(userId), partenariat);
   try {
     await db.prepare("INSERT INTO notifications (user_id, type, titre, contenu, data_json) VALUES (?, ?, ?, ?, ?)").run(
       userId, 'affiliation_initiative',
       `Invitation à rejoindre une initiative`,
-      `Vous avez été identifié comme membre de l'initiative « ${init.nom} »${fonction ? `, en tant que ${fonction}` : ''}. Souhaitez-vous accepter cette affiliation ?${message ? `\n« ${message} »` : ''}`,
+      `Vous avez été identifié comme membre de l'initiative « ${init.nom} »${fonction ? `, en tant que ${fonction}` : ''}${partenariat.partenaire ? ` et comme partenaire${partenariat.fin ? ` jusqu'au ${PartenariatsModule.frDate(partenariat.fin)}` : ''}` : ''}. Souhaitez-vous accepter cette affiliation ?${message ? `\n« ${message} »` : ''}`,
       JSON.stringify({ initiative_id: params.id, nom: init.nom, fonction: fonction || null }));
   } catch(_) {}
   sendJSON(res, 201, { ok: true });
@@ -15656,6 +15673,7 @@ route("PUT", "/api/initiatives/:id/membres/:userId", async (req, res, params, bo
     }
     await db.prepare("UPDATE initiative_membres SET statut = ?, updated_at = datetime('now') WHERE initiative_id = ? AND user_id = ?").run(statut, params.id, params.userId);
     await syncListeAffiliations(params.id);
+    await Partenariats.synchroniser(Number(params.id), Number(params.userId));   // un partenaire n'apparaît sur le profil public qu'une fois l'affiliation acceptée
     const u = await db.prepare("SELECT nom, prenom FROM users WHERE id = ?").get(parseInt(params.userId));
     if (estDemande) {
       const msgs = {
@@ -15712,6 +15730,7 @@ route("DELETE", "/api/initiatives/:id/membres/:userId", async (req, res, params)
   const membre = await db.prepare("SELECT statut FROM initiative_membres WHERE initiative_id = ? AND user_id = ?").get(params.id, params.userId);
   await db.prepare("DELETE FROM initiative_membres WHERE initiative_id = ? AND user_id = ?").run(params.id, params.userId);
   await syncListeAffiliations(params.id);
+  await Partenariats.synchroniser(Number(params.id), Number(params.userId));   // fin de l'affiliation = le partenaire quitte le profil public
   /* Notifier l'autre partie (celle qui n'a pas initié la suppression) */
   const estInitiePasResponsable = user.id === parseInt(params.userId);
   const destinataireId = estInitiePasResponsable ? init.owner_user_id : parseInt(params.userId);
@@ -35760,7 +35779,11 @@ async function handleRequest(req, res) {
         campagnesRenouvelees++;
       }
 
-      sendJSON(res, 200, { ok: true, relances_envoyees: envoyees, campagnes_renouvelees: campagnesRenouvelees, retires_liste: retiresListe });
+      /* Échéances de partenariat (2026-12-06) : mêmes délais et même passage quotidien que les adhésions (server/partenariats-affilies.js). */
+      let partenariatsRelances = 0;
+      try { partenariatsRelances = await Partenariats.relances(); } catch (e) { console.error('[partenariats-relances]', e.stack || e.message); }
+
+      sendJSON(res, 200, { ok: true, relances_envoyees: envoyees, campagnes_renouvelees: campagnesRenouvelees, retires_liste: retiresListe, partenariats_relances: partenariatsRelances });
     } catch (e) {
       console.error('[adhesion-relances]', e.stack || e.message);
       sendJSON(res, 500, { error: 'Relances failed', detail: e.message });
@@ -45531,18 +45554,25 @@ ${jsonLd}
     /* Enrichit un partenaire "compte" avec les données live du compte lié (auto-sync nom/logo/lien profil) */
     async function enrichPartenaire(p) {
       if (p.type !== 'compte' || !p.linked_user_id) return { ...p, profil_url: null };
-      const u = await db.prepare(`SELECT nom, photo_url FROM users WHERE id=?`).get(p.linked_user_id);
+      /* Un compte Initiative est présenté sous le nom et le logo de son organisation (et renvoie vers sa page), pas sous le nom de son responsable (2026-12-06). */
+      const org = await db.prepare(`SELECT id, slug, nom, logo_url FROM initiatives WHERE owner_user_id=?`).get(p.linked_user_id);
+      if (org) return { ...p, nom: org.nom || p.nom, logo_url: org.logo_url || p.logo_url, profil_url: `/initiative.html?id=${org.slug || org.id}` };
+      const u = await db.prepare(`SELECT nom, prenom, role, photo_url FROM users WHERE id=?`).get(p.linked_user_id);
       if (!u) return { ...p, profil_url: null };
-      return { ...p, nom: u.nom || p.nom, logo_url: u.photo_url || p.logo_url, profil_url: `/profil.html?id=${p.linked_user_id}` };
+      /* Une personne est présentée sous « Prénom Nom » (le seul nom de famille ne dit pas qui c'est) ; les autres types de comptes gardent leur nom. */
+      const nomAffiche = u.role === 'utilisateur' ? [u.prenom, u.nom].filter(Boolean).join(' ') : u.nom;
+      return { ...p, nom: nomAffiche || p.nom, logo_url: u.photo_url || p.logo_url, profil_url: `/profil.html?id=${p.linked_user_id}` };
     }
 
     /* ── GET /api/initiatives/:id/partenaires — liste publique (actifs uniquement) ── */
     if (req.method === 'GET' && /^\/api\/initiatives\/\d+\/partenaires$/.test(pathname)) {
       const initId = parseInt(pathname.split('/')[3]);
-      const rows = await db.prepare(`SELECT * FROM initiative_partenaires WHERE initiative_id=? AND actif=1 ORDER BY mis_en_avant DESC, ordre ASC, id ASC`).all(initId);
+      /* Un partenariat à durée limitée disparaît du profil public le lendemain de sa date de fin (2026-12-06) ; sans date de fin, il reste. */
+      const rows = await db.prepare(`SELECT * FROM initiative_partenaires WHERE initiative_id=? AND actif=1 AND (date_fin IS NULL OR date_fin = '' OR date_fin >= date('now')) ORDER BY mis_en_avant DESC, ordre ASC, id ASC`).all(initId);
       const partenaires = await Promise.all(rows.map(enrichPartenaire));
       return sendJSON(res, 200, { partenaires: partenaires.map(p => ({
         id: p.id, nom: p.nom, logo_url: p.logo_url, description: p.description, type_partenaire: p.type_partenaire,
+        depuis: p.date_debut || null, jusqu_au: p.date_fin || null,
         profil_url: p.profil_url, mis_en_avant: !!p.mis_en_avant,
         site_web: p.afficher_contact ? p.site_web : null,
         email: p.afficher_contact ? p.email : null,

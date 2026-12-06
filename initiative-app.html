@@ -555,10 +555,14 @@ const THEME_VITRINE_LABELS = { bordeaux:'Bordeaux', ocean:'Ocean', emeraude:'Eme
       </div>
     </div>` : ''}
 
+    <!-- ===== PARTENAIRE DE… (2026-12-06) ===== -->
+    <div id="init-partenaire-de" style="display:none;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;border-radius:12px;border:1px solid #99f6e4;background:linear-gradient(135deg,#f0fdfa,#ccfbf1);"></div>
+
     <!-- ===== PARTENAIRES ===== -->
     <div class="init-section" id="init-partenaires-section" style="display:none;">
       <h3>🤝 Nos partenaires</h3>
-      <div id="init-partenaires" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;"></div>
+      <div id="init-partenaires-bande" style="display:none;align-items:center;gap:10px 14px;flex-wrap:wrap;margin-bottom:12px;padding:10px 14px;border-radius:12px;border:1px solid #99f6e4;background:linear-gradient(135deg,#f0fdfa,#ccfbf1);"></div>
+      <div id="init-partenaires"style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;"></div>
     </div>
 
     <!-- ===== LIENS ===== -->
@@ -601,14 +605,43 @@ const THEME_VITRINE_LABELS = { bordeaux:'Bordeaux', ocean:'Ocean', emeraude:'Eme
       const wrap = document.getElementById('init-partenaires');
       if (!sec || !wrap) return;
       sec.style.display = '';
+      const e = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      /* Bande récapitulative (2026-12-06) : nombre de partenaires, répartition par type, plus ancien partenariat. */
+      const types = {}; partenaires.forEach(p => { const t = (p.type_partenaire || 'Partenaire').trim() || 'Partenaire'; types[t] = (types[t] || 0) + 1; });
+      const annees = partenaires.map(p => parseInt(String(p.depuis || '').slice(0, 4), 10)).filter(Boolean);
+      const bande = document.getElementById('init-partenaires-bande');
+      if (bande) {
+        bande.style.display = 'flex';
+        bande.innerHTML = `<span style="font-weight:800;font-size:22px;line-height:1;">${partenaires.length}</span>
+          <span style="font-size:13px;font-weight:700;">partenaire${partenaires.length > 1 ? 's' : ''}</span>
+          <span style="display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:140px;">${Object.entries(types).map(([t, n]) => `<span style="background:#fff;border:1px solid #99f6e4;border-radius:99px;padding:3px 10px;font-size:11.5px;font-weight:700;color:#0f766e;">${e(t)} · ${n}</span>`).join('')}</span>
+          ${annees.length ? `<span style="font-size:11.5px;color:var(--muted);">Depuis ${Math.min(...annees)}</span>` : ''}`;
+      }
+      const depuis = d => { const m = /^(\d{4})-(\d{2})/.exec(String(d || '')); return m ? ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][+m[2] - 1] + ' ' + m[1] : ''; };
+      const lienOk = u => /^\/[^/]|^https?:\/\//.test(String(u || ''));
       wrap.innerHTML = partenaires.map(p => `
         <div style="text-align:center;background:var(--bg);border-radius:12px;padding:12px;">
-          ${p.logo_url ? `<img loading="lazy" src="${p.logo_url}" alt="${p.nom||''}" style="width:100%;height:52px;object-fit:contain;margin-bottom:6px;">` : `<div style="height:52px;display:flex;align-items:center;justify-content:center;font-size:24px;margin-bottom:6px;">🤝</div>`}
-          <div style="font-size:12.5px;font-weight:700;">${p.nom||''}</div>
-          ${p.type_partenaire ? `<div style="font-size:10.5px;color:var(--muted);margin-top:1px;">${p.type_partenaire}</div>` : ''}
-          ${p.profil_url ? `<a href="${p.profil_url}" style="display:inline-block;margin-top:6px;font-size:11px;font-weight:700;color:#2563EB;">Voir le profil →</a>` : ''}
+          ${p.logo_url ? `<img loading="lazy" src="${e(p.logo_url)}" alt="${e(p.nom)}" style="width:100%;height:52px;object-fit:contain;margin-bottom:6px;">` : `<div style="height:52px;display:flex;align-items:center;justify-content:center;font-size:24px;margin-bottom:6px;">🤝</div>`}
+          <div style="font-size:12.5px;font-weight:700;">${e(p.nom)}</div>
+          ${p.type_partenaire ? `<div style="font-size:10.5px;color:var(--muted);margin-top:1px;">${e(p.type_partenaire)}</div>` : ''}
+          ${depuis(p.depuis) ? `<div style="font-size:10.5px;color:var(--muted);margin-top:1px;">Depuis ${depuis(p.depuis)}</div>` : ''}
+          ${p.profil_url && lienOk(p.profil_url) ? `<a href="${e(p.profil_url)}" style="display:inline-block;margin-top:6px;font-size:11px;font-weight:700;color:#2563EB;">Voir le profil →</a>` : ''}
         </div>`).join('');
-    } catch (e) { /* section masquée si erreur/aucun partenaire */ }
+    } catch (err) { /* section masquée si erreur/aucun partenaire */ }
+  })();
+
+  /* ---- « Partenaire de… » : associations qui identifient cette structure comme partenaire ---- */
+  (async () => {
+    try {
+      const { associations } = await api('GET', `/initiatives/${init.id}/partenaire-de`);
+      if (!associations || !associations.length) return;
+      const sec = document.getElementById('init-partenaire-de');
+      if (!sec) return;
+      const e = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      sec.style.display = 'flex';
+      sec.innerHTML = `<span style="font-weight:800;font-size:13px;">🤝 Partenaire de</span>` + associations.map(a =>
+        `<a href="/initiative.html?id=${encodeURIComponent(a.slug || a.id)}" style="display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #99f6e4;border-radius:99px;padding:3px 10px 3px 4px;font-size:12px;font-weight:700;color:#0f766e;text-decoration:none;">${a.logo_url ? `<img src="${e(a.logo_url)}" alt="" style="width:20px;height:20px;border-radius:50%;object-fit:cover;">` : '<span>🤝</span>'}${e(a.nom)}</a>`).join('');
+    } catch (err) { /* rien à afficher */ }
   })();
 
   /* ---- Boutons s'abonner ---- */
