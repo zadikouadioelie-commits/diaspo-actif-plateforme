@@ -1134,6 +1134,35 @@ const THEME_VITRINE_LABELS = { bordeaux:'Bordeaux', ocean:'Ocean', emeraude:'Eme
     setTimeout(() => { if (typeof window.editSection === 'function') window.editSection('origines'); }, 300);
   }
 
+  /* Arrivée depuis la fenêtre « Profil incomplet » qui bloque une affiliation (?completer=champ&champ=<cle>&label=<libellé>, 2026-12-06) :
+     on ouvre l'éditeur du point à compléter et une animation « Notez ici » (assets/guide-champ.js) montre où écrire. Clés = celles de
+     server/completude.js (CRITERES.initiative). Seuls galerie_json et reseaux_sociaux se saisissent ailleurs (vitrine, profil-app.html). */
+  const _paramsChamp = new URLSearchParams(location.search);
+  if (isOwner && _paramsChamp.get('completer') === 'champ') {
+    const cle = _paramsChamp.get('champ') || '', libelle = _paramsChamp.get('label') || '';
+    history.replaceState(null, '', location.pathname + '?id=' + encodeURIComponent(_paramsChamp.get('id') || init.slug || init.id) + location.hash);
+    /* clé → [éditeur à ouvrir, zone à animer dans cette fenêtre] ; null = toute la fenêtre. */
+    const SECTIONS_CHAMP = {
+      vitrine_horaires: ['contact', '#ec-horaires'], site_web: ['contact', '#ec-web'], adresse: ['contact', '#ec-adresse'],
+      vitrine_services: ['services', null], publics_json: ['publics', null], besoins_json: ['besoins', null],
+      realisations_json: ['realisations', '#edit-modal-body textarea'], annee_creation: ['stats', '#est-annee'],
+    };
+    setTimeout(() => {
+      const guide = (cible) => window.GuideChamp && window.GuideChamp.montrer(cible, libelle);
+      if (['description', 'mission', 'historique'].includes(cle)) {
+        editerRangeeInfo(cle);
+        guide('#eb-texte');   /* zone de texte (ou son éditeur riche, premier parent visible) */
+      } else if (SECTIONS_CHAMP[cle] && typeof window.editSection === 'function') {
+        window.editSection(SECTIONS_CHAMP[cle][0]);
+        guide(SECTIONS_CHAMP[cle][1] || '#edit-modal-body');
+      } else if (cle === 'logo_url') {
+        guide('#btn-edit-logo');   /* le sélecteur de fichier ne s'ouvre que sur un vrai clic : on montre le bouton */
+      } else {
+        guide('#init-info-band');
+      }
+    }, 450);
+  }
+
   /* La bordure et le fond étaient calculés UNE SEULE FOIS, à la construction du HTML,
      puis figés dans l'attribut style. Cliquer une pastille cochait bien la case, mais
      son apparence restait celle qu'elle avait à l'ouverture de la fenêtre : aucun retour
@@ -1390,6 +1419,7 @@ const THEME_VITRINE_LABELS = { bordeaux:'Bordeaux', ocean:'Ocean', emeraude:'Eme
 })();
 </script>
 <script src="assets/galerie-lightbox.js"></script>
+<script src="assets/guide-champ.js"></script>
 <script src="assets/recherche-contacts.js"></script>
 <script src="assets/trust-score.js"></script>
 <script src="assets/profile-qr.js"></script>

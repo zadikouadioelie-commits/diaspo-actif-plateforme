@@ -1202,6 +1202,7 @@ html body.nd .pvz-idcode-btn:hover { background:var(--nd-or,#E3C06E); color:#0B1
 <script src="assets/boutique-couleurs.js?v=3"></script>
 <script src="assets/rich-editor.js"></script>
 <script src="assets/galerie-lightbox.js"></script>
+<script src="assets/guide-champ.js"></script>
 <script src="assets/recherche-contacts.js"></script>
 <script src="assets/signalement.js"></script>
 <script src="/assets/don-banner.js"></script>
@@ -2037,6 +2038,9 @@ function render() {
            centres d'intérêt, publics, besoins, réalisations, services, réseaux, année de début). Une clé inconnue ramène la carte en vue + le libellé. */
         _cdaConteneur.scrollIntoView({ behavior: 'smooth', block: 'start' });
         CarteDiaspoActif.completer(_cdaConteneur, profil, _cdaOpts, _cle, _label);
+        /* « Notez ici » : la fenêtre du point à compléter vient de s'ouvrir, on anime sa première zone de saisie. */
+        const _fenetres = document.querySelectorAll('.cda-modal-bg'), _derniere = _fenetres[_fenetres.length - 1];
+        if (window.GuideChamp && _derniere) window.GuideChamp.montrer(_derniere.querySelector('.cda-modal input:not([type=checkbox]), .cda-modal textarea, #cda-choisir-photo') || _derniere.querySelector('.cda-modal'), _label);
       }, 500);
     }
     return;
@@ -2091,8 +2095,18 @@ function render() {
     const CHAMPS_TEXTE_VITRINE = { description: 'Décrivez votre activité…', mission: 'Quelle est votre mission ?', historique: 'Votre histoire…', vitrine_horaires: 'Ex : Lun-Ven 9h-18h…', vitrine_services: 'Décrivez vos services…' };
     const SECTION_PAR_CHAMP = { site_web: 'pv-contact', adresse: 'pv-contact', reseaux_sociaux: 'pv-reseaux-sociaux', galerie_json: 'pv-galerie' };
     setTimeout(() => {
+      /* « Notez ici » (2026-12-06) : halo + bulle animés sur la zone à remplir (assets/guide-champ.js). */
+      const guide = (cible) => window.GuideChamp && window.GuideChamp.montrer(cible, _label);
       if (CHAMPS_TEXTE_VITRINE[_cle] && typeof editVitrineText === 'function') {
         editVitrineText(_cle, _label || _cle, CHAMPS_TEXTE_VITRINE[_cle]);
+        guide('#evt-texte');
+        return;
+      }
+      /* Réseaux sociaux : la fenêtre de saisie s'ouvre directement. */
+      if (_cle === 'reseaux_sociaux' && typeof pvtEditReseaux === 'function') {
+        document.getElementById('pv-reseaux-sociaux')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        pvtEditReseaux();
+        guide('#pvt-list-modal > div');
         return;
       }
       /* Galerie photos (2026-10-09) : ouvre directement le sélecteur de fichiers plutôt que de
@@ -2100,11 +2114,13 @@ function render() {
          « directement au bon endroit à remplir », pas juste à proximité. */
       if (_cle === 'galerie_json' && typeof editVitrineGalerie === 'function') {
         document.getElementById('pv-galerie')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        guide('#pv-galerie');
         editVitrineGalerie();
         return;
       }
       const section = SECTION_PAR_CHAMP[_cle] && document.getElementById(SECTION_PAR_CHAMP[_cle]);
       (section || document.getElementById('pvz-visitor') || document.body).scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (section) guide(section);
       if (typeof showToast === 'function' && _label) showToast(`📝 À compléter : ${_label}`, 'info', 5000);
     }, 600);
   }

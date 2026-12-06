@@ -15530,7 +15530,11 @@ async function evaluerProfilPourAffiliation(role, idCompte) {
     ? await db.prepare("SELECT * FROM initiatives WHERE id=?").get(idCompte)
     : await db.prepare("SELECT * FROM users WHERE id=?").get(idCompte);
   if (!ligne) return null; // ligne introuvable : pas le sujet de ce garde-fou, ne jamais bloquer dessus
-  return Completude.evaluer(role, ligne);
+  const ev = Completude.evaluer(role, ligne);
+  /* Référence de la page de l'initiative (slug, sinon id) : la fenêtre « Profil incomplet » en tire le lien de chaque point à compléter
+     (2026-12-06 : le clic ouvre la page où se saisit l'information et l'anime). */
+  if (ev && role === 'initiative') ev.ref_initiative = ligne.slug || ligne.id;
+  return ev;
 }
 /* Évalue le profil du COMPTE CONNECTÉ selon son vrai type (2026-12-06, bug vu par l'utilisateur : un compte
    Initiative au profil complet se voyait réclamer « titre professionnel, compétences, expériences… »,
@@ -15545,7 +15549,7 @@ async function evaluerProfilDuCompte(user) {
   return evaluerProfilPourAffiliation('utilisateur', user.id);
 }
 function erreurProfilIncomplet(ev, message) {
-  return { error: message, profil_pct: ev.pct, manquants: ev.manquants_detail };
+  return { error: message, profil_pct: ev.pct, manquants: ev.manquants_detail, ref_initiative: ev.ref_initiative || null };
 }
 const MSG_PROFIL_INCOMPLET_VALIDER = "Pour pouvoir valider votre affiliation, il vous faut remplir votre profil public.";
 const MSG_PROFIL_INCOMPLET_ENVOYER = "Pour pouvoir faire une affiliation, il vous faut remplir votre profil public.";

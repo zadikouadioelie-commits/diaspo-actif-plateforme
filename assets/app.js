@@ -3193,7 +3193,17 @@ function afficherModalProfilIncomplet(e) {
   overlay.id = 'aff-profil-incomplet-overlay';
   overlay.style.cssText = 'position:fixed;inset:0;background:rgba(13,43,78,.55);z-index:2100;display:flex;align-items:center;justify-content:center;padding:20px;';
   const monId = (typeof CURRENT_USER !== 'undefined' && CURRENT_USER) ? CURRENT_USER.id : '';
-  const ligne = m => `<a id="api-row-${escH(m.cle)}" data-cle="${escH(m.cle)}" data-label="${escH(m.label)}" href="profil-app.html?id=${monId}&completer=champ&champ=${encodeURIComponent(m.cle)}&label=${encodeURIComponent(m.label)}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--border);border-radius:8px;text-decoration:none;color:#0D2B4E;font-size:13px;">📝 ${escH(m.label)}</a>`;
+  /* Où se saisit chaque information (2026-12-06) : un compte Initiative (le serveur renvoie sa référence) est conduit sur la page de
+     SON initiative, où l'éditeur du point s'ouvre et où une animation « Notez ici » montre l'endroit. Seuls la galerie photos et les
+     réseaux sociaux se saisissent dans la vitrine (profil-app.html). Un compte Utilisateur garde sa page de profil. */
+  const refInit = e.data.ref_initiative;
+  const lienChamp = m => {
+    const q = `completer=champ&champ=${encodeURIComponent(m.cle)}&label=${encodeURIComponent(m.label)}`;
+    return (refInit && !['galerie_json', 'reseaux_sociaux'].includes(m.cle))
+      ? `initiative.html?id=${encodeURIComponent(refInit)}&${q}`
+      : `profil-app.html?id=${monId}&${q}`;
+  };
+  const ligne = m => `<a id="api-row-${escH(m.cle)}" data-cle="${escH(m.cle)}" data-label="${escH(m.label)}" href="${lienChamp(m)}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--border);border-radius:8px;text-decoration:none;color:#0D2B4E;font-size:13px;">📝 ${escH(m.label)}</a>`;
   /* Couleurs explicites (2026-12-06) : la carte est blanche mais, sous le thème Nuit dorée, le texte hérité était
      blanc → titre, consigne et lignes illisibles (blanc sur blanc). Même palette que la fenêtre « Affilier ce compte ». */
   overlay.innerHTML = `

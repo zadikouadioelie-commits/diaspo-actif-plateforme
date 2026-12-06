@@ -38,3 +38,40 @@ test('A3 la fenêtre « Profil incomplet » a des couleurs explicites (plus de b
 test('A4 la liste de suggestions de la recherche de l\'annuaire a un fond sombre imposé sous Nuit dorée', () => {
   assert.match(css, /body\.nd #f-motcle-suggestions\{background:#0B1226!important/);
 });
+
+/* ── « Notez ici » : chaque point cliqué ouvre la bonne page et anime la zone à remplir (2026-12-06) ── */
+const guide = fs.readFileSync(path.join(__dirname, '..', 'assets', 'guide-champ.js'), 'utf8');
+const pageInit = fs.readFileSync(path.join(__dirname, '..', 'initiative-app.html'), 'utf8');
+const pageProfil = fs.readFileSync(path.join(__dirname, '..', 'profil-app.html'), 'utf8');
+
+test('G1 le serveur renvoie la référence de l\'initiative avec la liste des points manquants', () => {
+  assert.match(src, /ev\.ref_initiative = ligne\.slug \|\| ligne\.id/);
+  assert.match(src, /manquants: ev\.manquants_detail, ref_initiative: ev\.ref_initiative \|\| null/);
+});
+
+test('G2 la fenêtre mène un compte Initiative à la page de son initiative, sauf galerie et réseaux (vitrine)', () => {
+  const f = app.slice(app.indexOf('function afficherModalProfilIncomplet'), app.indexOf('window.afficherModalProfilIncomplet'));
+  assert.match(f, /initiative\.html\?id=\$\{encodeURIComponent\(refInit\)\}/);
+  assert.match(f, /\['galerie_json', 'reseaux_sociaux'\]\.includes\(m\.cle\)/);
+});
+
+test('G3 la page initiative ouvre l\'éditeur de chaque clé de complétude et anime la zone', () => {
+  assert.match(pageInit, /assets\/guide-champ\.js/);
+  const bloc = pageInit.slice(pageInit.indexOf("_paramsChamp.get('completer') === 'champ'"));
+  ['description', 'mission', 'historique', 'vitrine_horaires', 'site_web', 'adresse', 'vitrine_services', 'publics_json', 'besoins_json', 'realisations_json', 'annee_creation', 'logo_url']
+    .forEach((k) => assert.ok(bloc.slice(0, 2500).includes(k), 'clé non gérée : ' + k));
+  assert.match(bloc, /GuideChamp\.montrer/);
+});
+
+test('G4 la vitrine anime galerie et réseaux sociaux (ouvre la fenêtre des réseaux)', () => {
+  assert.match(pageProfil, /assets\/guide-champ\.js/);
+  assert.match(pageProfil, /_cle === 'reseaux_sociaux' && typeof pvtEditReseaux === 'function'/);
+  assert.match(pageProfil, /guide\('#pv-galerie'\)/);
+});
+
+test('G5 le guide s\'arrête au clic/saisie/Échap, respecte « réduire les animations » et attend la zone', () => {
+  assert.match(guide, /prefers-reduced-motion/);
+  assert.match(guide, /\['pointerdown', 'focusin', 'input'\]/);
+  assert.match(guide, /key === 'Escape'/);
+  assert.match(guide, /attendre\(cible, 6000\)/);
+});
