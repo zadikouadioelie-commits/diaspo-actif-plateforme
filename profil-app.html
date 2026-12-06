@@ -2653,7 +2653,18 @@ function pvzSwitchTab(view) {
 
   if (isVitrine) {
     history.replaceState(null, '', '#vitrine');
-    if (!_vitrineLoaded) { _vitrineLoaded = true; renderVitrine(); }
+    /* La nouvelle page dédiée au type (boutique.html, portfolio.html…) prend le relais si elle existe —
+       l'ancienne vue n'est dessinée qu'APRÈS cette vérification, pour qu'on ne la voie jamais, même une
+       seconde, quand la nouvelle page existe. Cet onglet (segmenté, utilisé par renderVisitorProfile()
+       pour propriétaire ET visiteur) appelait directement renderVitrine() sans jamais passer par cette
+       vérification : la boutique restait bloquée sur l'ancienne vue même boutique_types_v2_actif activé
+       et vitrine_type migré (signalé 2026-12-06, capture à l'appui — "c'est toujours pas réglé la boutique"). */
+    if (!_vitrineLoaded && vitrine) vitrine.innerHTML = '<div style="padding:70px 20px;text-align:center;color:var(--muted);font-weight:600;">Ouverture de la boutique…</div>';
+    versPageBoutiqueDediee().then((parti) => {
+      if (parti === true) return;
+      if (parti === 'erreur') { afficherErreurBoutique(vitrine); return; }
+      if (!_vitrineLoaded) { _vitrineLoaded = true; renderVitrine(); }
+    });
   } else {
     history.replaceState(null, '', window.location.pathname + window.location.search);
   }

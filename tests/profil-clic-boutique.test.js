@@ -54,3 +54,16 @@ test("P6 (2026-11-21) une vérification en panne affiche un message avec « Rée
   assert.match(sw, /parti === 'erreur'\) \{ afficherErreurBoutique\(vitrine\); return; \}/);
   assert.ok(sw.indexOf("parti === 'erreur'") < sw.indexOf('renderVitrine();'), "renderVitrine() ne doit pas passer avant le message d'erreur");
 });
+
+test("P7 (2026-12-06) pvzSwitchTab — l'onglet RÉELLEMENT affiché (renderVisitorProfile, propriétaire ET visiteur) — vérifie aussi la page dédiée", () => {
+  /* Signalé par capture d'écran : la boutique restait bloquée sur l'ancienne vue malgré vitrine_type migré et
+     boutique_types_v2_actif activé. Cause : switchProfileView()/#p-view-switch (testé ci-dessus par P1-P6) est du
+     code mort — #p-view-switch est display:none en dur (voir profil-app.html) et initVitrineSwitch() n'est jamais
+     appelé. L'onglet réellement affiché (pvz-seg-vitrine, rendu par renderVisitorProfile()) appelle pvzSwitchTab(),
+     qui jusqu'ici dessinait l'ancienne vue directement, sans jamais vérifier la page dédiée. */
+  assert.match(html, /<div id="p-view-switch" style="display:none/, "ce test suppose #p-view-switch toujours mort : si retiré, supprimer ce commentaire");
+  const pst = html.slice(html.indexOf('function pvzSwitchTab'), html.indexOf('/* Suivre / ne plus suivre depuis la carte hi-fi visiteur */'));
+  assert.match(pst, /versPageBoutiqueDediee\(\)/, "pvzSwitchTab ne vérifie pas la page dédiée — l'onglet réellement affiché resterait bloqué sur l'ancienne vue");
+  assert.ok(pst.indexOf('versPageBoutiqueDediee()') < pst.indexOf('renderVitrine();'), 'renderVitrine() ne doit pas passer avant la vérification de la page dédiée');
+  assert.match(pst, /parti === 'erreur'\) \{ afficherErreurBoutique\(vitrine\); return; \}/);
+});
