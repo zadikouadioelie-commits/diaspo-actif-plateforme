@@ -12862,6 +12862,11 @@ function crmTendanceBadge(pct) {
   const hausse = pct >= 0;
   return `<span style="font-size:11px;font-weight:700;color:${hausse ? '#16a34a' : '#dc2626'};">${hausse ? '+' : ''}${pct}% ${hausse ? '↗' : '↘'}</span> <span style="font-size:10px;color:var(--muted);">vs 30j préc.</span>`;
 }
+function crmTendanceBadgeColoree(pct) {
+  if (pct === null || pct === undefined) return '';
+  const hausse = pct >= 0;
+  return `<span style="font-size:11px;font-weight:700;color:#fff;">${hausse ? '+' : ''}${pct}% ${hausse ? '↗' : '↘'}</span>`;
+}
 /* Chargement paresseux (2026-11-29) — même recette que xlsx/qrcode plus haut dans ce fichier :
    un <script> CDN créé au premier besoin, jamais bloquant au chargement de la page. */
 let _crmChartJsLoading = null;
@@ -12980,17 +12985,17 @@ async function crmRenderDashboard() {
     c.innerHTML = `
       <div class="stat-row" style="grid-template-columns:repeat(4,1fr);">
         ${cartes.map(([tab, icon, label, n, tendance]) => {
-          const [color, bg] = CRM_KPI_COULEURS[tab] || ['#334155', '#e2e8f0'];
+          const [color] = CRM_KPI_COULEURS[tab] || ['#334155'];
           return `
-          <div class="stat-card" style="cursor:pointer;" onclick="crmSwitchTab('${tab}')">
+          <div class="crm-kpi-tile" style="cursor:pointer;background:${color};box-shadow:0 4px 14px ${color}55;" onclick="crmSwitchTab('${tab}')">
             <div style="display:flex;align-items:center;gap:10px;">
-              <div style="width:38px;height:38px;border-radius:10px;background:${bg};color:${color};display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">${icon}</div>
+              <div style="width:38px;height:38px;border-radius:10px;background:rgba(255,255,255,.22);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">${icon}</div>
               <div style="min-width:0;">
-                <div class="num" style="font-size:20px;">${n}</div>
-                <div class="label" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${label}</div>
+                <div class="num" style="font-size:20px;color:#fff;">${n}</div>
+                <div class="label" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:rgba(255,255,255,.88);">${label}</div>
               </div>
             </div>
-            ${tendance !== null && tendance !== undefined ? `<div style="margin-top:6px;">${crmTendanceBadge(tendance)}</div>` : ''}
+            ${tendance !== null && tendance !== undefined ? `<div style="margin-top:6px;">${crmTendanceBadgeColoree(tendance)}</div>` : ''}
           </div>`;
         }).join('')}
       </div>
@@ -13031,7 +13036,11 @@ async function crmRenderDashboard() {
           ${crmDashEvenementsHtml(eventsR.events)}
         </div>
       </div>
-      <style>@media (max-width:900px){ #crm-tab-content .crm-dash-row{grid-template-columns:1fr !important;} }</style>`;
+      <style>
+        #crm-tab-content .crm-kpi-tile{border-radius:16px;padding:16px 18px;transition:transform .15s,box-shadow .15s;}
+        #crm-tab-content .crm-kpi-tile:hover{transform:translateY(-2px);}
+        @media (max-width:900px){ #crm-tab-content .crm-dash-row{grid-template-columns:1fr !important;} }
+      </style>`;
     crmDashDessinerChart(d.evolution);
   } catch (e) { c.innerHTML = `<div class="notice">${crmEsc(e.message || 'Erreur.')}</div>`; }
 }
