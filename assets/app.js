@@ -3193,16 +3193,18 @@ function afficherModalProfilIncomplet(e) {
   overlay.id = 'aff-profil-incomplet-overlay';
   overlay.style.cssText = 'position:fixed;inset:0;background:rgba(13,43,78,.55);z-index:2100;display:flex;align-items:center;justify-content:center;padding:20px;';
   const monId = (typeof CURRENT_USER !== 'undefined' && CURRENT_USER) ? CURRENT_USER.id : '';
-  const ligne = m => `<a id="api-row-${escH(m.cle)}" data-cle="${escH(m.cle)}" data-label="${escH(m.label)}" href="profil-app.html?id=${monId}&completer=champ&champ=${encodeURIComponent(m.cle)}&label=${encodeURIComponent(m.label)}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--border);border-radius:8px;text-decoration:none;color:inherit;font-size:13px;">📝 ${escH(m.label)}</a>`;
+  const ligne = m => `<a id="api-row-${escH(m.cle)}" data-cle="${escH(m.cle)}" data-label="${escH(m.label)}" href="profil-app.html?id=${monId}&completer=champ&champ=${encodeURIComponent(m.cle)}&label=${encodeURIComponent(m.label)}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--border);border-radius:8px;text-decoration:none;color:#0D2B4E;font-size:13px;">📝 ${escH(m.label)}</a>`;
+  /* Couleurs explicites (2026-12-06) : la carte est blanche mais, sous le thème Nuit dorée, le texte hérité était
+     blanc → titre, consigne et lignes illisibles (blanc sur blanc). Même palette que la fenêtre « Affilier ce compte ». */
   overlay.innerHTML = `
-    <div class="card" style="width:100%;max-width:440px;background:#fff;border-radius:12px;padding:20px;">
-      <h3 id="api-titre" style="margin:0 0 6px;">📝 Profil incomplet (${e.data.profil_pct ?? 0} %)</h3>
-      <p style="color:var(--muted);font-size:12.5px;margin:0 0 12px;">${escH(e.message)} Cliquez sur chaque point pour le régler — chacun s'ouvre dans un nouvel onglet. Revenez sur cet onglet une fois réglé : la liste se met à jour toute seule.</p>
+    <div class="card" style="width:100%;max-width:440px;background:#fff;color:#0D2B4E;border-radius:12px;padding:20px;">
+      <h3 id="api-titre" style="margin:0 0 6px;color:#0D2B4E;">📝 Profil incomplet (${e.data.profil_pct ?? 0} %)</h3>
+      <p style="color:#475569;font-size:12.5px;margin:0 0 12px;">${escH(e.message)} Cliquez sur chaque point pour le régler — chacun s'ouvre dans un nouvel onglet. Revenez sur cet onglet une fois réglé : la liste se met à jour toute seule.</p>
       <div id="api-liste" style="display:flex;flex-direction:column;gap:7px;max-height:50vh;overflow-y:auto;">
         ${manquants.map(ligne).join('')}
       </div>
       <div style="display:flex;justify-content:flex-end;margin-top:16px;">
-        <button class="btn btn-outline btn-sm" id="api-fermer">Fermer</button>
+        <button class="btn btn-outline btn-sm" id="api-fermer" style="color:#0D2B4E !important;border-color:#94A3B8 !important;">Fermer</button>
       </div>
     </div>`;
   document.body.appendChild(overlay);

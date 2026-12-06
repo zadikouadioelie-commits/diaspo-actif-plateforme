@@ -15532,6 +15532,18 @@ async function evaluerProfilPourAffiliation(role, idCompte) {
   if (!ligne) return null; // ligne introuvable : pas le sujet de ce garde-fou, ne jamais bloquer dessus
   return Completude.evaluer(role, ligne);
 }
+/* Évalue le profil du COMPTE CONNECTÉ selon son vrai type (2026-12-06, bug vu par l'utilisateur : un compte
+   Initiative au profil complet se voyait réclamer « titre professionnel, compétences, expériences… »,
+   c'est-à-dire la liste d'un compte Utilisateur, car « demander une affiliation » et « accepter une invitation »
+   évaluaient TOUJOURS la ligne users avec les critères 'utilisateur'). Un compte Initiative se juge sur sa fiche
+   `initiatives` (même règle que l'envoi d'invitation et que /api/moi/completude-affiliation). */
+async function evaluerProfilDuCompte(user) {
+  if (user.role === 'initiative') {
+    const init = await db.prepare("SELECT id FROM initiatives WHERE owner_user_id=?").get(user.id);
+    if (init) return evaluerProfilPourAffiliation('initiative', init.id);
+  }
+  return evaluerProfilPourAffiliation('utilisateur', user.id);
+}
 function erreurProfilIncomplet(ev, message) {
   return { error: message, profil_pct: ev.pct, manquants: ev.manquants_detail };
 }
@@ -15546,12 +15558,7 @@ const MSG_PROFIL_INCOMPLET_ENVOYER = "Pour pouvoir faire une affiliation, il vou
 route("GET", "/api/moi/completude-affiliation", async (req, res) => {
   const user = await getCurrentUser(req);
   if (!user) return sendJSON(res, 401, { error: "Connexion requise." });
-  let role = 'utilisateur', idCompte = user.id;
-  if (user.role === 'initiative') {
-    const init = await db.prepare("SELECT id FROM initiatives WHERE owner_user_id=?").get(user.id);
-    if (init) { role = 'initiative'; idCompte = init.id; }
-  }
-  const ev = await evaluerProfilPourAffiliation(role, idCompte);
+  const ev = await evaluerProfilDuCompte(user);
   if (!ev) return sendJSON(res, 200, { pct: 100, manquants: [] });
   sendJSON(res, 200, { pct: ev.pct, manquants: ev.manquants_detail });
 });
@@ -15567,7 +15574,7 @@ route("POST", "/api/initiatives/:id/demande-affiliation", async (req, res, param
   const init = await db.prepare("SELECT id, nom, owner_user_id FROM initiatives WHERE id = ?").get(params.id);
   if (!init) return sendJSON(res, 404, { error: "Initiative introuvable." });
   if (init.owner_user_id === user.id) return sendJSON(res, 400, { error: "Vous ne pouvez pas demander une affiliation à votre propre initiative." });
-  const evDemandeAff = await evaluerProfilPourAffiliation('utilisateur', user.id);
+  const evDemandeAff = await evaluerProfilDuCompte(user);
   if (evDemandeAff && evDemandeAff.pct < Completude.SEUIL_PCT) return sendJSON(res, 403, erreurProfilIncomplet(evDemandeAff, MSG_PROFIL_INCOMPLET_ENVOYER));
   try {
     await db.prepare("INSERT INTO initiative_membres (initiative_id, user_id, statut, origine) VALUES (?, ?, 'en_attente', 'demande')").run(params.id, user.id);
@@ -15640,7 +15647,7 @@ route("PUT", "/api/initiatives/:id/membres/:userId", async (req, res, params, bo
       // répond à une demande, le compte s'il valide une invitation reçue (les deux sens).
       const evAccepter = estDemande
         ? await evaluerProfilPourAffiliation('initiative', init.id)
-        : await evaluerProfilPourAffiliation('utilisateur', user.id);
+        : await evaluerProfilDuCompte(user);
       if (evAccepter && evAccepter.pct < Completude.SEUIL_PCT) return sendJSON(res, 403, erreurProfilIncomplet(evAccepter, MSG_PROFIL_INCOMPLET_VALIDER));
     }
     await db.prepare("UPDATE initiative_membres SET statut = ?, updated_at = datetime('now') WHERE initiative_id = ? AND user_id = ?").run(statut, params.id, params.userId);

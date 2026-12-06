@@ -28,6 +28,9 @@ html body.nd .ann-filter-group label,html body.nd .ann-filter-label{color:var(--
 html body.nd .ann-filter-group select,html body.nd .ann-filter-group input[type=text],html body.nd .ann-filters input[type=text],html body.nd .ann-filters input[type=search],html body.nd .ann-filters select{background:var(--nd-verre)!important;background-color:var(--nd-verre)!important;border:1px solid var(--nd-bord2);color:var(--nd-texte)!important;border-radius:12px}
 html body.nd .ann-filter-group select:focus,html body.nd .ann-filter-group input[type=text]:focus,html body.nd .ann-filters input:focus,html body.nd .ann-filters select:focus{border-color:var(--nd-or);box-shadow:0 0 0 3px rgba(227,192,110,.15)}
 html body.nd .ann-filters select option{background:#0B1226;color:#fff}
+/* Liste de suggestions de la recherche : son fond blanc est posé en style en ligne (annuaire.html), d'où !important —
+   sans cela le texte clair du thème s'affichait blanc sur blanc (2026-12-06). */
+html body.nd #f-motcle-suggestions{background:#0B1226!important;border:1px solid var(--nd-bord)!important;box-shadow:0 14px 34px rgba(0,0,0,.5)!important}
 html body.nd .ann-sugg-item{color:var(--nd-texte)}
 html body.nd .ann-sugg-item:hover{background:rgba(227,192,110,.12)}
 html body.nd .ann-btn-reset{background:var(--nd-verre);border:1px solid var(--nd-bord2);color:var(--nd-texte);border-radius:12px}
