@@ -101,6 +101,7 @@
     [/mes evenements|^evenements?$/, 'calendrier', "Organiser, promouvoir et gérer vos événements"],
     [/business plans?/, 'liste', "Construire et partager vos business plans"],
     [/cotisations/, 'identite', "Gérer les cotisations et adhésions de vos membres"],
+    [/gestion membres/, 'groupe', "Fiches, cartes de membre, cotisations et filtres de vos adhérents"],
     [/votes? securises?/, 'vote', "Organiser des scrutins sécurisés"],
     [/billetterie/, 'billet', "Vendre vos billets et contrôler les entrées"],
     [/messages de la boutique/, 'sac', "Répondre aux messages de vos clients"],

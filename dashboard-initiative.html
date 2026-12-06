@@ -92,6 +92,8 @@
       <a href="inscriptions-admin.html" id="sb-inscriptions-evt" data-aide="formulaires_inscription">📝 Fiche d'inscription</a>
       <a href="business-plan.html" data-aide="business_plans">📋 Business Plans</a>
       <a href="#adhesions-init" data-section="adhesions-init" data-aide="cotisations_adhesions">🎫 Cotisations &amp; Adhésions</a>
+      <!-- Nouveau bouton d'accès direct (2026-12-06, demande explicite : « fais-en un module à part entière », « crée un nouveau bouton qui permet d'y aller directement », sans fermer l'ancienne route par l'onglet « Membres affiliés » ci-dessus) — mène directement à gestion-adherents.html (déjà la page que ce dernier affiche en iframe), en dehors du cockpit Cotisations & Adhésions. -->
+      <a href="gestion-adherents.html" data-aide="cotisations_adhesions">👥 Gestion membres</a>
       <a href="#votes-init" data-section="votes-init" data-aide="votes_securises">🗳️ Votes sécurisés</a>
       <a href="#tracker" data-section="tracker" id="lien-tracker">⚽ Maracana Tracker</a>
       <!-- Module unique « Accréditations » (2026-11-02, demande explicite) : « Influenceur Diaspo'Actif » et « Formateur » sont À L'INTÉRIEUR de ce module. VERT tant qu'aucune accréditation n'est accordée, DORÉ ensuite. Phase de test : visible du seul compte officiel (drapeau accred_simple de /api/auth/me). -->
@@ -11900,10 +11902,15 @@ async function initExpansionModules() {
   window.__expansionActifs = actifs;
 
   EXPANSION_MODULES_TOUS.forEach(slug => {
-    const link = document.querySelector(`.sidebar a[data-aide="${slug}"]`);
-    if (!link) return;
-    if (!listeExpansion.includes(slug)) { link.style.display = ''; return; }
-    link.style.display = actifs.includes(slug) ? '' : 'none';
+    /* querySelectorAll (pas querySelector) : « Gestion membres » partage data-aide="cotisations_adhesions"
+       avec « Cotisations & Adhésions » (2026-12-06, raccourci direct vers le même module) — les deux liens
+       doivent suivre la même activation Expansion, pas seulement le premier trouvé dans le DOM. */
+    const liens = document.querySelectorAll(`.sidebar a[data-aide="${slug}"]`);
+    if (!liens.length) return;
+    liens.forEach(link => {
+      if (!listeExpansion.includes(slug)) { link.style.display = ''; return; }
+      link.style.display = actifs.includes(slug) ? '' : 'none';
+    });
   });
 
   if (document.getElementById('expansion-catalogue-content')) renderExpansionCatalogue();
@@ -12338,10 +12345,12 @@ async function initPremiumGates() {
   const SIDEBAR_PREMIUM_LINKS_PAR_TYPE = {
     Association: [
       { href: '#adhesions-init', context: 'adhesions', intercept: true },
+      { href: 'gestion-adherents.html', context: 'adhesions', intercept: true },
       { href: '#votes-init', context: 'votes', intercept: true },
     ],
     ONG: [
       { href: '#adhesions-init', context: 'adhesions', intercept: true },
+      { href: 'gestion-adherents.html', context: 'adhesions', intercept: true },
       { href: '#votes-init', context: 'votes', intercept: true },
     ],
     Entreprise: [
@@ -12353,6 +12362,7 @@ async function initPremiumGates() {
        rien à faire de ce côté, seule cette liste avait besoin d'une entrée. */
     Fondation: [
       { href: '#adhesions-init', context: 'adhesions', intercept: true },
+      { href: 'gestion-adherents.html', context: 'adhesions', intercept: true },
       { href: '#votes-init', context: 'votes', intercept: true },
     ],
     /* Média = mêmes droits qu'Entreprise (2026-09-29, demande explicite) — l'exception
@@ -12415,7 +12425,7 @@ async function initPremiumGates() {
   if (typePourPremium
       && !SIDEBAR_PREMIUM_LINKS_PAR_TYPE[typePourPremium]?.some(l => l.href === '#adhesions-init')
       && !(EXPANSION_MODULES_PAR_TYPE[typePourPremium] || []).includes('cotisations_adhesions')) {
-    ['#adhesions-init', '#votes-init'].forEach(href => {
+    ['#adhesions-init', 'gestion-adherents.html', '#votes-init'].forEach(href => {
       const link = document.querySelector(`.sidebar a[href="${href}"]`);
       if (link) link.style.display = 'none';
     });
