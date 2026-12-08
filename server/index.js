@@ -56087,6 +56087,9 @@ if (require.main === module) {
   const server = http.createServer(handleRequest);
   server.listen(PORT, () => {
     console.log(`Diaspo'Actif — serveur démarré sur http://localhost:${PORT}`);
+    /* Reprise de l'historique des paiements dans le registre universel (server/ledger-historique.js) :
+       idempotente (marqueur dans parametres_plateforme), jamais bloquante. En production Vercel, c'est api/index.js qui la lance. */
+    setTimeout(() => { require("./ledger-historique").rattraperHistorique(db).catch(() => {}); }, 5000);
   });
 }
 

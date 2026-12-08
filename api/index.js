@@ -69,6 +69,16 @@ if (IS_PG) {
      valeur de initPromise et la promesse finirait par s'attendre elle-même. */
   const initialisation = initPromise;
   initPromise = lancerInit(() => initialisation);
+
+  /* Reprise de l'historique des paiements dans le registre universel (wallet_ledger), 2026-12-08.
+     Lancée APRÈS l'initialisation du schéma (les colonnes du registre doivent exister), en arrière-plan :
+     aucune requête n'attend cette reprise, et elle ne peut jamais faire échouer le service (tout est attrapé).
+     Idempotente : le marqueur n'est écrit qu'une fois la reprise terminée ; si la fonction est gelée avant
+     la fin, la prochaine instance reprend sans doublon. */
+  initPromise.then(() => {
+    if (initErreur) return;
+    return require("../server/ledger-historique").rattraperHistorique(require("../server/db"));
+  }).catch((e) => console.error("[ledger-historique] non lancée :", e && e.message));
 }
 
 module.exports = async function(req, res) {
