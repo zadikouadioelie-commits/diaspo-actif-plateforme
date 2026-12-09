@@ -140,7 +140,8 @@ const MODULES = [
 ];
 
 /* Fichiers qui ne sont pas du travail livrable (jamais rangés, jamais exportés). */
-const IGNORER = [/^node_modules\//, /^\.git\//, /(^|\/)\.DS_Store$/, /\.db(-wal|-shm|-journal)?$/];
+/* `_debug*` / `_tmp*` : scripts jetables de dépannage (souvent avec des clés en dur) — jamais à remettre à l'informaticien. */
+const IGNORER = [/^node_modules\//, /^\.git\//, /(^|\/)\.DS_Store$/, /\.db(-wal|-shm|-journal)?$/, /^_(debug|tmp)[^/]*$/];
 
 /* Modules testés EN PREMIER (leurs fichiers ressemblent à ceux d'autres modules : tout `m-…` est l'appli téléphone, tout film est dans les médias…). */
 const PRIORITAIRES = ["24-outils-de-conception-claude", "19-version-telephone", "21-medias-films-tutoriels"];
