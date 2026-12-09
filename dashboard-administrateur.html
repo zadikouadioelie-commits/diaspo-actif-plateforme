@@ -1500,65 +1500,148 @@
       </div>
 
       <section id="section-finances" style="display:none;">
-        <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap;">
           <div style="flex:1;">
             <h2 style="margin:0;">💰 Finances & Revenus</h2>
-            <p style="margin:4px 0 0;color:var(--muted);font-size:13px;">Simulation — aucun paiement réel</p>
+            <p id="fin-periode-label" style="margin:4px 0 0;color:var(--muted);font-size:13px;">Mois en cours</p>
           </div>
-          <span style="background:#fef3c7;color:#92400e;padding:4px 14px;border-radius:20px;font-size:12px;font-weight:700;">🧪 Mode simulation</span>
         </div>
-        <!-- KPI finances -->
+
+        <!-- 1. Indicateurs clés -->
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px;">
-          <div class="card stat-card" style="border-left:4px solid #059669;">
-            <div id="fin-mrr" style="font-size:22px;font-weight:800;color:#059669;">—</div>
-            <div class="stat-label">MRR (€)</div>
+          <div class="card stat-card" style="border-left:4px solid #059669;"><div id="fin-ca-total" style="font-size:20px;font-weight:800;color:#059669;">—</div><div class="stat-label">CA total (période)</div></div>
+          <div class="card stat-card" style="border-left:4px solid #10B981;"><div id="fin-revenus-mois" style="font-size:20px;font-weight:800;color:#10B981;">—</div><div class="stat-label">Revenus du mois</div></div>
+          <div class="card stat-card" style="border-left:4px solid #0891B2;"><div id="fin-mrr" style="font-size:20px;font-weight:800;color:#0891B2;">—</div><div class="stat-label">MRR</div></div>
+          <div class="card stat-card" style="border-left:4px solid #0E7490;"><div id="fin-arr" style="font-size:20px;font-weight:800;color:#0E7490;">—</div><div class="stat-label">ARR estimé</div></div>
+          <div class="card stat-card" style="border-left:4px solid #DC2626;"><div id="fin-depenses" style="font-size:20px;font-weight:800;color:#DC2626;">—</div><div class="stat-label">Dépenses (sorties connues)</div></div>
+          <div class="card stat-card" style="border-left:4px solid #1B3A6B;"><div id="fin-resultat-net" style="font-size:20px;font-weight:800;color:#1B3A6B;">—</div><div class="stat-label">Résultat net</div></div>
+          <div class="card stat-card" style="border-left:4px solid #6366F1;"><div id="fin-abonnes" style="font-size:20px;font-weight:800;color:#6366F1;">—</div><div class="stat-label">Abonnés payants</div></div>
+          <div class="card stat-card" style="border-left:4px solid #8B5CF6;"><div id="fin-renouv-attente" style="font-size:20px;font-weight:800;color:#8B5CF6;">—</div><div class="stat-label">Renouvellements ≤30j</div></div>
+          <div class="card stat-card" style="border-left:4px solid #E87C3E;"><div id="fin-conv" style="font-size:20px;font-weight:800;color:#E87C3E;">—</div><div class="stat-label">Taux de conversion</div></div>
+          <div class="card stat-card" style="border-left:4px solid #991B1B;"><div id="fin-impayes" style="font-size:20px;font-weight:800;color:#991B1B;">—</div><div class="stat-label">Impayés</div></div>
+        </div>
+
+        <!-- Alertes -->
+        <div class="card" style="margin-bottom:20px;">
+          <h3 style="margin:0 0 10px;font-size:14px;">🔔 Alertes</h3>
+          <div id="fin-alertes-list"><div style="color:var(--muted);font-size:13px;">Chargement…</div></div>
+        </div>
+
+        <!-- 2. Analyse financière -->
+        <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:20px;">
+          <div class="card">
+            <h3 style="margin:0 0 16px;font-size:14px;">📈 Évolution revenus / dépenses — 12 mois</h3>
+            <canvas id="chart-revenus" height="130"></canvas>
+            <div style="display:flex;gap:16px;margin-top:8px;font-size:12px;color:var(--muted);">
+              <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#059669;margin-right:4px;"></span>Revenus</span>
+              <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#DC2626;margin-right:4px;"></span>Dépenses</span>
+            </div>
           </div>
-          <div class="card stat-card" style="border-left:4px solid #0891B2;">
-            <div id="fin-arr" style="font-size:22px;font-weight:800;color:#0891B2;">—</div>
-            <div class="stat-label">ARR estimé (€)</div>
-          </div>
-          <div class="card stat-card" style="border-left:4px solid #E87C3E;">
-            <div id="fin-conv" style="font-size:22px;font-weight:800;color:#E87C3E;">—</div>
-            <div class="stat-label">Taux conversion</div>
-          </div>
-          <div class="card stat-card" style="border-left:4px solid #1B3A6B;">
-            <div id="fin-abonnes" style="font-size:22px;font-weight:800;color:#1B3A6B;">—</div>
-            <div class="stat-label">Abonnés actifs</div>
-          </div>
-          <div class="card stat-card" style="border-left:4px solid #8B5CF6;">
-            <div id="fin-vente-jour" style="font-size:22px;font-weight:800;color:#8B5CF6;">—</div>
-            <div class="stat-label">Ventes aujourd'hui</div>
+          <div class="card">
+            <h3 style="margin:0 0 10px;font-size:14px;">📊 Comparaison mois précédent</h3>
+            <div id="fin-comparaison"></div>
+            <h3 style="margin:16px 0 8px;font-size:13px;">🔮 Prévision (estimation)</h3>
+            <div id="fin-previsions" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;"></div>
           </div>
         </div>
-        <!-- Revenus par source -->
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:20px;">
+          <div class="card"><h3 style="margin:0 0 14px;font-size:14px;">💳 Revenus par module</h3><div id="fin-par-module"></div></div>
+          <div class="card"><h3 style="margin:0 0 14px;font-size:14px;">🏷️ Par type d'abonnement</h3><div id="fin-par-abonnement"></div></div>
+          <div class="card"><h3 style="margin:0 0 14px;font-size:14px;">💰 Par moyen de paiement</h3><div id="fin-par-moyen"></div></div>
+        </div>
+
+        <!-- 3. Activité commerciale -->
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">
           <div class="card">
-            <h3 style="margin:0 0 14px;font-size:14px;">💳 Revenus par source (30j)</h3>
-            <div id="fin-par-source"></div>
+            <h3 style="margin:0 0 12px;font-size:14px;">🏅 Top 10 clients</h3>
+            <div id="fin-top-clients"></div>
           </div>
+          <div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:16px;">
+              <div class="card stat-card"><div id="fin-nouveaux" style="font-size:18px;font-weight:800;color:#059669;">—</div><div class="stat-label">Nouveaux abonnés</div></div>
+              <div class="card stat-card"><div id="fin-resilies" style="font-size:18px;font-weight:800;color:#DC2626;">—</div><div class="stat-label">Résiliés</div></div>
+              <div class="card stat-card"><div id="fin-taux-renouv" style="font-size:18px;font-weight:800;color:#1B3A6B;">—</div><div class="stat-label">Taux renouv. (est.)</div></div>
+            </div>
+            <div class="card" style="margin-bottom:16px;">
+              <h3 style="margin:0 0 8px;font-size:13px;">🛒 Paniers abandonnés (estimation)</h3>
+              <div id="fin-paniers-abandonnes" style="font-size:13px;color:var(--muted);">—</div>
+            </div>
+            <div class="card">
+              <h3 style="margin:0 0 10px;font-size:13px;">🎟️ Codes promo utilisés</h3>
+              <div id="fin-codes-promo"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Contrôle administratif -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">
           <div class="card">
             <h3 style="margin:0 0 14px;font-size:14px;">📊 Statut des paiements</h3>
             <div id="fin-statuts"></div>
+            <a href="#section-ventes" onclick="event.preventDefault();document.querySelector('.sidebar a[data-section=ventes]')?.click();" style="display:inline-block;margin-top:10px;font-size:12.5px;color:#1B3A6B;font-weight:600;">→ Voir l'historique complet (Ventes & Transactions)</a>
+          </div>
+          <div class="card">
+            <h3 style="margin:0 0 12px;font-size:14px;">🧾 Factures, remboursements & commissions</h3>
+            <div id="fin-controle"></div>
           </div>
         </div>
-        <!-- Tendance + top clients -->
-        <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:20px;">
-          <div class="card">
-            <h3 style="margin:0 0 16px;font-size:14px;">📈 Évolution des revenus — 30 jours</h3>
-            <canvas id="chart-revenus" height="120"></canvas>
+
+        <!-- 5. Paramètres de pilotage -->
+        <div class="card" style="margin-bottom:20px;">
+          <h3 style="margin:0 0 14px;font-size:14px;">⚙️ Filtres & export</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">
+            <select id="fin-filtre-annee" onchange="finFiltrer()" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;"><option value="">Toutes les années</option></select>
+            <select id="fin-filtre-mois" onchange="finFiltrer()" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;"><option value="">Tous les mois</option></select>
+            <input type="date" id="fin-filtre-debut" onchange="finFiltrer()" style="padding:5px 8px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;">
+            <input type="date" id="fin-filtre-fin" onchange="finFiltrer()" style="padding:5px 8px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;">
+            <select id="fin-filtre-module" onchange="finFiltrer()" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;">
+              <option value="">Tous les modules</option>
+              <option value="boutique">Boutique</option><option value="billetterie">Billetterie</option><option value="inscription">Inscription</option>
+              <option value="formation_commande">Formation</option><option value="adhesion">Cotisation</option><option value="accreditation">Abonnement</option>
+              <option value="cagnotte">Cagnotte</option><option value="kofi">Koffi</option>
+            </select>
+            <select id="fin-filtre-type-compte" onchange="finFiltrer()" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;">
+              <option value="">Tous les comptes</option><option value="utilisateur">Utilisateur</option><option value="initiative">Initiative</option><option value="collectivite">Collectivité</option>
+            </select>
+            <button class="btn btn-outline" style="font-size:12.5px;" onclick="finToggleDevise()"><span id="fin-devise-label">EUR</span> ⇄ FCFA</button>
+            <button class="btn btn-outline" style="font-size:13px;border-color:#059669;color:#059669;margin-left:auto;" onclick="window.open('/api/admin/finances/export?'+finQueryString()+'&format=excel','_blank')">⬇️ Excel</button>
+            <button class="btn btn-outline" style="font-size:13px;border-color:#991B1B;color:#991B1B;" onclick="window.open('/api/admin/finances/export?'+finQueryString()+'&format=pdf','_blank')">⬇️ PDF</button>
+            <button class="btn btn-outline" style="font-size:13px;" onclick="window.open('/api/admin/finances/export?'+finQueryString(),'_blank')">⬇️ CSV</button>
           </div>
-          <div class="card">
-            <h3 style="margin:0 0 12px;font-size:14px;">🏅 Top clients</h3>
-            <div id="fin-top-clients"></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+            <div>
+              <h3 style="margin:0 0 10px;font-size:13px;">🎯 Objectif mensuel</h3>
+              <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+                <input type="number" id="fin-obj-mensuel-input" placeholder="Montant cible (€)" style="flex:1;padding:6px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;">
+                <button class="btn btn-outline" style="font-size:12.5px;" onclick="finDefinirObjectif('mensuel')">Valider</button>
+              </div>
+              <div id="fin-obj-mensuel-progres"></div>
+            </div>
+            <div>
+              <h3 style="margin:0 0 10px;font-size:13px;">🎯 Objectif annuel</h3>
+              <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+                <input type="number" id="fin-obj-annuel-input" placeholder="Montant cible (€)" style="flex:1;padding:6px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;">
+                <button class="btn btn-outline" style="font-size:12.5px;" onclick="finDefinirObjectif('annuel')">Valider</button>
+              </div>
+              <div id="fin-obj-annuel-progres"></div>
+            </div>
           </div>
         </div>
       </section>
 
       <!-- VENTES & TRANSACTIONS -->
       <section id="section-ventes" style="display:none;">
-        <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
           <div><h2 style="margin:0;">🛒 Ventes & Transactions</h2>
-            <p style="margin:4px 0 0;color:var(--muted);font-size:13px;">Historique de toutes les transactions</p>
+            <p style="margin:4px 0 0;color:var(--muted);font-size:13px;">Historique de toutes les transactions (registre universel — succès et échecs, tous modules)</p>
+          </div>
+          <div style="display:flex;gap:8px;margin-left:auto;">
+            <select id="tx-filtre-annee" onchange="txFiltrer()" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;">
+              <option value="">Toutes les années</option>
+            </select>
+            <select id="tx-filtre-mois" onchange="txFiltrer()" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;">
+              <option value="">Tous les mois</option>
+            </select>
           </div>
         </div>
         <div class="card" style="padding:0;overflow:hidden;">
@@ -1566,6 +1649,7 @@
             <thead><tr style="background:var(--surface);border-bottom:2px solid var(--border);">
               <th style="padding:12px 16px;text-align:left;">Référence</th>
               <th style="padding:12px 8px;text-align:left;">Utilisateur</th>
+              <th style="padding:12px 8px;text-align:left;">E-mail</th>
               <th style="padding:12px 8px;text-align:center;">Type</th>
               <th style="padding:12px 8px;text-align:right;">Montant</th>
               <th style="padding:12px 8px;text-align:center;">Statut</th>
@@ -1573,6 +1657,13 @@
             </tr></thead>
             <tbody id="tx-table"></tbody>
           </table>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;font-size:12.5px;color:var(--muted);">
+            <span id="tx-total">—</span>
+            <div style="display:flex;gap:8px;">
+              <button class="btn-sm" onclick="txPage(-1)" style="padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:#fff;cursor:pointer;">← Précédent</button>
+              <button class="btn-sm" onclick="txPage(1)" style="padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:#fff;cursor:pointer;">Suivant →</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -11737,66 +11828,246 @@ async function submitAccordDirect(){
   window.orGeler = orGeler;
   window.orDegeler = orDegeler;
 
-  async function loadFinances() {
-    const r = await api("GET", "/admin/finances").catch(() => ({}));
-    document.getElementById("fin-mrr").textContent       = (r.mrr||0).toFixed(2) + " €";
-    document.getElementById("fin-arr").textContent       = (r.arr||0).toFixed(2) + " €";
-    document.getElementById("fin-conv").textContent      = (r.taux_conversion||"0") + " %";
-    document.getElementById("fin-abonnes").textContent   = r.abonnes_actifs ?? "—";
-    document.getElementById("fin-vente-jour").textContent = (r.vente_jour?.total||0).toFixed(2) + " €";
+  /* ── Tableau de bord Finances (pivot 2026-12-08 sur wallet_ledger, lecture de données réelles) ── */
+  let FIN_DEVISE = 'EUR';
+  const FIN_MODULE_LABEL = { boutique:'Boutique', billetterie:'Billetterie', inscription:'Inscription',
+    formation_commande:'Formation', formation_inscription:'Formation', adhesion:'Cotisation',
+    accreditation:'Abonnement', cagnotte:'Cagnotte', kofi:'Koffi' };
 
-    const TYPE_LABEL = { abonnement:"Abonnements", publicite:"Publicités", boost:"Boosts", remboursement:"Remboursements",
-      adhesion:"Cotisations", formation:"Formations", credits_koffi:"Crédits Koffi",
-      commande_boutique:"Boutique", billet_evenement:"Billetterie", inscription_evenement:"Inscriptions" };
-    const srcEl = document.getElementById("fin-par-source");
-    if (srcEl) {
-      const maxSrc = Math.max(...(r.par_source||[]).map(s => s.total), 1);
-      srcEl.innerHTML = (r.par_source||[]).map(s => `
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:9px;">
-          <div style="width:90px;font-size:12px;color:var(--muted);">${TYPE_LABEL[s.type]||s.type}</div>
-          <div style="flex:1;height:14px;background:var(--surface);border-radius:7px;overflow:hidden;">
-            <div style="height:100%;width:${(s.total/maxSrc*100).toFixed(1)}%;background:#059669;border-radius:7px;"></div>
-          </div>
-          <div style="font-weight:700;font-size:12px;">${s.total.toFixed(0)} €</div>
-          <div style="font-size:11px;color:var(--muted);">${s.nb_reussis} ✓</div>
-        </div>`).join("") || "<div class='notice'>Aucune donnée.</div>";
+  function finInitFiltres() {
+    const selAnnee = document.getElementById("fin-filtre-annee");
+    if (selAnnee && selAnnee.options.length <= 1) {
+      const annee = new Date().getFullYear();
+      for (let i = 0; i < 5; i++) selAnnee.insertAdjacentHTML("beforeend", `<option value="${annee-i}">${annee-i}</option>`);
     }
+    const selMois = document.getElementById("fin-filtre-mois");
+    if (selMois && selMois.options.length <= 1) {
+      ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"].forEach((m,i) =>
+        selMois.insertAdjacentHTML("beforeend", `<option value="${String(i+1).padStart(2,"0")}">${m}</option>`));
+    }
+  }
+  function finQueryString() {
+    const p = new URLSearchParams();
+    const annee = document.getElementById("fin-filtre-annee")?.value;
+    const mois = document.getElementById("fin-filtre-mois")?.value;
+    const debut = document.getElementById("fin-filtre-debut")?.value;
+    const fin = document.getElementById("fin-filtre-fin")?.value;
+    const mod = document.getElementById("fin-filtre-module")?.value;
+    const type = document.getElementById("fin-filtre-type-compte")?.value;
+    if (annee) p.set("annee", annee);
+    if (mois) p.set("mois", mois);
+    if (debut) p.set("date_debut", debut);
+    if (fin) p.set("date_fin", fin);
+    if (mod) p.set("module", mod);
+    if (type) p.set("type_compte", type);
+    p.set("devise", FIN_DEVISE);
+    return p.toString();
+  }
+  function finFiltrer() { loadFinances(); }
+  function finToggleDevise() {
+    FIN_DEVISE = FIN_DEVISE === 'EUR' ? 'FCFA' : 'EUR';
+    document.getElementById("fin-devise-label").textContent = FIN_DEVISE;
+    loadFinances();
+  }
 
-    const STAT_STYLE = { reussi:"#d1fae5:#065f46", echoue:"#fee2e2:#991b1b", rembourse:"#fef3c7:#92400e", en_attente:"#e0e7ff:#3730a3" };
+  function drawSparklineDual(canvasId, points) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const dpr = window.devicePixelRatio || 1;
+    const W = canvas.offsetWidth || 400, H = 130;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    canvas.style.width = W + "px"; canvas.style.height = H + "px";
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, W, H);
+    const max = Math.max(...points.map(p => Math.max(p.revenus, p.depenses)), 1);
+    const step = W / Math.max(points.length - 1, 1);
+    const toY = v => H - 18 - (v / max) * (H - 32);
+    const drawLine = (key, color) => {
+      ctx.beginPath();
+      points.forEach((p, i) => { const x = i * step, y = toY(p[key]); i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); });
+      ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.lineJoin = "round"; ctx.stroke();
+      points.forEach((p, i) => { const x = i * step, y = toY(p[key]);
+        ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI*2); ctx.fillStyle = color; ctx.fill(); });
+    };
+    drawLine('depenses', '#DC2626');
+    drawLine('revenus', '#059669');
+    const labelStep = Math.max(1, Math.floor(points.length / 8));
+    points.forEach((p, i) => {
+      if (i % labelStep === 0 || i === points.length - 1) {
+        ctx.fillStyle = "#6b7280"; ctx.font = "10px system-ui"; ctx.textAlign = "center";
+        ctx.fillText(p.mois.slice(5), i * step, H - 2);
+      }
+    });
+  }
+
+  async function finChargerObjectifs() {
+    const r = await api("GET", "/admin/finances/objectifs").catch(() => ({}));
+    const render = (obj, elId) => {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      if (!obj) { el.innerHTML = "<div class='notice' style='font-size:12px;'>Aucun objectif fixé.</div>"; return; }
+      const pct = Math.min(100, obj.pourcentage || 0);
+      el.innerHTML = `<div style="font-size:12px;color:var(--muted);margin-bottom:4px;">${(obj.progres||0).toFixed(0)} € / ${obj.montant_cible} € (${obj.pourcentage}%)</div>
+        <div style="height:10px;background:var(--surface);border-radius:6px;overflow:hidden;">
+          <div style="height:100%;width:${pct}%;background:${pct>=100?'#059669':'#1B3A6B'};border-radius:6px;"></div>
+        </div>`;
+    };
+    render(r.mensuel, "fin-obj-mensuel-progres");
+    render(r.annuel, "fin-obj-annuel-progres");
+  }
+  async function finDefinirObjectif(type) {
+    const input = document.getElementById(type === 'mensuel' ? 'fin-obj-mensuel-input' : 'fin-obj-annuel-input');
+    const montant = Number(input?.value);
+    if (!montant || montant <= 0) return alert("Indiquez un montant cible valide.");
+    const annee = new Date().getFullYear();
+    const mois = new Date().getMonth() + 1;
+    await api("PUT", "/admin/finances/objectifs", { type, annee, mois, montant_cible: montant }).catch(e => alert("Erreur : " + (e.message||"inconnue")));
+    input.value = "";
+    finChargerObjectifs();
+  }
+  window.finFiltrer = finFiltrer; window.finToggleDevise = finToggleDevise;
+  window.finQueryString = finQueryString; window.finDefinirObjectif = finDefinirObjectif;
+
+  async function loadFinances() {
+    finInitFiltres();
+    const r = await api("GET", "/admin/finances?" + finQueryString()).catch(() => null);
+    if (!r) return;
+    const dev = r.devise === 'FCFA' ? 'FCFA' : '€';
+    const m = (n) => (n||0).toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + " " + dev;
+    const i = r.indicateurs || {};
+
+    document.getElementById("fin-periode-label").textContent = r.periode?.date_debut || r.periode?.date_fin
+      ? `Période : ${r.periode.date_debut||'…'} → ${r.periode.date_fin||'…'}`
+      : r.periode?.annee ? `${r.periode.mois ? 'Mois ' + r.periode.mois + '/' : ''}${r.periode.annee}` : "Mois en cours";
+    document.getElementById("fin-ca-total").textContent = m(i.ca_total);
+    document.getElementById("fin-revenus-mois").textContent = m(i.revenus_mois);
+    document.getElementById("fin-mrr").textContent = m(i.mrr);
+    document.getElementById("fin-arr").textContent = m(i.arr);
+    document.getElementById("fin-depenses").textContent = m(i.depenses_total);
+    document.getElementById("fin-resultat-net").textContent = m(i.resultat_net);
+    document.getElementById("fin-abonnes").textContent = i.abonnes_actifs ?? "—";
+    document.getElementById("fin-renouv-attente").textContent = i.en_attente_renouvellement ?? "—";
+    document.getElementById("fin-conv").textContent = (i.taux_conversion||"0") + " %";
+    document.getElementById("fin-impayes").textContent = i.impayes ?? "—";
+
+    // Alertes (style ambré, même pattern que ds-alertes-list)
+    const alEl = document.getElementById("fin-alertes-list");
+    if (alEl) alEl.innerHTML = (r.alertes||[]).map(a => `
+      <div style="display:flex;gap:10px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 12px;margin-bottom:8px;">
+        <span style="font-size:20px;flex-shrink:0;">${a.icone}</span>
+        <div style="font-size:13px;line-height:1.5;">${esc(a.texte)}</div>
+      </div>`).join("") || "<div style='color:var(--muted);font-size:13px;'>Aucune alerte détectée. 🟢</div>";
+
+    // Évolution 12 mois (double courbe)
+    if (r.evolution_12_mois?.length) drawSparklineDual("chart-revenus", r.evolution_12_mois);
+
+    // Comparaison mois précédent
+    const cmp = r.comparaison_mois || {};
+    const cmpEl = document.getElementById("fin-comparaison");
+    if (cmpEl) {
+      const pos = (cmp.delta||0) >= 0;
+      cmpEl.innerHTML = `<div style="font-size:22px;font-weight:800;color:${pos?'#059669':'#DC2626'};">${pos?'▲':'▼'} ${cmp.delta_pct!=null ? Math.abs(cmp.delta_pct)+' %' : '—'}</div>
+        <div style="font-size:12px;color:var(--muted);">Ce mois : ${m(cmp.ce_mois)} · Mois précédent : ${m(cmp.mois_precedent)}</div>`;
+    }
+    // Prévisions
+    const prevEl = document.getElementById("fin-previsions");
+    if (prevEl) prevEl.innerHTML = [3,6,12].map(n => `
+      <div class="card stat-card" style="padding:10px;"><div style="font-size:15px;font-weight:800;color:#8B5CF6;">${m(r.previsions?.['mois_'+n])}</div><div class="stat-label">+${n} mois</div></div>
+    `).join("");
+
+    // Répartitions (barres horizontales — même style que par_source précédemment)
+    const barres = (elId, rows, labelFn, totalKey) => {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      const max = Math.max(...rows.map(x => x[totalKey]), 1);
+      el.innerHTML = rows.map(x => `
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:9px;">
+          <div style="width:100px;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(labelFn(x))}</div>
+          <div style="flex:1;height:14px;background:var(--surface);border-radius:7px;overflow:hidden;">
+            <div style="height:100%;width:${(x[totalKey]/max*100).toFixed(1)}%;background:#059669;border-radius:7px;"></div>
+          </div>
+          <div style="font-weight:700;font-size:12px;white-space:nowrap;">${m(x[totalKey])}</div>
+        </div>`).join("") || "<div class='notice'>Aucune donnée.</div>";
+    };
+    barres("fin-par-module", r.par_module||[], x => FIN_MODULE_LABEL[x.module]||x.module, 'total');
+    barres("fin-par-abonnement", r.par_type_abonnement||[], x => x.type||'—', 'total');
+    barres("fin-par-moyen", r.par_moyen_paiement||[], x => x.moyen, 'total');
+
+    // Top 10 clients
+    const tcEl = document.getElementById("fin-top-clients");
+    if (tcEl) tcEl.innerHTML = (r.top_clients||[]).map((c,idx) => `
+      <div style="display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);">
+        <span style="font-size:13px;width:20px;color:var(--muted);">${idx+1}.</span>
+        <div style="flex:1;"><div style="font-weight:700;font-size:13px;">${esc(c.nom)}</div>
+          <div style="font-size:11px;color:var(--muted);">${c.pays||""} · ${c.nb_achats} achat${c.nb_achats>1?"s":""}</div></div>
+        <div style="font-weight:700;font-size:13px;color:#059669;">${m(c.total_depense)}</div>
+      </div>`).join("") || "<div class='notice'>Aucun client.</div>";
+
+    document.getElementById("fin-nouveaux").textContent = r.nouveaux_abonnes ?? "—";
+    document.getElementById("fin-resilies").textContent = r.resilies_abonnes ?? "—";
+    document.getElementById("fin-taux-renouv").textContent = (r.taux_renouvellement||"0") + " %";
+
+    const pa = r.paniers_abandonnes || {};
+    document.getElementById("fin-paniers-abandonnes").textContent = `${pa.nb||0} panier${(pa.nb||0)>1?'s':''} en attente depuis plus de 24h · ${m(pa.total)} (estimation)`;
+
+    const cpEl = document.getElementById("fin-codes-promo");
+    if (cpEl) cpEl.innerHTML = (r.codes_promo||[]).map(c => `
+      <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:12.5px;">
+        <span><strong>${esc(c.code)}</strong> <span style="color:var(--muted);">(${c.contexte})</span></span>
+        <span>${c.nb_utilisations} util.${c.reduction_estimee!=null ? ' · ' + m(c.reduction_estimee) : ''}</span>
+      </div>`).join("") || "<div class='notice'>Aucun code promo utilisé.</div>";
+
+    const STAT_STYLE = { valide:"#d1fae5:#065f46", echoue:"#fee2e2:#991b1b", rembourse:"#fef3c7:#92400e", en_attente:"#e0e7ff:#3730a3", annule:"#f3f4f6:#374151" };
     const stEl = document.getElementById("fin-statuts");
     if (stEl) stEl.innerHTML = (r.paiements_statuts||[]).map(s => {
       const [bg,col] = (STAT_STYLE[s.statut]||"#f3f4f6:#374151").split(":");
       return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);">
         <span style="background:${bg};color:${col};padding:2px 10px;border-radius:20px;font-size:12px;font-weight:700;text-transform:capitalize;">${s.statut}</span>
-        <span style="font-size:13px;font-weight:700;">${s.nb} <span style="color:var(--muted);font-weight:400;">· ${s.total.toFixed(0)} €</span></span>
+        <span style="font-size:13px;font-weight:700;">${s.nb} <span style="color:var(--muted);font-weight:400;">· ${m(s.total)}</span></span>
       </div>`;
     }).join("") || "<div class='notice'>Aucune donnée.</div>";
 
-    // Sparkline revenus 30j
-    if (r.tendance_30j?.length) {
-      const pts = [];
-      for (let d2 = 29; d2 >= 0; d2--) {
-        const dt = new Date(Date.now() - d2*86400000).toISOString().slice(0,10);
-        const found = r.tendance_30j.find(x => x.jour === dt);
-        pts.push({ jour: dt.slice(5), n: found?.revenu || 0 });
-      }
-      drawSparkline("chart-revenus", pts, "#059669", "rgba(5,150,105,.1)");
-    }
+    const ctrlEl = document.getElementById("fin-controle");
+    if (ctrlEl) ctrlEl.innerHTML = `
+      <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px;"><span>Factures émises</span><strong>${r.factures_emises||0}</strong></div>
+      <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px;"><span>Factures impayées</span><strong style="color:#991B1B;">${r.factures_impayees||0}</strong></div>
+      <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px;"><span>Remboursements</span><strong>${r.remboursements?.nb||0} · ${m(r.remboursements?.total)}</strong></div>
+      <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:13px;"><span>Commissions perçues</span><strong style="color:#059669;">${m(r.commissions?.total)}</strong></div>
+    `;
 
-    const tcEl = document.getElementById("fin-top-clients");
-    if (tcEl) tcEl.innerHTML = (r.top_clients||[]).map((c,i) => `
-      <div style="display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);">
-        <span style="font-size:14px;">${"🥇🥈🥉4️⃣5️⃣"[i]||i+1}</span>
-        <div style="flex:1;"><div style="font-weight:700;font-size:13px;">${esc(c.nom)}</div>
-          <div style="font-size:11px;color:var(--muted);">${c.pays||""} · ${c.nb_achats} achat${c.nb_achats>1?"s":""}</div></div>
-        <div style="font-weight:700;font-size:13px;color:#059669;">${(c.total_depense||0).toFixed(0)} €</div>
-      </div>`).join("") || "<div class='notice'>Aucun client.</div>";
+    finChargerObjectifs();
   }
 
-  // ══ TRANSACTIONS ═══════════════════════════════════════════
+  // ══ TRANSACTIONS (registre universel wallet_ledger — succès + échecs, tous modules) ═══════
+  let TX_ANNEE = "", TX_MOIS = "", TX_PAGE = 1, TX_LIMITE = 50;
+  function txInitFiltres() {
+    const selAnnee = document.getElementById("tx-filtre-annee");
+    if (selAnnee && selAnnee.options.length <= 1) {
+      const annee = new Date().getFullYear();
+      for (let i = 0; i < 5; i++) selAnnee.insertAdjacentHTML("beforeend", `<option value="${annee-i}">${annee-i}</option>`);
+    }
+    const selMois = document.getElementById("tx-filtre-mois");
+    if (selMois && selMois.options.length <= 1) {
+      ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"].forEach((m,i) =>
+        selMois.insertAdjacentHTML("beforeend", `<option value="${String(i+1).padStart(2,"0")}">${m}</option>`));
+    }
+  }
+  function txFiltrer() {
+    TX_ANNEE = document.getElementById("tx-filtre-annee")?.value || "";
+    TX_MOIS = document.getElementById("tx-filtre-mois")?.value || "";
+    TX_PAGE = 1;
+    loadTransactions();
+  }
+  function txPage(delta) { TX_PAGE = Math.max(1, TX_PAGE + delta); loadTransactions(); }
   async function loadTransactions() {
-    const r = await api("GET", "/admin/transactions").catch(() => ({}));
-    const STATUT_TX = { reussi:"#d1fae5:#065f46", echoue:"#fee2e2:#991b1b", rembourse:"#fef3c7:#92400e", en_attente:"#e0e7ff:#3730a3" };
+    txInitFiltres();
+    const qs = new URLSearchParams();
+    if (TX_ANNEE) qs.set("annee", TX_ANNEE);
+    if (TX_MOIS) qs.set("mois", TX_MOIS);
+    qs.set("page", TX_PAGE);
+    const r = await api("GET", `/admin/transactions?${qs.toString()}`).catch(() => ({}));
+    const STATUT_TX = { valide:"#d1fae5:#065f46", echoue:"#fee2e2:#991b1b", rembourse:"#fef3c7:#92400e", annule:"#fef3c7:#92400e", en_attente:"#e0e7ff:#3730a3" };
     const tbody = document.getElementById("tx-table");
     if (!tbody) return;
     tbody.innerHTML = (r.transactions||[]).map(t => {
@@ -11804,6 +12075,7 @@ async function submitAccordDirect(){
       return `<tr style="border-bottom:1px solid var(--border);">
         <td style="padding:10px 16px;font-family:monospace;font-size:11px;color:var(--muted);">${t.reference||"—"}</td>
         <td style="padding:8px;font-size:13px;font-weight:600;">${esc(t.user_nom||"—")}</td>
+        <td style="padding:8px;font-size:12px;color:var(--muted);">${esc(t.user_email||"—")}</td>
         <td style="padding:8px;text-align:center;font-size:12px;">${t.type||"—"}</td>
         <td style="padding:8px;text-align:right;font-weight:700;">${(t.montant||0).toFixed(2)} €</td>
         <td style="padding:8px;text-align:center;">
@@ -11812,6 +12084,8 @@ async function submitAccordDirect(){
         <td style="padding:8px;text-align:center;font-size:11px;color:var(--muted);">${(t.date_transaction||"").slice(0,16)}</td>
       </tr>`;
     }).join("") || `<tr><td colspan="7" style="padding:24px;text-align:center;color:var(--muted);">Aucune transaction.</td></tr>`;
+    const totalEl = document.getElementById("tx-total");
+    if (totalEl) totalEl.textContent = `${r.total||0} transaction(s) — page ${r.page||1}`;
   }
 
   // ══ MEMBRES ═════════════════════════════════════════════════

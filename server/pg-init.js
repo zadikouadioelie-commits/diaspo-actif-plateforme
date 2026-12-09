@@ -1393,6 +1393,11 @@ const COLONNES_MIGRATION = [
     ['adhesion_membres', 'relances_jours_json', 'TEXT'],
     ['adhesion_membres', 'relances_canal', 'TEXT'],
     ['initiatives', 'adh_manuel_defaut_json', 'TEXT'],
+    // Registre universel des transactions (succès + échecs, tous modules, avec reçu) — wallet_ledger existait déjà mais n'était jamais alimenté.
+    ['wallet_ledger', 'payeur_user_id', 'INTEGER'],
+    ['wallet_ledger', 'payeur_email', 'TEXT'],
+    ['wallet_ledger', 'numero_recu', 'TEXT'],
+    ['wallet_ledger', 'moyen_paiement', 'TEXT'],
     // Encaissement ouvert aux particuliers (2026-12-03) — miroir de l'ALTER db.js
     // (["stripe_connect_accounts", "business_type TEXT"]) : 'individual' ou 'company', NULL = compte
     // antérieur, lu comme 'company'.
@@ -1708,6 +1713,10 @@ async function migratePg(pool) {
     /* Sondages (2026-11-05) : la page propose oui_non, texte_long, echelle_5, etoiles… mais la contrainte d'origine n'acceptait que 5 types
        ('choix_unique','choix_multiple','texte_libre','echelle','classement') -> création impossible. On la retire (aucune remise). */
     { table: 'sondage_questions', constraint: 'sondage_questions_type_check', addBack: null },
+    /* Registre universel des transactions (2026-12-02) : wallet_ledger n'acceptait que 4 statuts,
+       il faut désormais pouvoir enregistrer aussi les paiements échoués/expirés. */
+    { table: 'wallet_ledger', constraint: 'wallet_ledger_statut_check',
+      addBack: "CHECK (statut IN ('en_attente','valide','rembourse','annule','echoue'))" },
   ];
   for (const { table, constraint, addBack } of checkFixes) {
     try { await pool.query(`ALTER TABLE ${table} DROP CONSTRAINT IF EXISTS ${constraint}`); } catch (e) {
@@ -1740,6 +1749,14 @@ async function migratePg(pool) {
   try {
     await pool.query(`ALTER TABLE cagnotte_contributions ALTER COLUMN user_id DROP NOT NULL`);
   } catch (e) { console.error('[pg-init migration] cagnotte_contributions.user_id nullable:', e.message); }
+
+  /* wallet_ledger.user_id — registre universel des transactions (2026-12-02) : user_id désigne le
+     vendeur/bénéficiaire, pas l'acheteur ; NULL quand le paiement est un revenu 100% plateforme
+     sans vendeur (crédits Koffi, abonnements/accréditations). NOT NULL en production sur les
+     bases créées avant ce correctif. Idempotent. */
+  try {
+    await pool.query(`ALTER TABLE wallet_ledger ALTER COLUMN user_id DROP NOT NULL`);
+  } catch (e) { console.error('[pg-init migration] wallet_ledger.user_id nullable:', e.message); }
 
   /* ── Module "Avancement de mon initiative" — catalogue de critères ──
      Le seed de db.js (seedAvancementCriteres) ne s'exécute que via node:sqlite, jamais contre

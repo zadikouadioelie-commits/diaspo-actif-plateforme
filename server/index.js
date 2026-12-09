@@ -3542,6 +3542,9 @@ async function appelerRoute(method, pathname, req, body) {
   return { status: 404, data: { error: "Route introuvable." } };
 }
 Kofi.register({ route, db, sendJSON, getCurrentUser, SEC, getPremiumStatut, getOrigin, creerNotif, checkFormationOwner, exigerPremium, appelerRoute, sondageCreer, sondageDiffusion, sondageAccesCreation, requireUtilisateurAbonne, evenementEstTermine, crConstantes: () => ({ CR_TYPES, CR_ICONES, CR_RESUME_MAX }) });
+/* Registre universel des transactions (succès + échecs, tous modules) + reçus automatiques — server/ledger.js. */
+const Ledger = require("./ledger");
+Ledger.register({ route, db, sendJSON, getCurrentUser });
 /* Envoyer un événement par e-mail (carte complète) + texte d'aperçu du lien (date, lieu) : server/partage-evenement.js. urlImagePartageEvenement est une déclaration de fonction (hissée). */
 /* Portefeuilles de sondages (2026-11-10) : ensembles de sondages avec titre et couverture, affichés comme un sondage ; fonctions d'index.js hissées (déclarations). */
 require("./sondage-portefeuilles").register({ route, db, sendJSON, getCurrentUser, sondagePeutCreer, sondageAutoCloture, nomCompteAffichage, sondageDiffusionLue });
@@ -5953,6 +5956,16 @@ async function finaliserCommandeVitrinePayee(commandeId) {
     await db.prepare(`INSERT INTO transactions (user_id,type,montant,statut,description,date_transaction) VALUES (?,'commande_boutique',?,'reussi',?,?)`)
       .run(cmd.acheteur_id, montant, 'commande_boutique', new Date().toISOString());
   } catch (e) { /* table transactions peut avoir schema différent */ }
+  /* Registre universel + reçu — couvre Stripe ET PayPal, cette fonction étant appelée par les deux
+     (aucun des deux circuits n'envoyait d'e-mail de confirmation jusqu'ici). */
+  const idtVitrine = await Ledger.identiteAcheteur(db, cmd.acheteur_id);
+  const ledgerVitrine = await Ledger.enregistrerTransaction(db, {
+    userId: init.owner_user_id, module: 'boutique', sourceId: commandeId, sourceLabel: prod?.nom || null,
+    payeurUserId: cmd.acheteur_id, payeurNom: idtVitrine.nom ? `${idtVitrine.prenom || ''} ${idtVitrine.nom}`.trim() : null, payeurEmail: idtVitrine.email,
+    montantBrut: montant, commission: platform_fee, montantNet: cmd.paiement_direct ? montant : organizer_amount, statut: 'valide',
+    moyenPaiement: cmd.provider || 'stripe',
+  });
+  if (ledgerVitrine) await Ledger.envoyerRecuPaiement(db, ledgerVitrine.id);
   /* Message adapté au mode de livraison (2026-09-30, demande explicite) — le vendeur voit
      immédiatement s'il doit préparer un retrait ou une expédition, avec l'adresse le cas échéant,
      sans avoir à rouvrir la commande. */
@@ -5967,6 +5980,24 @@ async function finaliserCommandeVitrinePayee(commandeId) {
       ? `« ${prod?.nom || ''} » vendu (x${cmd.quantite}, +${organizer_amount}€) — à préparer pour retrait sur place.`
       : `« ${prod?.nom || ''} » vendu (x${cmd.quantite}, +${organizer_amount}€) — à expédier à ${cmd.livraison_ville || ''}, ${cmd.livraison_pays || ''}.`,
     { commande_id: commandeId });
+}
+
+/* Registre universel : trace une commande boutique expirée/abandonnée AVANT qu'elle ne soit
+   marquée 'expire' (lu ici, pas après, pour garder l'identité acheteur/produit en main). */
+async function enregistrerEchecCommandeVitrine(commandeId) {
+  const cmd = await db.prepare(`SELECT * FROM commandes_vitrine WHERE id=? AND paiement_statut='en_attente'`).get(commandeId);
+  if (!cmd) return;
+  const [prod, init, idt] = await Promise.all([
+    db.prepare(`SELECT nom FROM produits_vitrine WHERE id=?`).get(cmd.produit_id),
+    db.prepare(`SELECT owner_user_id FROM initiatives WHERE id=?`).get(cmd.initiative_id),
+    Ledger.identiteAcheteur(db, cmd.acheteur_id),
+  ]);
+  await Ledger.enregistrerTransaction(db, {
+    userId: init?.owner_user_id || null, module: 'boutique', sourceId: commandeId, sourceLabel: prod?.nom || null,
+    payeurUserId: cmd.acheteur_id, payeurNom: idt.nom ? `${idt.prenom || ''} ${idt.nom}`.trim() : null, payeurEmail: idt.email,
+    montantBrut: Number(cmd.montant_total) || 0, montantNet: Number(cmd.montant_total) || 0, statut: 'echoue',
+    moyenPaiement: cmd.provider || 'stripe',
+  });
 }
 
 /* POST /api/produits/:id/commander — visiteur connecté.
@@ -6502,6 +6533,33 @@ route("GET", "/api/mes-commandes-boutique", async (req, res) => {
     return { ...enrichirSuiviCommande(rest), photo: photos[0] || null };
   });
   sendJSON(res, 200, { ok: true, commandes });
+});
+
+/* GET /api/mes-achats — historique universel, immuable et automatique de TOUS les achats de
+   l'acheteur connecté (billets, boutique, formations, adhésions, abonnements, Koffi, cagnottes),
+   lu directement dans wallet_ledger (jamais purgée, jamais modifiable) — onglet « Achats effectués
+   sur Diaspo'Actif » du panier. user_id=NULL (Koffi, abonnements) = revenu 100% plateforme,
+   affiché comme "Diaspo'Actif" (aucun vendeur tiers). */
+route("GET", "/api/mes-achats", async (req, res, params, body, query) => {
+  const user = await getCurrentUser(req);
+  if (!user) return sendJSON(res, 401, { error: "Connexion requise." });
+  const page = Math.max(1, parseInt(query?.page) || 1);
+  const limite = 30;
+  const offset = (page - 1) * limite;
+  const total = (await db.prepare(`SELECT COUNT(*) AS n FROM wallet_ledger WHERE payeur_user_id=?`).get(user.id))?.n || 0;
+  const rows = await db.prepare(`
+    SELECT wl.id, wl.created_at, wl.module, wl.source_label, wl.moyen_paiement,
+           wl.montant_brut, wl.devise, wl.statut, wl.numero_recu, u.nom AS vendeur_nom
+    FROM wallet_ledger wl LEFT JOIN users u ON u.id = wl.user_id
+    WHERE wl.payeur_user_id = ?
+    ORDER BY wl.created_at DESC LIMIT ? OFFSET ?
+  `).all(user.id, limite, offset);
+  const achats = rows.map(r => ({
+    ...r,
+    vendeur_nom: r.vendeur_nom || "Diaspo'Actif",
+    lien_recu: r.statut === 'valide' ? `/api/ledger/${r.id}/recu` : null,
+  }));
+  sendJSON(res, 200, { achats, total, page, limite });
 });
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -21899,11 +21957,29 @@ async function handleStripeWebhook(req, res) {
         } catch(e) { /* table transactions peut avoir schema différent */ }
         creerNotif(ticket.user_id, "billet_paye", "Billet payé ✅", `Votre billet pour « ${ev.titre} » est confirmé.`, { event_id: ev.id });
         if (ev.organisateur_id) creerNotif(ev.organisateur_id, "billet_vendu", "Nouveau billet vendu 🎟️", `Un billet vient d'être vendu pour « ${ev.titre} » (+${organizer_amount}€).`, { event_id: ev.id });
+        /* Registre universel + reçu (ce circuit n'envoyait encore aucun e-mail de confirmation). */
+        const idtBillet = await Ledger.identiteAcheteur(db, ticket.user_id);
+        const ledgerBillet = await Ledger.enregistrerTransaction(db, {
+          userId: ev.organisateur_id, module: 'billetterie', sourceId: ticket.id, sourceLabel: ev.titre,
+          payeurUserId: ticket.user_id, payeurNom: idtBillet.nom ? `${idtBillet.prenom || ''} ${idtBillet.nom}`.trim() : null, payeurEmail: idtBillet.email,
+          montantBrut: ticket.prix_paye, commission: platform_fee, montantNet: organizer_amount, statut: 'valide',
+        });
+        if (ledgerBillet) await Ledger.envoyerRecuPaiement(db, ledgerBillet.id);
       }
     } else if (event.type === "checkout.session.expired" && event.data.object.metadata?.diaspoactif_ticket_id) {
       const session = event.data.object;
       const ticketId = Number(session.metadata.diaspoactif_ticket_id);
+      const ticketExpire = await db.prepare(`SELECT * FROM tickets WHERE id=? AND payment_status='pending'`).get(ticketId);
       await db.prepare(`UPDATE tickets SET payment_status='failed' WHERE id=? AND payment_status='pending'`).run(ticketId);
+      if (ticketExpire) {
+        const evExpire = await db.prepare(`SELECT titre, organisateur_id FROM events WHERE id=?`).get(ticketExpire.event_id);
+        const idtExpire = await Ledger.identiteAcheteur(db, ticketExpire.user_id);
+        await Ledger.enregistrerTransaction(db, {
+          userId: evExpire?.organisateur_id || null, module: 'billetterie', sourceId: ticketExpire.id, sourceLabel: evExpire?.titre || null,
+          payeurUserId: ticketExpire.user_id, payeurNom: idtExpire.nom ? `${idtExpire.prenom || ''} ${idtExpire.nom}`.trim() : null, payeurEmail: idtExpire.email,
+          montantBrut: ticketExpire.prix_paye, montantNet: ticketExpire.prix_paye, statut: 'echoue',
+        });
+      }
     } else if (event.type === "checkout.session.completed" && event.data.object.metadata?.diaspoactif_commande_id) {
       /* Achat multi-billets (Billetterie V1) — une session Stripe peut couvrir plusieurs lignes `tickets`
          partageant le même transaction_ref. Idempotent comme la branche unitaire ci-dessus : si la commande
@@ -21913,6 +21989,7 @@ async function handleStripeWebhook(req, res) {
       if (commandeTickets.length) {
         const ev = await db.prepare(`SELECT * FROM events WHERE id=?`).get(commandeTickets[0].event_id);
         const COMMISSION_RATE = TAUX_COMMISSION;
+        const idtCommande = await Ledger.identiteAcheteur(db, commandeTickets[0].user_id);
         let totalOrganizer = 0, totalPlatform = 0;
         const promoUsageParCode = new Map(); // code_promo_id -> [{ticketId, userId}]
         for (const ticket of commandeTickets) {
@@ -21928,6 +22005,12 @@ async function handleStripeWebhook(req, res) {
             .run(ticket.id, ticket.event_id, platform_fee, COMMISSION_RATE, ticket.prix_paye, platform_fee, organizer_amount);
           await db.prepare(`INSERT INTO wallet_transactions (ticket_id,event_id,type,beneficiaire_id,montant,commission_rate,prix_billet,platform_fee,organizer_amount) VALUES (?,?,'organizer_credit',?,?,?,?,?,?)`)
             .run(ticket.id, ticket.event_id, ev.organisateur_id, organizer_amount, COMMISSION_RATE, ticket.prix_paye, platform_fee, organizer_amount);
+          /* Registre universel (e-mail déjà envoyé plus bas via emailConfirmationBillets, une fois pour toute la commande). */
+          await Ledger.enregistrerTransaction(db, {
+            userId: ev.organisateur_id, module: 'billetterie', sourceId: ticket.id, sourceLabel: ev.titre,
+            payeurUserId: ticket.user_id, payeurNom: idtCommande.nom ? `${idtCommande.prenom || ''} ${idtCommande.nom}`.trim() : null, payeurEmail: idtCommande.email,
+            montantBrut: ticket.prix_paye, commission: platform_fee, montantNet: organizer_amount, statut: 'valide',
+          });
 
           if (ticket.code_promo_id) {
             if (!promoUsageParCode.has(ticket.code_promo_id)) promoUsageParCode.set(ticket.code_promo_id, []);
@@ -21968,7 +22051,19 @@ async function handleStripeWebhook(req, res) {
       }
     } else if (event.type === "checkout.session.expired" && event.data.object.metadata?.diaspoactif_commande_id) {
       const session = event.data.object;
+      const commandeExpiree = await db.prepare(`SELECT * FROM tickets WHERE transaction_ref=? AND payment_status='pending'`).all(session.id);
       await db.prepare(`UPDATE tickets SET payment_status='failed' WHERE transaction_ref=? AND payment_status='pending'`).run(session.id);
+      if (commandeExpiree.length) {
+        const evExpiree = await db.prepare(`SELECT titre, organisateur_id FROM events WHERE id=?`).get(commandeExpiree[0].event_id);
+        const idtExpiree = await Ledger.identiteAcheteur(db, commandeExpiree[0].user_id);
+        for (const t of commandeExpiree) {
+          await Ledger.enregistrerTransaction(db, {
+            userId: evExpiree?.organisateur_id || null, module: 'billetterie', sourceId: t.id, sourceLabel: evExpiree?.titre || null,
+            payeurUserId: t.user_id, payeurNom: idtExpiree.nom ? `${idtExpiree.prenom || ''} ${idtExpiree.nom}`.trim() : null, payeurEmail: idtExpiree.email,
+            montantBrut: t.prix_paye, montantNet: t.prix_paye, statut: 'echoue',
+          });
+        }
+      }
     } else if (event.type === "checkout.session.completed" && event.data.object.metadata?.diaspoactif_insc_inscription_id) {
       /* Paiement d'une inscription payante confirmé (Formulaires & Inscriptions, 2026-09-22,
          demande explicite) — même modèle que la Billetterie et la Boutique (commission 4%,
@@ -22023,6 +22118,13 @@ async function handleStripeWebhook(req, res) {
         } catch (e) { /* table transactions peut avoir schema différent */ }
 
         if (statutFinal === "confirme") await envoyerConfirmationInscription(inscriptionId);
+        /* Registre universel + reçu (systématique, même en liste d'attente — le paiement, lui, est bien confirmé). */
+        const ledgerInsc = await Ledger.enregistrerTransaction(db, {
+          userId: fiche.owner_user_id, module: 'inscription', sourceId: inscriptionId, sourceLabel: fiche.nom,
+          payeurUserId: insc.user_id, payeurNom: `${insc.prenom || ''} ${insc.nom || ''}`.trim() || null, payeurEmail: insc.email,
+          montantBrut: montant, commission: platform_fee, montantNet: organizer_amount, statut: 'valide',
+        });
+        if (ledgerInsc) await Ledger.envoyerRecuPaiement(db, ledgerInsc.id);
         const notifTitre = quotaDepasse ? "⚠️ Paiement reçu, catégorie complète" : insc.statut === "inscrit" ? "⏳ Inscription en attente de validation" : "📝 Nouvelle inscription";
         const notifContenu = quotaDepasse
           ? `${insc.prenom} ${insc.nom} a payé (${type?.label || ''}) à « ${fiche.nom} » alors que la catégorie venait d'être remplie (+${organizer_amount.toFixed(2)}€). Cette personne est en liste d'attente : acceptez-la ou remboursez-la.`
@@ -22036,7 +22138,15 @@ async function handleStripeWebhook(req, res) {
       }
     } else if (event.type === "checkout.session.expired" && event.data.object.metadata?.diaspoactif_insc_inscription_id) {
       const session = event.data.object;
+      const inscExpiree = await db.prepare(`SELECT i.*, f.owner_user_id AS fiche_owner_id, f.nom AS fiche_nom FROM insc_inscriptions i JOIN insc_fiches f ON f.id=i.fiche_id WHERE i.transaction_ref=? AND i.statut_paiement='en_attente'`).get(session.id);
       await db.prepare(`UPDATE insc_inscriptions SET statut_paiement='echec' WHERE transaction_ref=? AND statut_paiement='en_attente'`).run(session.id);
+      if (inscExpiree) {
+        await Ledger.enregistrerTransaction(db, {
+          userId: inscExpiree.fiche_owner_id, module: 'inscription', sourceId: inscExpiree.id, sourceLabel: inscExpiree.fiche_nom,
+          payeurUserId: inscExpiree.user_id, payeurNom: `${inscExpiree.prenom || ''} ${inscExpiree.nom || ''}`.trim() || null, payeurEmail: inscExpiree.email,
+          montantBrut: 0, montantNet: 0, statut: 'echoue',
+        });
+      }
     } else if (event.type === "checkout.session.completed" && event.data.object.metadata?.diaspoactif_commande_vitrine_id) {
       /* Paiement Boutique confirmé — logique factorisée dans finaliserCommandeVitrinePayee()
          (2026-09-29, réutilisée aussi par la capture PayPal) : commission 4%, crédit wallet_balance
@@ -22047,6 +22157,7 @@ async function handleStripeWebhook(req, res) {
          jamais terminé la session dans le délai imparti par Stripe (2026-10-13, cahier des
          charges § 4 : les deux doivent être des statuts séparés). */
       const commandeId = Number(event.data.object.metadata.diaspoactif_commande_vitrine_id);
+      await enregistrerEchecCommandeVitrine(commandeId);
       await db.prepare(`UPDATE commandes_vitrine SET paiement_statut=? WHERE id=? AND paiement_statut='en_attente'`).run(require("./payments").STATUT_PAIEMENT.EXPIRE, commandeId);
     } else if (event.type === "checkout.session.completed" && event.data.object.metadata?.diaspoactif_panier_checkout === "1") {
       /* Paiement d'un PANIER multi-articles (2026-10-02) — une session Stripe peut regrouper
@@ -22056,6 +22167,8 @@ async function handleStripeWebhook(req, res) {
       const lignes = await db.prepare(`SELECT id FROM commandes_vitrine WHERE stripe_session_id=?`).all(event.data.object.id);
       for (const ligne of lignes) await finaliserCommandeVitrinePayee(Number(ligne.id));
     } else if (event.type === "checkout.session.expired" && event.data.object.metadata?.diaspoactif_panier_checkout === "1") {
+      const lignesExpirees = await db.prepare(`SELECT id FROM commandes_vitrine WHERE stripe_session_id=?`).all(event.data.object.id);
+      for (const ligne of lignesExpirees) await enregistrerEchecCommandeVitrine(Number(ligne.id));
       await db.prepare(`UPDATE commandes_vitrine SET paiement_statut=? WHERE stripe_session_id=? AND paiement_statut='en_attente'`).run(require("./payments").STATUT_PAIEMENT.EXPIRE, event.data.object.id);
     } else if (event.type === "checkout.session.completed" && event.data.object.metadata?.diaspoactif_kofi_commande_id) {
       /* Forfait de questions Koffi : crédité UNIQUEMENT ici, sur la confirmation signée de Stripe. Idempotent (Kofi.confirmerCommande ne traite qu'une commande « en_attente »). */
@@ -22100,9 +22213,27 @@ async function handleStripeWebhook(req, res) {
           const exists = await db.prepare("SELECT id FROM user_formations_suivi WHERE user_id=? AND formation_id=?").get(insc.user_id, insc.formation_id);
           if (!exists && f) await db.prepare("INSERT INTO user_formations_suivi (user_id,formation_id,titre,organisme) VALUES (?,?,?,?)").run(insc.user_id, insc.formation_id, f.titre, f.organisme||null);
         } catch(_) {}
+        /* Registre universel + reçu (aucun e-mail jusqu'ici pour ce circuit). */
+        const idtInscForm = await Ledger.identiteAcheteur(db, insc.user_id);
+        const ledgerInscForm = await Ledger.enregistrerTransaction(db, {
+          userId: f?.owner_user_id || null, module: 'formation_inscription', sourceId: inscriptionId, sourceLabel: f?.titre || null,
+          payeurUserId: insc.user_id, payeurNom: idtInscForm.nom ? `${idtInscForm.prenom || ''} ${idtInscForm.nom}`.trim() : null, payeurEmail: idtInscForm.email,
+          montantBrut: montant, montantNet: montant, statut: 'valide',
+        });
+        if (ledgerInscForm) await Ledger.envoyerRecuPaiement(db, ledgerInscForm.id);
       }
     } else if (event.type === "checkout.session.expired" && event.data.object.metadata?.diaspoactif_formation_inscription_id) {
       const inscriptionId = Number(event.data.object.metadata.diaspoactif_formation_inscription_id);
+      /* Registre universel AVANT les 2 suppressions ci-dessous — sinon cette trace disparaît complètement. */
+      const inscExpireeForm = await db.prepare(`SELECT i.*, f.titre AS f_titre, f.owner_user_id AS f_owner FROM formation_inscriptions i LEFT JOIN formations f ON f.id=i.formation_id WHERE i.id=? AND i.paiement_statut='en_attente'`).get(inscriptionId);
+      if (inscExpireeForm) {
+        const idtExpireeForm = await Ledger.identiteAcheteur(db, inscExpireeForm.user_id);
+        await Ledger.enregistrerTransaction(db, {
+          userId: inscExpireeForm.f_owner || null, module: 'formation_inscription', sourceId: inscriptionId, sourceLabel: inscExpireeForm.f_titre || null,
+          payeurUserId: inscExpireeForm.user_id, payeurNom: idtExpireeForm.nom ? `${idtExpireeForm.prenom || ''} ${idtExpireeForm.nom}`.trim() : null, payeurEmail: idtExpireeForm.email,
+          montantBrut: Number(inscExpireeForm.montant_paye) || 0, montantNet: Number(inscExpireeForm.montant_paye) || 0, statut: 'echoue',
+        });
+      }
       await db.prepare(`DELETE FROM formation_acces WHERE inscription_id=? AND module_cle=0 AND statut='en_attente'`).run(inscriptionId);
       await db.prepare(`DELETE FROM formation_inscriptions WHERE id=? AND paiement_statut='en_attente'`).run(inscriptionId);
     } else if (event.type === "checkout.session.completed" && event.data.object.metadata?.diaspoactif_adhesion_paiement_id) {
@@ -22157,10 +22288,27 @@ async function handleStripeWebhook(req, res) {
         await syncAffiliationDepuisAdhesion(membreAJour, 'accepte');
         journaliserAdhesion(pay.initiative_id, pay.membre_id, membre.date_adhesion ? 'renouvellement' : 'creation', null,
           `Paiement Stripe confirmé — « ${formule?.nom || ''} », ${montant} ${formule?.devise || 'EUR'}. Reçu ${numeroRecu}.`);
+        /* Registre universel — reçu déjà envoyé juste au-dessus (envoyerRecuAdhesion), numéro réutilisé tel quel. */
+        await Ledger.enregistrerTransaction(db, {
+          userId: init.owner_user_id, module: 'adhesion', sourceId: paiementId, sourceLabel: `${formule?.nom || 'Adhésion'} — ${init.nom}`,
+          payeurUserId: membreAJour.linked_user_id, payeurNom: `${membreAJour.prenom || ''} ${membreAJour.nom || ''}`.trim() || null, payeurEmail: membreAJour.email,
+          montantBrut: montant, commission: platform_fee, montantNet: organizer_amount, statut: 'valide', numeroRecu,
+          moyenPaiement: membreAJour.mode_paiement || 'carte',
+        });
       }
     } else if (event.type === "checkout.session.expired" && event.data.object.metadata?.diaspoactif_adhesion_paiement_id) {
       const paiementId = Number(event.data.object.metadata.diaspoactif_adhesion_paiement_id);
+      const payExpire = await db.prepare(`SELECT p.*, m.nom AS m_nom, m.prenom AS m_prenom, m.email AS m_email, m.linked_user_id, i.owner_user_id, i.nom AS i_nom
+        FROM adhesion_paiements p JOIN adhesion_membres m ON m.id=p.membre_id JOIN initiatives i ON i.id=p.initiative_id
+        WHERE p.id=? AND p.statut='en_attente'`).get(paiementId);
       await db.prepare(`UPDATE adhesion_paiements SET statut='echoue' WHERE id=? AND statut='en_attente'`).run(paiementId);
+      if (payExpire) {
+        await Ledger.enregistrerTransaction(db, {
+          userId: payExpire.owner_user_id, module: 'adhesion', sourceId: paiementId, sourceLabel: payExpire.i_nom,
+          payeurUserId: payExpire.linked_user_id, payeurNom: `${payExpire.m_prenom || ''} ${payExpire.m_nom || ''}`.trim() || null, payeurEmail: payExpire.m_email,
+          montantBrut: Number(payExpire.montant) || 0, montantNet: Number(payExpire.montant) || 0, statut: 'echoue',
+        });
+      }
     } else if (event.type === "checkout.session.completed" && event.data.object.metadata?.diaspoactif_accred_paiement_id) {
       /* Paiement d'une accréditation payante confirmé (ex. Utilisateur Abonné). Auto-active
          immédiatement — pas de validation admin pour ce type d'accréditation. Idempotent. */
@@ -22277,10 +22425,31 @@ async function handleStripeWebhook(req, res) {
               { utilisation_id: parrainageUtilisation.id });
           }
         }
+        /* Registre universel + reçu — aucun vendeur (revenu 100% plateforme), aucun e-mail jusqu'ici.
+           Montant facturé réel (0 pendant une période offerte, voir le bloc essaiFin ci-dessus). */
+        const montantAccredFacture = essaiFin ? 0 : Number(pay.montant) || 0;
+        const accredDef = await db.prepare(`SELECT label FROM accred_definitions WHERE id=?`).get(pay.accred_id);
+        const idtAccred = await Ledger.identiteAcheteur(db, pay.user_id);
+        const ledgerAccred = await Ledger.enregistrerTransaction(db, {
+          userId: null, module: 'accreditation', sourceId: paiementId, sourceLabel: accredDef?.label || 'Abonnement Premium',
+          payeurUserId: pay.user_id, payeurNom: idtAccred.nom ? `${idtAccred.prenom || ''} ${idtAccred.nom}`.trim() : null, payeurEmail: idtAccred.email,
+          montantBrut: montantAccredFacture, montantNet: montantAccredFacture, statut: 'valide',
+        });
+        if (ledgerAccred) await Ledger.envoyerRecuPaiement(db, ledgerAccred.id);
       }
     } else if (event.type === "checkout.session.expired" && event.data.object.metadata?.diaspoactif_accred_paiement_id) {
       const paiementId = Number(event.data.object.metadata.diaspoactif_accred_paiement_id);
+      const payAccredExpire = await db.prepare(`SELECT * FROM accred_paiements WHERE id=? AND statut='en_attente'`).get(paiementId);
       await db.prepare(`UPDATE accred_paiements SET statut='echoue' WHERE id=? AND statut='en_attente'`).run(paiementId);
+      if (payAccredExpire) {
+        const accredDefExpire = await db.prepare(`SELECT label FROM accred_definitions WHERE id=?`).get(payAccredExpire.accred_id);
+        const idtAccredExpire = await Ledger.identiteAcheteur(db, payAccredExpire.user_id);
+        await Ledger.enregistrerTransaction(db, {
+          userId: null, module: 'accreditation', sourceId: paiementId, sourceLabel: accredDefExpire?.label || 'Abonnement Premium',
+          payeurUserId: payAccredExpire.user_id, payeurNom: idtAccredExpire.nom ? `${idtAccredExpire.prenom || ''} ${idtAccredExpire.nom}`.trim() : null, payeurEmail: idtAccredExpire.email,
+          montantBrut: Number(payAccredExpire.montant) || 0, montantNet: Number(payAccredExpire.montant) || 0, statut: 'echoue',
+        });
+      }
       /* Compensation Codes Adhésion D'A : une session Checkout jamais finalisée ne doit pas
          laisser une réservation fantôme sur le compteur du code. */
       const utilisationAbandonnee = await db.prepare(
@@ -22335,6 +22504,17 @@ async function handleStripeWebhook(req, res) {
         }
         journaliserAdhesion(adhMembre.initiative_id, adhMembre.id, 'renouvellement', null,
           `Renouvellement automatique de l'abonnement Stripe — ${montant} ${formule?.devise || 'EUR'}. Reçu ${numeroRecu}.`);
+        /* Correctif (registre universel, 2026-12-02) : contrairement au 1er paiement, cette
+           relance par abonnement Stripe n'envoyait jusqu'ici AUCUN reçu par e-mail — bug trouvé
+           en chemin, corrigé ici. */
+        const initRenouv = await db.prepare("SELECT * FROM initiatives WHERE id=?").get(adhMembre.initiative_id);
+        await envoyerRecuAdhesion(initRenouv, adhMembre, formule, montant, numeroRecu, paiementId);
+        await Ledger.enregistrerTransaction(db, {
+          userId: init.owner_user_id, module: 'adhesion', sourceId: paiementId, sourceLabel: `${formule?.nom || 'Adhésion'} — ${initRenouv?.nom || ''}`,
+          payeurUserId: adhMembre.linked_user_id, payeurNom: `${adhMembre.prenom || ''} ${adhMembre.nom || ''}`.trim() || null, payeurEmail: adhMembre.email,
+          montantBrut: montant, commission: platform_fee, montantNet: organizer_amount, statut: 'valide', numeroRecu,
+          moyenPaiement: 'carte',
+        });
       }
       /* Réduction « comptes liés » : on retient la date du PREMIER prélèvement réellement encaissé (jamais la période offerte,
          facture à 0), toutes factures confondues y compris la toute première. Voir server/reduction-comptes-lies.js. */
@@ -22383,6 +22563,15 @@ async function handleStripeWebhook(req, res) {
           await db.prepare(`UPDATE platform_wallet SET total_commissions = total_commissions + ?, total_transactions = total_transactions + 1, updated_at = datetime('now') WHERE id = 1`).run(platform_fee);
           creerNotif(cAbo.owner_user_id, "cagnotte_contribution", "Renouvellement de don 🔁",
             `Un don récurrent pour « ${cAbo.titre} » vient d'être renouvelé (${montantAbo} ${cAbo.devise}).`, { cagnotte_id: cAbo.id });
+          const idtAbo = premiereContribAbo.user_id
+            ? await Ledger.identiteAcheteur(db, premiereContribAbo.user_id)
+            : { nom: premiereContribAbo.nom, prenom: premiereContribAbo.prenom, email: premiereContribAbo.email };
+          const ledgerAbo = await Ledger.enregistrerTransaction(db, {
+            userId: cAbo.owner_user_id, module: 'cagnotte', sourceId: contribAboId, sourceLabel: cAbo.titre,
+            payeurUserId: premiereContribAbo.user_id, payeurNom: idtAbo.nom ? `${idtAbo.prenom || ''} ${idtAbo.nom}`.trim() : null, payeurEmail: idtAbo.email,
+            montantBrut: montantAbo, commission: platform_fee, montantNet: organizer_amount, devise: cAbo.devise || 'EUR', statut: 'valide',
+          });
+          if (ledgerAbo && premiereContribAbo.user_id) await Ledger.envoyerRecuPaiement(db, ledgerAbo.id);
         }
       }
     } else if (event.type === "invoice.payment_failed" && event.data.object.subscription) {
@@ -22454,6 +22643,19 @@ async function handleStripeWebhook(req, res) {
           await db.prepare(`UPDATE users SET wallet_balance = COALESCE(wallet_balance,0) + ? WHERE id = ?`).run(organizer_amount, c.owner_user_id);
           await db.prepare(`UPDATE platform_wallet SET total_commissions = total_commissions + ?, total_transactions = total_transactions + 1, updated_at = datetime('now') WHERE id = 1`).run(platform_fee);
 
+          /* Registre universel + reçu — réservé aux contributeurs CONNECTÉS (aucun e-mail pour eux
+             jusqu'ici) ; les invités ont déjà emailConfirmationParticipationCagnotte plus bas,
+             on ne leur envoie pas un second e-mail. */
+          const idtCagnotte = contrib.user_id
+            ? await Ledger.identiteAcheteur(db, contrib.user_id)
+            : { nom: contrib.nom, prenom: contrib.prenom, email: contrib.email };
+          const ledgerCagnotte = await Ledger.enregistrerTransaction(db, {
+            userId: c.owner_user_id, module: 'cagnotte', sourceId: contribId, sourceLabel: c.titre,
+            payeurUserId: contrib.user_id, payeurNom: idtCagnotte.nom ? `${idtCagnotte.prenom || ''} ${idtCagnotte.nom}`.trim() : null, payeurEmail: idtCagnotte.email,
+            montantBrut: montant, commission: platform_fee, montantNet: organizer_amount, devise: contrib.devise || 'EUR', statut: 'valide',
+          });
+          if (ledgerCagnotte && contrib.user_id) await Ledger.envoyerRecuPaiement(db, ledgerCagnotte.id);
+
           creerNotif(c.owner_user_id, "cagnotte_contribution",
             premierePartcipation ? "Première participation 🎉" : "Nouvelle contribution 🪙",
             premierePartcipation
@@ -22508,7 +22710,19 @@ async function handleStripeWebhook(req, res) {
       }
     } else if (event.type === "checkout.session.expired" && event.data.object.metadata?.diaspoactif_cagnotte_contribution_id) {
       const contribId = Number(event.data.object.metadata.diaspoactif_cagnotte_contribution_id);
+      const contribExpiree = await db.prepare("SELECT * FROM cagnotte_contributions WHERE id=? AND statut='en_attente'").get(contribId);
       await db.prepare("UPDATE cagnotte_contributions SET statut='echoue' WHERE id=? AND statut='en_attente'").run(contribId);
+      if (contribExpiree) {
+        const cExpiree = await db.prepare("SELECT titre, owner_user_id FROM cagnottes WHERE id=?").get(contribExpiree.cagnotte_id);
+        const idtCagnotteExpiree = contribExpiree.user_id
+          ? await Ledger.identiteAcheteur(db, contribExpiree.user_id)
+          : { nom: contribExpiree.nom, prenom: contribExpiree.prenom, email: contribExpiree.email };
+        await Ledger.enregistrerTransaction(db, {
+          userId: cExpiree?.owner_user_id || null, module: 'cagnotte', sourceId: contribId, sourceLabel: cExpiree?.titre || null,
+          payeurUserId: contribExpiree.user_id, payeurNom: idtCagnotteExpiree.nom ? `${idtCagnotteExpiree.prenom || ''} ${idtCagnotteExpiree.nom}`.trim() : null, payeurEmail: idtCagnotteExpiree.email,
+          montantBrut: Number(contribExpiree.montant) || 0, montantNet: Number(contribExpiree.montant) || 0, devise: contribExpiree.devise || 'EUR', statut: 'echoue',
+        });
+      }
     } else if (event.type === "customer.subscription.deleted") {
       const sub = event.data.object;
       await db.prepare(`UPDATE pub_abonnements SET statut='canceled', updated_at=datetime('now') WHERE stripe_subscription_id=?`).run(sub.id);
@@ -30231,128 +30445,397 @@ route("GET", "/api/admin/contenu", async (req, res) => {
    formation (formation_commandes), abonnements Premium (accred_paiements) ni crédits Koffi
    (kofi_commandes), qui ont chacun leur propre table (même bug que /api/admin/transactions,
    corrigé juste avant). Conséquence concrète : le MRR, qui ne cherchait que type='abonnement'
-   dans "transactions" où ce type n'a jamais existé, était à 0 en permanence ; et "Abonnés actifs"
-   comptait "abonnements" (= suit une initiative, sans rapport avec un abonnement payant — voir
-   /api/admin/abonnes juste au-dessus, qui documentait déjà ce piège) au lieu de user_accreditations.
-   Demande explicite de l'utilisateur (2026-12-02) : corriger le MRR — et, par cohérence, tout le
-   reste de cet onglet qui partage la même source. */
-const TX_CTE = `
-  WITH tx AS (
-    SELECT t.user_id AS user_id, t.type AS type,
-           CASE WHEN t.statut='reussi' THEN 'reussi' ELSE t.statut END AS statut,
-           t.montant AS montant, t.date_transaction AS date_transaction
-    FROM transactions t
+   dans "transactions" où ce type n'a jamais existé, était à 0 en permanence.
 
-    UNION ALL
+   2026-12-08 — pivot vers le registre universel `wallet_ledger` (server/ledger.js) : il couvre
+   déjà les 11 circuits de paiement (succès ET échecs), avec l'identité de l'acheteur, un
+   numéro de reçu et le moyen de paiement. Remplace l'ancien TX_CTE (union de 5 tables, sans
+   échecs pour "transactions", sans identité acheteur) — même décision déjà prise pour
+   GET /api/admin/transactions le 2026-12-02 (voir juste plus bas dans ce fichier).
+   Demande explicite de l'utilisateur (2026-12-08) : lire en détail les données réelles déjà en
+   base (pas de nouvelle saisie), avec filtres période/module/type de compte/devise et export. */
 
-    SELECT am.linked_user_id, 'adhesion',
-           CASE WHEN ap.statut='paye' THEN 'reussi' ELSE ap.statut END,
-           ap.montant, COALESCE(ap.date_paiement, ap.created_at)
-    FROM adhesion_paiements ap
-    LEFT JOIN adhesion_membres am ON am.id = ap.membre_id
+const FINANCE_TAUX_FCFA = 655.957;
 
-    UNION ALL
-
-    SELECT fc.user_id, 'formation',
-           CASE WHEN fc.statut='payee' THEN 'reussi' WHEN fc.statut='expiree' THEN 'echoue' ELSE fc.statut END,
-           fc.montant, COALESCE(fc.paye_le, fc.created_at)
-    FROM formation_commandes fc
-
-    UNION ALL
-
-    SELECT acp.user_id, 'abonnement',
-           CASE WHEN acp.statut='paye' THEN 'reussi' ELSE acp.statut END,
-           acp.montant, acp.updated_at
-    FROM accred_paiements acp
-
-    UNION ALL
-
-    SELECT kc.user_id, 'credits_koffi',
-           CASE WHEN kc.statut='payee' THEN 'reussi' WHEN kc.statut='expiree' THEN 'echoue' ELSE kc.statut END,
-           kc.montant, COALESCE(kc.paye_le, kc.created_at)
-    FROM kofi_commandes kc
-  )
-`;
-
-route("GET", "/api/admin/finances", async (req, res) => {
+route("GET", "/api/admin/finances", async (req, res, params, body, query) => {
   const user = await getCurrentUser(req);
   if (!user || user.role !== "administrateur") return sendJSON(res, 403, { error: "Réservé." });
 
-  // Abonnés actifs (vrais abonnements payants = user_accreditations, voir /api/admin/abonnes)
-  const abonnesActifs = (await db.prepare("SELECT COUNT(*) n FROM user_accreditations WHERE statut='active'").get())?.n;
+  const anneeQ = query?.annee ? String(parseInt(query.annee)) : null;
+  const moisQ = query?.mois ? String(parseInt(query.mois)).padStart(2, '0') : null;
+  const dateDebut = query?.date_debut || null;
+  const dateFin = query?.date_fin || null;
+  const moduleFiltre = query?.module || null;
+  const typeCompte = query?.type_compte || null;
+  const devise = query?.devise === 'FCFA' ? 'FCFA' : 'EUR';
+  // Conversion d'affichage uniquement (taux fixe officiel EUR→FCFA) — jamais stocké, jamais
+  // appliqué aux données elles-mêmes, qui restent en EUR en base.
+  const C = n => {
+    const v = devise === 'FCFA' ? Number(n || 0) * FINANCE_TAUX_FCFA : Number(n || 0);
+    return Math.round(v * 100) / 100;
+  };
 
-  // Transactions du mois courant
-  const txMois = await db.prepare(`${TX_CTE}
-    SELECT type, statut, SUM(montant) total, COUNT(*) nb
-    FROM tx
-    WHERE date_transaction >= datetime('now','-30 days')
-    GROUP BY type, statut
-  `).all();
+  // Condition de période réutilisable sur n'importe quelle expression de date (colonnes différentes
+  // selon la table : wallet_ledger.created_at, refunds.confirme_at, commission_retraits.traite_at...).
+  // Par défaut (aucun filtre fourni) : AUCUNE restriction — toutes les données disponibles, même
+  // convention que GET /api/admin/transactions (déjà en place). Un défaut "mois civil en cours"
+  // avait été essayé puis retiré : sur ce jeu de données (comme en prod, cf. retour utilisateur
+  // "aucune information essentielle" sur l'onglet actuel), presque toutes les transactions réelles
+  // sont antérieures au mois courant — ce défaut aurait reproduit exactement la page vide dénoncée.
+  function condPeriode(col) {
+    let s = ''; const p = [];
+    if (dateDebut) { s += ` AND ${col} >= ?`; p.push(dateDebut); }
+    if (dateFin) { s += ` AND ${col} <= ?`; p.push(`${dateFin} 23:59:59`); }
+    if (!dateDebut && !dateFin) {
+      if (anneeQ) { s += ` AND strftime('%Y',${col})=?`; p.push(anneeQ); }
+      if (moisQ) { s += ` AND strftime('%m',${col})=?`; p.push(moisQ); }
+    }
+    return { s, p };
+  }
+  const { s: condWL, p: pWL } = condPeriode('wl.created_at');
+  let condWLFull = condWL; const pWLFull = [...pWL];
+  if (moduleFiltre) { condWLFull += ` AND wl.module=?`; pWLFull.push(moduleFiltre); }
+  let joinUp = '';
+  if (typeCompte) { joinUp = ' LEFT JOIN users up ON up.id = wl.payeur_user_id'; condWLFull += ` AND up.role=?`; pWLFull.push(typeCompte); }
 
-  // MRR = revenus abonnements réussis du mois en cours
-  const mrrRow = await db.prepare(`${TX_CTE}
-    SELECT COALESCE(SUM(montant),0) mrr FROM tx
-    WHERE type='abonnement' AND statut='reussi'
-      AND date_transaction >= datetime('now','-30 days')
+  // ── 1. Indicateurs clés ──────────────────────────────────────────────────────────────────
+  const caTotal = (await db.prepare(`
+    SELECT COALESCE(SUM(wl.montant_brut),0) total FROM wallet_ledger wl${joinUp}
+    WHERE wl.statut='valide'${condWLFull}
+  `).get(...pWLFull))?.total || 0;
+
+  const revenusMoisRow = await db.prepare(`
+    SELECT COALESCE(SUM(montant_brut),0) total FROM wallet_ledger
+    WHERE statut='valide' AND strftime('%Y-%m',created_at)=strftime('%Y-%m','now')
+  `).get();
+
+  // MRR = revenus "abonnement" (accréditations payantes) confirmés sur les 30 derniers jours.
+  const mrrRow = await db.prepare(`
+    SELECT COALESCE(SUM(montant_brut),0) mrr FROM wallet_ledger
+    WHERE module='accreditation' AND statut='valide' AND created_at >= datetime('now','-30 days')
   `).get();
   const mrr = mrrRow.mrr;
   const arr = Math.round(mrr * 12 * 100) / 100;
 
-  // Revenus par source
-  const parSource = await db.prepare(`${TX_CTE}
-    SELECT type, COALESCE(SUM(CASE WHEN statut='reussi' THEN montant ELSE 0 END),0) AS total,
-      COUNT(CASE WHEN statut='reussi' THEN 1 END) AS nb_reussis,
-      COUNT(CASE WHEN statut='echoue' THEN 1 END) AS nb_echoues
-    FROM tx
-    WHERE date_transaction >= datetime('now','-30 days')
-    GROUP BY type
-  `).all();
+  const refundsConfirmes = await db.prepare(`
+    SELECT COALESCE(SUM(montant),0) total FROM refunds r
+    WHERE r.statut='confirme'${condPeriode('COALESCE(r.confirme_at,r.created_at)').s}
+  `).get(...condPeriode('COALESCE(r.confirme_at,r.created_at)').p);
+  const commissionsRetraitees = await db.prepare(`
+    SELECT COALESCE(SUM(montant),0) total FROM commission_retraits cr
+    WHERE cr.statut='traite'${condPeriode('COALESCE(cr.traite_at,cr.created_at)').s}
+  `).get(...condPeriode('COALESCE(cr.traite_at,cr.created_at)').p);
+  const depensesTotal = (refundsConfirmes?.total || 0) + (commissionsRetraitees?.total || 0);
+  const resultatNet = caTotal - depensesTotal;
 
-  // Tendance revenus 30 jours
-  const tendance30j = await db.prepare(`${TX_CTE}
-    SELECT date(date_transaction) jour, SUM(CASE WHEN statut='reussi' THEN montant ELSE 0 END) revenu,
-      COUNT(CASE WHEN statut='reussi' THEN 1 END) nb_ventes
-    FROM tx
-    WHERE date_transaction >= datetime('now','-29 days')
-    GROUP BY date(date_transaction) ORDER BY jour ASC
-  `).all();
-
-  // Paiements réussis / échoués / remboursements
-  const paiementsStatuts = await db.prepare(`${TX_CTE}
-    SELECT statut, COUNT(*) nb, COALESCE(SUM(montant),0) total
-    FROM tx GROUP BY statut
-  `).all();
-
-  // Top clients (utilisateurs avec le plus de dépenses)
-  const topClients = await db.prepare(`${TX_CTE}
-    SELECT u.nom, u.role, u.pays, COUNT(tx.user_id) nb_achats,
-      SUM(tx.montant) total_depense
-    FROM tx JOIN users u ON u.id = tx.user_id
-    WHERE tx.statut='reussi'
-    GROUP BY tx.user_id, u.nom, u.role, u.pays ORDER BY total_depense DESC LIMIT 5
-  `).all();
-
-  // Taux de conversion (abonnés / total utilisateurs)
-  const totalUtilisateurs = (await db.prepare("SELECT COUNT(*) n FROM users WHERE role IN ('utilisateur','initiative')").get())?.n;
+  const abonnesActifs = (await db.prepare("SELECT COUNT(*) n FROM user_accreditations WHERE statut='active'").get())?.n || 0;
+  const enAttenteRenouvellement = (await db.prepare(`
+    SELECT COUNT(*) n FROM user_accreditations
+    WHERE statut='active' AND date_expiration BETWEEN datetime('now') AND datetime('now','+30 days')
+  `).get())?.n || 0;
+  const totalUtilisateurs = (await db.prepare("SELECT COUNT(*) n FROM users WHERE role IN ('utilisateur','initiative')").get())?.n || 0;
   const tauxConversion = totalUtilisateurs > 0 ? ((abonnesActifs / totalUtilisateurs) * 100).toFixed(1) : "0.0";
+  const impayesAdhesion = (await db.prepare("SELECT COUNT(*) n FROM adhesion_membres WHERE statut='non_a_jour'").get())?.n || 0;
+  const impayesAbonnement = (await db.prepare("SELECT COUNT(*) n FROM user_accreditations WHERE statut='suspendue'").get())?.n || 0;
+  const impayesTotal = impayesAdhesion + impayesAbonnement;
 
-  // Ventes du jour
-  const venteJour = await db.prepare(`${TX_CTE}
-    SELECT COUNT(*) nb, COALESCE(SUM(montant),0) total
-    FROM tx WHERE statut='reussi' AND date(date_transaction)=date('now')
+  // ── 2. Analyse financière ────────────────────────────────────────────────────────────────
+  // Évolution 12 mois (revenus + dépenses), toujours sur les 12 derniers mois glissants —
+  // indépendant des filtres période ci-dessus, qui portent sur les autres blocs.
+  const evoRevenus = await db.prepare(`
+    SELECT strftime('%Y-%m',created_at) mois, COALESCE(SUM(montant_brut),0) revenus
+    FROM wallet_ledger WHERE statut='valide' AND created_at >= datetime('now','-12 months')
+    GROUP BY mois ORDER BY mois ASC
+  `).all();
+  const evoRefunds = await db.prepare(`
+    SELECT strftime('%Y-%m',COALESCE(confirme_at,created_at)) mois, COALESCE(SUM(montant),0) total
+    FROM refunds WHERE statut='confirme' AND COALESCE(confirme_at,created_at) >= datetime('now','-12 months')
+    GROUP BY mois
+  `).all();
+  const evoCommissions = await db.prepare(`
+    SELECT strftime('%Y-%m',COALESCE(traite_at,created_at)) mois, COALESCE(SUM(montant),0) total
+    FROM commission_retraits WHERE statut='traite' AND COALESCE(traite_at,created_at) >= datetime('now','-12 months')
+    GROUP BY mois
+  `).all();
+  const depensesParMois = {};
+  evoRefunds.forEach(r => { depensesParMois[r.mois] = (depensesParMois[r.mois] || 0) + r.total; });
+  evoCommissions.forEach(r => { depensesParMois[r.mois] = (depensesParMois[r.mois] || 0) + r.total; });
+  const evolution12mois = evoRevenus.map(r => ({
+    mois: r.mois, revenus: C(r.revenus), depenses: C(depensesParMois[r.mois] || 0),
+  }));
+
+  const parModule = await db.prepare(`
+    SELECT wl.module, COALESCE(SUM(CASE WHEN wl.statut='valide' THEN wl.montant_brut ELSE 0 END),0) total,
+      COUNT(CASE WHEN wl.statut='valide' THEN 1 END) nb_reussis,
+      COUNT(CASE WHEN wl.statut='echoue' THEN 1 END) nb_echoues
+    FROM wallet_ledger wl${joinUp} WHERE 1=1${condWLFull} GROUP BY wl.module
+  `).all(...pWLFull);
+  const totalParModule = parModule.reduce((s, m) => s + m.total, 0) || 1;
+  const parModuleOut = parModule.map(m => ({ ...m, total: C(m.total), pct: Math.round(m.total / totalParModule * 1000) / 10 }));
+
+  // Répartition par type d'abonnement : le libellé du palier (source_label) est déjà renseigné
+  // à l'insertion dans wallet_ledger (voir server/ledger.js) — pas besoin de rejoindre accred_paiements.
+  const parTypeAbonnement = await db.prepare(`
+    SELECT wl.source_label AS type, COALESCE(SUM(wl.montant_brut),0) total, COUNT(*) nb
+    FROM wallet_ledger wl${joinUp} WHERE wl.module='accreditation' AND wl.statut='valide'${condWLFull}
+    GROUP BY wl.source_label ORDER BY total DESC
+  `).all(...pWLFull);
+
+  const parMoyenPaiement = await db.prepare(`
+    SELECT COALESCE(wl.moyen_paiement,'non renseigné') moyen, COALESCE(SUM(wl.montant_brut),0) total, COUNT(*) nb
+    FROM wallet_ledger wl${joinUp} WHERE wl.statut='valide'${condWLFull} GROUP BY moyen ORDER BY total DESC
+  `).all(...pWLFull);
+
+  const comparaisonRow = await db.prepare(`
+    SELECT
+      COALESCE(SUM(CASE WHEN strftime('%Y-%m',created_at)=strftime('%Y-%m','now') AND statut='valide' THEN montant_brut ELSE 0 END),0) ce_mois,
+      COALESCE(SUM(CASE WHEN strftime('%Y-%m',created_at)=strftime('%Y-%m','now','-1 month') AND statut='valide' THEN montant_brut ELSE 0 END),0) mois_prec
+    FROM wallet_ledger
   `).get();
+  const deltaMontant = comparaisonRow.ce_mois - comparaisonRow.mois_prec;
+  const deltaPct = comparaisonRow.mois_prec > 0 ? Math.round(deltaMontant / comparaisonRow.mois_prec * 1000) / 10 : null;
+  const comparaisonMois = { ce_mois: C(comparaisonRow.ce_mois), mois_precedent: C(comparaisonRow.mois_prec), delta: C(deltaMontant), delta_pct: deltaPct };
+
+  // Prévision 3/6/12 mois — extrapolation linéaire simple à partir du taux de croissance moyen
+  // des 6 derniers mois connus. Étiqueté estimation : aucune donnée future n'existe en base.
+  const serieRevenus = evoRevenus.map(r => r.revenus);
+  let tauxCroissanceMoyen = 0;
+  const derniers6 = serieRevenus.slice(-6);
+  if (derniers6.length >= 2) {
+    const deltas = [];
+    for (let i = 1; i < derniers6.length; i++) {
+      if (derniers6[i - 1] > 0) deltas.push((derniers6[i] - derniers6[i - 1]) / derniers6[i - 1]);
+    }
+    if (deltas.length) tauxCroissanceMoyen = deltas.reduce((a, b) => a + b, 0) / deltas.length;
+  }
+  const dernierMoisConnu = serieRevenus.length ? serieRevenus[serieRevenus.length - 1] : 0;
+  const previsions = { estimation: true, taux_croissance_moyen_pct: Math.round(tauxCroissanceMoyen * 1000) / 10 };
+  [3, 6, 12].forEach(n => { previsions[`mois_${n}`] = C(dernierMoisConnu * Math.pow(1 + tauxCroissanceMoyen, n)); });
+
+  // ── 3. Activité commerciale ──────────────────────────────────────────────────────────────
+  const topClients = await db.prepare(`
+    SELECT COALESCE(u.nom, wl.payeur_nom) nom, u.role, u.pays, COUNT(*) nb_achats, SUM(wl.montant_brut) total_depense
+    FROM wallet_ledger wl${joinUp}
+    LEFT JOIN users u ON u.id = wl.payeur_user_id
+    WHERE wl.statut='valide'${condWLFull}
+    GROUP BY wl.payeur_user_id, wl.payeur_nom, u.nom, u.role, u.pays ORDER BY total_depense DESC LIMIT 10
+  `).all(...pWLFull);
+  const topClientsOut = topClients.map(c => ({ ...c, total_depense: C(c.total_depense) }));
+
+  const nouveauxAbonnes = (await db.prepare(`
+    SELECT COUNT(*) n FROM user_accreditations ua
+    WHERE 1=1${condPeriode('ua.date_attribution').s}
+  `).get(...condPeriode('ua.date_attribution').p))?.n || 0;
+  const resiliesAbonnes = (await db.prepare(`
+    SELECT COUNT(*) n FROM user_accreditations ua
+    WHERE ua.statut IN ('retiree','expiree')${condPeriode('ua.date_expiration').s}
+  `).get(...condPeriode('ua.date_expiration').p))?.n || 0;
+  // Taux de renouvellement — même calcul (documenté "simulé") que GET /api/admin/abonnes,
+  // réutilisé ici pour cohérence plutôt que d'inventer une seconde méthode.
+  const totalExpires = (await db.prepare("SELECT COUNT(*) n FROM user_accreditations WHERE statut='expiree'").get())?.n || 0;
+  const totalRenouveles = (await db.prepare("SELECT COUNT(*) n FROM user_accreditations WHERE statut='active' AND date_attribution > date('now','-60 days')").get())?.n || 0;
+  const tauxRenouvellement = (totalExpires + totalRenouveles) > 0 ? ((totalRenouveles / (totalExpires + totalRenouveles)) * 100).toFixed(1) : "0.0";
+
+  // Paniers/paiements abandonnés — étiqueté estimation (pas de notion de "panier" persistant
+  // ailleurs qu'une commande déjà créée en attente depuis plus de 24h).
+  const panierFormation = await db.prepare(`
+    SELECT COUNT(*) nb, COALESCE(SUM(montant),0) total FROM formation_commandes
+    WHERE statut='en_attente' AND created_at <= datetime('now','-1 day')
+  `).get();
+  const panierVitrine = await db.prepare(`
+    SELECT COUNT(*) nb, COALESCE(SUM(pv.prix*cv.quantite),0) total FROM commandes_vitrine cv
+    JOIN produits_vitrine pv ON pv.id = cv.produit_id
+    WHERE cv.statut='en_attente' AND cv.created_at <= datetime('now','-1 day')
+  `).get();
+  const paniersAbandonnes = {
+    estimation: true,
+    nb: (panierFormation?.nb || 0) + (panierVitrine?.nb || 0),
+    total: C((panierFormation?.total || 0) + (panierVitrine?.total || 0)),
+  };
+
+  const codesPromoEvenements = await db.prepare(`
+    SELECT code, nom, type, valeur, nb_utilisations FROM event_codes_promo WHERE nb_utilisations > 0 ORDER BY nb_utilisations DESC LIMIT 20
+  `).all();
+  const codesPromoFormations = await db.prepare(`
+    SELECT code, reduction_pct, nb_utilises FROM formation_coupons WHERE nb_utilises > 0 ORDER BY nb_utilises DESC LIMIT 20
+  `).all();
+  const codesPromo = [
+    ...codesPromoEvenements.map(c => ({ code: c.code, libelle: c.nom || c.code, contexte: 'Événement', nb_utilisations: c.nb_utilisations,
+      reduction_estimee: c.type === 'montant_fixe' ? C(c.valeur * c.nb_utilisations) : null })),
+    ...codesPromoFormations.map(c => ({ code: c.code, libelle: c.code, contexte: 'Formation', nb_utilisations: c.nb_utilises, reduction_estimee: null })),
+  ];
+
+  // ── 4. Contrôle administratif ────────────────────────────────────────────────────────────
+  const paiementsStatuts = await db.prepare(`
+    SELECT wl.statut, COUNT(*) nb, COALESCE(SUM(wl.montant_brut),0) total
+    FROM wallet_ledger wl${joinUp} WHERE 1=1${condWLFull} GROUP BY wl.statut
+  `).all(...pWLFull);
+  const paiementsStatutsOut = paiementsStatuts.map(s => ({ ...s, total: C(s.total) }));
+
+  const remboursementsWalletLedger = await db.prepare(`
+    SELECT COUNT(*) nb, COALESCE(SUM(montant_brut),0) total FROM wallet_ledger wl
+    WHERE wl.statut='rembourse'${condWL}
+  `).get(...pWL);
+  const remboursementsBoutique = await db.prepare(`
+    SELECT COUNT(*) nb FROM refunds r WHERE r.statut='confirme'${condPeriode('COALESCE(r.confirme_at,r.created_at)').s}
+  `).get(...condPeriode('COALESCE(r.confirme_at,r.created_at)').p);
+  const remboursements = {
+    nb: (remboursementsWalletLedger?.nb || 0) + (remboursementsBoutique?.nb || 0),
+    total: C(remboursementsWalletLedger?.total || 0),
+  };
+
+  // Factures = chaque paiement confirmé a un numero_recu (voir server/ledger.js) — pas de vrai
+  // système de facturation, réutilisation de ce qui existe déjà.
+  const facturesEmises = paiementsStatuts.find(s => s.statut === 'valide')?.nb || 0;
+  const facturesImpayees = impayesTotal;
+
+  const commissionsTotal = (await db.prepare(`
+    SELECT COALESCE(SUM(wl.commission),0) total FROM wallet_ledger wl${joinUp} WHERE wl.statut='valide'${condWLFull}
+  `).get(...pWLFull))?.total || 0;
+  const commissionsParModule = await db.prepare(`
+    SELECT wl.module, COALESCE(SUM(wl.commission),0) total FROM wallet_ledger wl${joinUp}
+    WHERE wl.statut='valide'${condWLFull} GROUP BY wl.module HAVING total > 0 ORDER BY total DESC
+  `).all(...pWLFull);
+
+  // ── 5. Alertes automatiques (affichage uniquement, recalculées à chaque appel) ───────────
+  const alertes = [];
+  if (comparaisonRow.mois_prec > 0 && deltaMontant / comparaisonRow.mois_prec <= -0.15) {
+    alertes.push({ icone: '📉', texte: `Le chiffre d'affaires du mois recule de ${Math.abs(deltaPct)}% par rapport au mois précédent.` });
+  }
+  const impayesRecents30j = (await db.prepare(`SELECT COUNT(*) n FROM adhesion_membres WHERE statut='non_a_jour' AND updated_at >= datetime('now','-30 days')`).get())?.n || 0;
+  const impayesPrecedents30j = (await db.prepare(`SELECT COUNT(*) n FROM adhesion_membres WHERE statut='non_a_jour' AND updated_at BETWEEN datetime('now','-60 days') AND datetime('now','-30 days')`).get())?.n || 0;
+  if (impayesPrecedents30j > 0 && (impayesRecents30j - impayesPrecedents30j) / impayesPrecedents30j >= 0.20) {
+    alertes.push({ icone: '⚠️', texte: `Les impayés ont augmenté de ${Math.round((impayesRecents30j - impayesPrecedents30j) / impayesPrecedents30j * 100)}% par rapport aux 30 jours précédents.` });
+  }
 
   sendJSON(res, 200, {
-    simulation: true,
-    abonnes_actifs: abonnesActifs,
-    mrr, arr,
-    taux_conversion: tauxConversion,
-    par_source: parSource,
-    tendance_30j: tendance30j,
-    paiements_statuts: paiementsStatuts,
-    top_clients: topClients,
-    vente_jour: venteJour,
+    devise,
+    periode: { annee: anneeQ, mois: moisQ, date_debut: dateDebut, date_fin: dateFin, module: moduleFiltre, type_compte: typeCompte },
+    indicateurs: {
+      ca_total: C(caTotal), revenus_mois: C(revenusMoisRow.total), mrr: C(mrr), arr: C(arr),
+      depenses_total: C(depensesTotal), resultat_net: C(resultatNet),
+      abonnes_actifs: abonnesActifs, en_attente_renouvellement: enAttenteRenouvellement,
+      taux_conversion: tauxConversion, impayes: impayesTotal,
+    },
+    evolution_12_mois: evolution12mois,
+    par_module: parModuleOut,
+    par_type_abonnement: parTypeAbonnement.map(t => ({ ...t, total: C(t.total) })),
+    par_moyen_paiement: parMoyenPaiement.map(m => ({ ...m, total: C(m.total) })),
+    comparaison_mois: comparaisonMois,
+    previsions,
+    top_clients: topClientsOut,
+    nouveaux_abonnes: nouveauxAbonnes, resilies_abonnes: resiliesAbonnes, taux_renouvellement: tauxRenouvellement,
+    paniers_abandonnes: paniersAbandonnes,
+    codes_promo: codesPromo,
+    paiements_statuts: paiementsStatutsOut,
+    remboursements, factures_emises: facturesEmises, factures_impayees: facturesImpayees,
+    commissions: { total: C(commissionsTotal), par_module: commissionsParModule.map(m => ({ ...m, total: C(m.total) })) },
+    alertes,
+    lien_transactions: '/api/admin/transactions',
   });
+});
+
+/* ── Objectifs financiers (mensuel/annuel) — seule donnée "saisie" du module Finances. ── */
+route("GET", "/api/admin/finances/objectifs", async (req, res, params, body, query) => {
+  const user = await getCurrentUser(req);
+  if (!user || user.role !== "administrateur") return sendJSON(res, 403, { error: "Réservé." });
+  const annee = parseInt(query?.annee) || new Date().getFullYear();
+  const mensuel = await db.prepare(`SELECT * FROM finance_objectifs WHERE type='mensuel' AND annee=? AND mois=?`).get(annee, new Date().getMonth() + 1);
+  const annuel = await db.prepare(`SELECT * FROM finance_objectifs WHERE type='annuel' AND annee=? AND mois IS NULL`).get(annee);
+  const progresMensuel = (await db.prepare(`SELECT COALESCE(SUM(montant_brut),0) total FROM wallet_ledger WHERE statut='valide' AND strftime('%Y-%m',created_at)=strftime('%Y-%m','now')`).get())?.total || 0;
+  const progresAnnuel = (await db.prepare(`SELECT COALESCE(SUM(montant_brut),0) total FROM wallet_ledger WHERE statut='valide' AND strftime('%Y',created_at)=?`).get(String(annee)))?.total || 0;
+  sendJSON(res, 200, {
+    mensuel: mensuel ? { ...mensuel, progres: progresMensuel, pourcentage: mensuel.montant_cible > 0 ? Math.round(progresMensuel / mensuel.montant_cible * 1000) / 10 : 0 } : null,
+    annuel: annuel ? { ...annuel, progres: progresAnnuel, pourcentage: annuel.montant_cible > 0 ? Math.round(progresAnnuel / annuel.montant_cible * 1000) / 10 : 0 } : null,
+  });
+});
+
+route("PUT", "/api/admin/finances/objectifs", async (req, res, params, body) => {
+  const user = await getCurrentUser(req);
+  if (!user || user.role !== "administrateur") return sendJSON(res, 403, { error: "Réservé." });
+  const { type, annee, mois, montant_cible, devise } = body || {};
+  if (!['mensuel', 'annuel'].includes(type) || !annee || !(Number(montant_cible) >= 0)) {
+    return sendJSON(res, 400, { error: "type ('mensuel'|'annuel'), annee et montant_cible sont requis." });
+  }
+  const moisVal = type === 'mensuel' ? (parseInt(mois) || new Date().getMonth() + 1) : null;
+  const existant = moisVal === null
+    ? await db.prepare(`SELECT id FROM finance_objectifs WHERE type=? AND annee=? AND mois IS NULL`).get(type, annee)
+    : await db.prepare(`SELECT id FROM finance_objectifs WHERE type=? AND annee=? AND mois=?`).get(type, annee, moisVal);
+  const t = new Date().toISOString();
+  if (existant) {
+    await db.prepare(`UPDATE finance_objectifs SET montant_cible=?, devise=?, defini_par=?, updated_at=? WHERE id=?`)
+      .run(Number(montant_cible), devise || 'EUR', user.id, t, existant.id);
+  } else {
+    await db.prepare(`INSERT INTO finance_objectifs (type, annee, mois, montant_cible, devise, defini_par, updated_at) VALUES (?,?,?,?,?,?,?)`)
+      .run(type, annee, moisVal, Number(montant_cible), devise || 'EUR', user.id, t);
+  }
+  sendJSON(res, 200, { ok: true });
+});
+
+/* ── Export (CSV / Excel / PDF) — même pattern zéro-dépendance que l'export du registre des
+   adhérents (server/index.js, GET /api/initiatives/:id/adhesion-export). ── */
+route("GET", "/api/admin/finances/export", async (req, res, params, body, query) => {
+  const user = await getCurrentUser(req);
+  if (!user || user.role !== "administrateur") return sendJSON(res, 403, { error: "Réservé." });
+  const anneeQ = query?.annee ? String(parseInt(query.annee)) : null;
+  const moisQ = query?.mois ? String(parseInt(query.mois)).padStart(2, '0') : null;
+  const dateDebut = query?.date_debut || null;
+  const dateFin = query?.date_fin || null;
+  const moduleFiltre = query?.module || null;
+  const typeCompte = query?.type_compte || null;
+  // Même convention que GET /api/admin/finances : aucun filtre fourni = aucune restriction
+  // (toutes les données), pas un défaut "mois civil en cours" qui viderait l'export.
+  let cond = '', cp = [];
+  let joinUp = '';
+  if (dateDebut) { cond += ` AND wl.created_at >= ?`; cp.push(dateDebut); }
+  if (dateFin) { cond += ` AND wl.created_at <= ?`; cp.push(`${dateFin} 23:59:59`); }
+  if (!dateDebut && !dateFin) {
+    if (anneeQ) { cond += ` AND strftime('%Y',wl.created_at)=?`; cp.push(anneeQ); }
+    if (moisQ) { cond += ` AND strftime('%m',wl.created_at)=?`; cp.push(moisQ); }
+  }
+  if (moduleFiltre) { cond += ` AND wl.module=?`; cp.push(moduleFiltre); }
+  if (typeCompte) { joinUp = ' LEFT JOIN users up ON up.id = wl.payeur_user_id'; cond += ` AND up.role=?`; cp.push(typeCompte); }
+  const rows = await db.prepare(`
+    SELECT wl.created_at, wl.module, wl.source_label, COALESCE(wl.payeur_nom,'—') payeur, wl.montant_brut, wl.devise, wl.statut, wl.moyen_paiement, wl.numero_recu
+    FROM wallet_ledger wl${joinUp} WHERE 1=1${cond} ORDER BY wl.created_at DESC
+  `).all(...cp);
+  const entetes = ['Date', 'Module', 'Détail', 'Payeur', 'Montant', 'Devise', 'Statut', 'Moyen de paiement', 'N° reçu'];
+  const lignes = rows.map(r => [r.created_at, r.module, r.source_label || '', r.payeur, r.montant_brut, r.devise, r.statut, r.moyen_paiement || '', r.numero_recu || '']);
+  const format = ['excel', 'pdf'].includes(query?.format) ? query.format : 'csv';
+  const esc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  if (format === 'excel') {
+    const html = `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8">
+      <style>table{border-collapse:collapse;font-family:Calibri,sans-serif;}
+      th{background:#1B3A6B;color:#fff;font-weight:bold;padding:6px 10px;border:1px solid #ccc;}
+      td{padding:5px 10px;border:1px solid #ddd;}</style></head><body>
+      <table><thead><tr>${entetes.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+      <tbody>${lignes.map(l => `<tr>${l.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+      </body></html>`;
+    res.writeHead(200, { 'Content-Type': 'application/vnd.ms-excel; charset=utf-8', 'Content-Disposition': `attachment; filename="finances.xls"` });
+    return res.end('﻿' + html);
+  }
+  if (format === 'pdf') {
+    const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Export Finances</title>
+      <style>
+        @page { size: A4 landscape; margin: 14mm; }
+        body{font-family:Arial,sans-serif;color:#111;font-size:11px;}
+        h1{font-size:16px;margin:0 0 2px;} p{margin:0 0 14px;color:#555;font-size:11px;}
+        table{width:100%;border-collapse:collapse;} th{background:#1B3A6B;color:#fff;text-align:left;padding:6px 8px;font-size:10.5px;}
+        td{padding:5px 8px;border-bottom:1px solid #e5e7eb;font-size:10.5px;} tr:nth-child(even){background:#f8fafc;}
+      </style></head><body>
+      <h1>Export Finances — Diaspo'Actif</h1>
+      <p>${rows.length} transaction${rows.length > 1 ? 's' : ''} — exporté le ${new Date().toLocaleDateString('fr-FR')}</p>
+      <table><thead><tr>${entetes.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+      <tbody>${lignes.map(l => `<tr>${l.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+      <script>window.onload = () => window.print();</script>
+      </body></html>`;
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end(html);
+  }
+  const csv = [entetes, ...lignes].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="finances.csv"` });
+  res.end('﻿' + csv);
 });
 
 /* ===== MODULE PAIEMENTS — tableau de bord agrégé + moyens de paiement =====
@@ -30539,54 +31022,32 @@ route("GET", "/api/admin/abonnes", async (req, res) => {
    commandes boutique, billets d'événement et inscriptions payantes. Les cotisations (adhesion_paiements),
    achats de formation (formation_commandes), abonnements Premium (accred_paiements) et crédits Koffi
    (kofi_commandes) ont chacun leur propre table de paiement et n'y apparaissaient jamais : un admin
-   voyait "aucune trace" de transactions pourtant bien réelles (signalé 2026-12-02). UNION de toutes les
-   tables de paiement de la plateforme pour que cette liste soit enfin exhaustive. */
-route("GET", "/api/admin/transactions", async (req, res) => {
+   voyait "aucune trace" de transactions pourtant bien réelles (signalé 2026-12-02). Remplacé le même
+   jour par une lecture directe du registre universel (wallet_ledger, voir server/ledger.js) : il couvre
+   désormais TOUS les circuits (y compris boutique et billetterie, absents de l'ancien UNION), montre
+   aussi les échecs (l'ancien UNION codait 'reussi' en dur sur la branche "transactions"), et expose
+   l'e-mail de l'acheteur + un filtre mois/année + une vraie pagination. */
+route("GET", "/api/admin/transactions", async (req, res, params, body, query) => {
   const user = await getCurrentUser(req);
   if (!user || user.role !== "administrateur") return sendJSON(res, 403, { error: "Réservé." });
+  const page = Math.max(1, parseInt(query?.page) || 1);
+  const limite = 50;
+  const offset = (page - 1) * limite;
+  const annee = query?.annee ? String(parseInt(query.annee)) : null;
+  const mois = query?.mois ? String(parseInt(query.mois)).padStart(2, '0') : null;
+  let cond = '';
+  const condParams = [];
+  if (annee) { cond += ` AND strftime('%Y',wl.created_at)=?`; condParams.push(annee); }
+  if (mois) { cond += ` AND strftime('%m',wl.created_at)=?`; condParams.push(mois); }
+  const total = (await db.prepare(`SELECT COUNT(*) AS n FROM wallet_ledger wl WHERE 1=1${cond}`).get(...condParams))?.n || 0;
   const txs = await db.prepare(`
-    SELECT * FROM (
-      SELECT COALESCE(t.reference, 'TX-' || t.id) AS reference, u.nom AS user_nom, t.type AS type,
-             t.montant AS montant, t.statut AS statut, t.date_transaction AS date_transaction
-      FROM transactions t
-      LEFT JOIN users u ON u.id = t.user_id
-
-      UNION ALL
-
-      SELECT 'ADH-' || ap.id, COALESCE(u.nom, TRIM(COALESCE(am.prenom,'') || ' ' || am.nom)), 'adhesion',
-             ap.montant, CASE WHEN ap.statut='paye' THEN 'reussi' ELSE ap.statut END,
-             COALESCE(ap.date_paiement, ap.created_at)
-      FROM adhesion_paiements ap
-      LEFT JOIN adhesion_membres am ON am.id = ap.membre_id
-      LEFT JOIN users u ON u.id = am.linked_user_id
-
-      UNION ALL
-
-      SELECT 'FOR-' || fc.id, u.nom, 'formation',
-             fc.montant, CASE WHEN fc.statut='payee' THEN 'reussi' WHEN fc.statut='expiree' THEN 'echoue' ELSE fc.statut END,
-             COALESCE(fc.paye_le, fc.created_at)
-      FROM formation_commandes fc
-      LEFT JOIN users u ON u.id = fc.user_id
-
-      UNION ALL
-
-      SELECT 'ACC-' || acp.id, u.nom, 'abonnement',
-             acp.montant, CASE WHEN acp.statut='paye' THEN 'reussi' ELSE acp.statut END,
-             acp.updated_at
-      FROM accred_paiements acp
-      LEFT JOIN users u ON u.id = acp.user_id
-
-      UNION ALL
-
-      SELECT 'KOF-' || kc.id, u.nom, 'credits_koffi',
-             kc.montant, CASE WHEN kc.statut='payee' THEN 'reussi' WHEN kc.statut='expiree' THEN 'echoue' ELSE kc.statut END,
-             COALESCE(kc.paye_le, kc.created_at)
-      FROM kofi_commandes kc
-      LEFT JOIN users u ON u.id = kc.user_id
-    ) toutes_transactions
-    ORDER BY date_transaction DESC LIMIT 100
-  `).all();
-  sendJSON(res, 200, { transactions: txs });
+    SELECT wl.numero_recu AS reference, COALESCE(wl.payeur_nom, u.nom) AS user_nom, wl.payeur_email AS user_email,
+           wl.module AS type, wl.montant_brut AS montant, wl.statut AS statut, wl.created_at AS date_transaction
+    FROM wallet_ledger wl LEFT JOIN users u ON u.id = wl.user_id
+    WHERE 1=1${cond}
+    ORDER BY wl.created_at DESC LIMIT ? OFFSET ?
+  `).all(...condParams, limite, offset);
+  sendJSON(res, 200, { transactions: txs, total, page, limite });
 });
 
 /* ===== RÉTENTION ===== */
@@ -40450,25 +40911,26 @@ ${jsonLd}
       const annee     = await fenetre(`SELECT COALESCE(SUM(montant),0) total FROM wallet_transactions WHERE beneficiaire_id=? AND type='organizer_credit' AND timestamp>=datetime('now','-365 days')`);
       const cumule    = await fenetre(`SELECT COALESCE(SUM(montant),0) total FROM wallet_transactions WHERE beneficiaire_id=? AND type='organizer_credit'`);
 
-      // Historique unifié : billetterie (wallet_transactions) + autres modules (wallet_ledger, vide tant que non branchés)
-      const histBillets = await db.prepare(`
-        SELECT wt.timestamp AS date,
-               CASE WHEN wt.cagnotte_contribution_id IS NOT NULL THEN 'cagnottes' ELSE 'billetterie' END AS module,
-               COALESCE(cg.titre, e.titre) AS source_label, NULL AS payeur_nom,
-               wt.prix_billet AS montant_brut, wt.platform_fee AS commission, 0 AS frais_prestataire, wt.montant AS montant_net,
-               'valide' AS statut
-        FROM wallet_transactions wt
-          LEFT JOIN events e ON e.id=wt.event_id
-          LEFT JOIN cagnotte_contributions cc ON cc.id=wt.cagnotte_contribution_id
-          LEFT JOIN cagnottes cg ON cg.id=cc.cagnotte_id
-        WHERE wt.beneficiaire_id=? AND wt.type='organizer_credit'
-        ORDER BY wt.timestamp DESC LIMIT 50
-      `).all(me.id);
-      const histLedger = await db.prepare(`
-        SELECT created_at AS date, module, source_label, payeur_nom, montant_brut, commission, frais_prestataire, montant_net, statut
-        FROM wallet_ledger WHERE user_id=? ORDER BY created_at DESC LIMIT 50
-      `).all(me.id);
-      const historique = [...histBillets, ...histLedger].sort((a,b) => new Date(b.date) - new Date(a.date)).slice(0, 80);
+      // Historique unifié — registre universel (wallet_ledger), tous modules, succès + échecs,
+      // enfin branché (2026-12-02) ; filtre mois/année + pagination réelle (remplace l'ancien
+      // merge billetterie/wallet_ledger plafonné à 80 lignes sans filtre).
+      const histQuery = new URL(req.url, "http://x").searchParams;
+      const histPage = Math.max(1, parseInt(histQuery.get('page')) || 1);
+      const histLimite = 25;
+      const histOffset = (histPage - 1) * histLimite;
+      const histAnnee = histQuery.get('annee') ? String(parseInt(histQuery.get('annee'))) : null;
+      const histMois = histQuery.get('mois') ? String(parseInt(histQuery.get('mois'))).padStart(2, '0') : null;
+      let histCond = '';
+      const histParams = [me.id];
+      if (histAnnee) { histCond += ` AND strftime('%Y',created_at)=?`; histParams.push(histAnnee); }
+      if (histMois) { histCond += ` AND strftime('%m',created_at)=?`; histParams.push(histMois); }
+      const historiqueTotal = (await db.prepare(`SELECT COUNT(*) AS n FROM wallet_ledger WHERE user_id=?${histCond}`).get(...histParams))?.n || 0;
+      const historique = await db.prepare(`
+        SELECT id, created_at AS date, module, source_label, payeur_nom, payeur_email,
+               montant_brut, commission, frais_prestataire, montant_net, devise, statut, numero_recu
+        FROM wallet_ledger WHERE user_id=?${histCond}
+        ORDER BY created_at DESC LIMIT ? OFFSET ?
+      `).all(...histParams, histLimite, histOffset);
 
       // Compte de réception : Stripe Connect via l'initiative possédée (architecture actuelle : pas de Connect au niveau utilisateur individuel)
       const initiative = await db.prepare(`SELECT id, nom, pays_immatriculation, vitrine_pays, pays FROM initiatives WHERE owner_user_id=?`).get(me.id);
@@ -40499,7 +40961,8 @@ ${jsonLd}
         solde_disponible: soldeDisponible, solde_en_reserve: soldeEnReserve, reserve_jours: RESERVE_JOURS,
         reserve_dernier_paiement_le: reserveDernierPaiementLe, reserve_retirable_le: reserveRetirableLe,
         revenus: { aujourdhui, semaine, mois, annee, cumule },
-        historique, connect, paypal_connect: paypalConnect, pays_recommandation: paysRecommandation,
+        historique, historique_total: historiqueTotal, historique_page: histPage, historique_limite: histLimite,
+        connect, paypal_connect: paypalConnect, pays_recommandation: paysRecommandation,
         settings: settings || { devise_preferee: 'EUR', frequence_auto: 'manuel', seuil_auto: 0, notifications: 1 },
         retraits,
       });

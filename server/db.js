@@ -8928,22 +8928,86 @@ db.exec(`
 
   -- Centre Financier : ledger générique multi-modules (boutique, cotisations, dons, services...)
   -- Distinct de wallet_transactions (billetterie, historique déjà en production) pour ne jamais y toucher.
+  -- user_id = vendeur/bénéficiaire (comme wallet_transactions.beneficiaire_id), PAS l'acheteur —
+  -- NULL pour un revenu 100% plateforme sans vendeur (Koffi, abonnements/accréditations).
   CREATE TABLE IF NOT EXISTS wallet_ledger (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL,
+    user_id INTEGER,
     module TEXT NOT NULL,
     source_id INTEGER,
     source_label TEXT,
+    payeur_user_id INTEGER,
     payeur_nom TEXT,
+    payeur_email TEXT,
     montant_brut REAL NOT NULL,
     commission REAL DEFAULT 0,
     frais_prestataire REAL DEFAULT 0,
     montant_net REAL NOT NULL,
     devise TEXT DEFAULT 'EUR',
-    statut TEXT DEFAULT 'valide' CHECK(statut IN ('en_attente','valide','rembourse','annule')),
+    statut TEXT DEFAULT 'valide' CHECK(statut IN ('en_attente','valide','rembourse','annule','echoue')),
+    numero_recu TEXT,
+    moyen_paiement TEXT,
     created_at TEXT DEFAULT (datetime('now')),
     FOREIGN KEY(user_id) REFERENCES users(id)
   );
+`);
+
+/* Migration self-heal : wallet_ledger a gagné payeur_user_id/payeur_email/numero_recu/moyen_paiement,
+   user_id est devenu nullable, et le statut 'echoue' a été ajouté au CHECK (registre universel des
+   paiements, succès ET échecs, tous modules). SQLite ne permet pas de retirer/élargir un CHECK via
+   ALTER TABLE : on ne recrée la table que si l'ancienne contrainte est détectée (même recette que
+   adhesion_relances.niveau ci-dessus) — table jamais alimentée en production avant cette
+   fonctionnalité, donc aucune perte possible même dans le pire cas. */
+try {
+  const wlCols = db.prepare('PRAGMA table_info(wallet_ledger)').all().map(c=>c.name);
+  if (wlCols.length && !wlCols.includes('payeur_user_id')) db.exec("ALTER TABLE wallet_ledger ADD COLUMN payeur_user_id INTEGER");
+  if (wlCols.length && !wlCols.includes('payeur_email'))   db.exec("ALTER TABLE wallet_ledger ADD COLUMN payeur_email TEXT");
+  if (wlCols.length && !wlCols.includes('numero_recu'))    db.exec("ALTER TABLE wallet_ledger ADD COLUMN numero_recu TEXT");
+  if (wlCols.length && !wlCols.includes('moyen_paiement')) db.exec("ALTER TABLE wallet_ledger ADD COLUMN moyen_paiement TEXT");
+  const ancienneWL = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='wallet_ledger'").get();
+  if (ancienneWL && !/'echoue'/.test(ancienneWL.sql)) {
+    db.exec("ALTER TABLE wallet_ledger RENAME TO wallet_ledger_migration_tmp");
+    db.exec(`CREATE TABLE IF NOT EXISTS wallet_ledger (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER,
+      module TEXT NOT NULL,
+      source_id INTEGER,
+      source_label TEXT,
+      payeur_user_id INTEGER,
+      payeur_nom TEXT,
+      payeur_email TEXT,
+      montant_brut REAL NOT NULL,
+      commission REAL DEFAULT 0,
+      frais_prestataire REAL DEFAULT 0,
+      montant_net REAL NOT NULL,
+      devise TEXT DEFAULT 'EUR',
+      statut TEXT DEFAULT 'valide' CHECK(statut IN ('en_attente','valide','rembourse','annule','echoue')),
+      numero_recu TEXT,
+      moyen_paiement TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY(user_id) REFERENCES users(id)
+    )`);
+    db.exec(`INSERT INTO wallet_ledger (id,user_id,module,source_id,source_label,payeur_nom,montant_brut,commission,frais_prestataire,montant_net,devise,statut,created_at)
+              SELECT id,user_id,module,source_id,source_label,payeur_nom,montant_brut,commission,frais_prestataire,montant_net,devise,statut,created_at FROM wallet_ledger_migration_tmp`);
+    db.exec("DROP TABLE wallet_ledger_migration_tmp");
+  }
+} catch (e) { console.error('[migration wallet_ledger]', e.message); }
+
+/* Objectifs financiers (tableau de bord admin Finances, 2026-12-08) — seule donnée "saisie" du
+   module Finances (lecture des autres), car il n'existe aucune façon de "lire" une cible jamais
+   fixée. mois=NULL pour un objectif annuel. */
+db.exec(`
+  CREATE TABLE IF NOT EXISTS finance_objectifs (
+    id INTEGER PRIMARY KEY,
+    type TEXT CHECK(type IN ('mensuel','annuel')),
+    annee INTEGER NOT NULL,
+    mois INTEGER,
+    montant_cible REAL NOT NULL,
+    devise TEXT DEFAULT 'EUR',
+    defini_par INTEGER,
+    updated_at TEXT
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_finance_objectifs_periode ON finance_objectifs(type, annee, mois);
 `);
 
 /* ═══════════════════════════════════════════════
