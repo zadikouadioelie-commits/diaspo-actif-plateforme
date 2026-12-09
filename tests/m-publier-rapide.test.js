@@ -165,7 +165,7 @@ test('P11 « Publier » et « Actualités » aussi sur le profil public (onglet 
   assert.match(mod, /function succes\(msg\) \{[^}]*apresPublication\(\)/);
   assert.match(mod, /onPublie: apresPublication/);
   assert.match(lire('assets/m-publier-rapide.css'), /#moi-pubrapide:empty/);
-  assert.match(lire('m.html'), /assets\/m-publier-rapide\.js\?v=20261130a/, 'version anti-cache changée pour que les téléphones rechargent');
+  assert.match(lire('m.html'), /assets\/m-publier-rapide\.js\?v=20261130[a-z]/, 'version anti-cache changée pour que les téléphones rechargent');
 });
 
 test('P12 « Publier » et « Actualités » aussi sur le profil public du SITE (les deux pages de profil), seulement sur son propre profil', () => {

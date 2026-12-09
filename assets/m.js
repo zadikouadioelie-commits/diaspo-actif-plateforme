@@ -703,7 +703,8 @@
   }
   function paintFil() {
     const list = $(filSel()[0]), more = $(filSel()[1]); if (!list) return;
-    const cartesFil = S.fil.posts.filter(p => p.type !== 'compte_rendu' && !p.compte_rendu).map(p => actuVerte(postHtml(p))).filter(Boolean);
+    /* 2026-12-02 (demande explicite) : le compte-rendu est une actualité comme les autres — même fil, même ordre (publication la plus récente en haut) ; il garde sa cartouche bleue. */
+    const cartesFil = S.fil.posts.map(p => carteActu(p)).filter(Boolean);
     const html = pubIntercaler(cartesFil, 0, { 3: 'fil_sidebar' }, 6, 'vue_publication_restreinte').join('');
     if (!cartesFil.length) {
       list.innerHTML = `<div class="empty"><div class="ei">${ic('fil', 'l')}</div><b>${S.fil.mode === 'suivis' ? 'Rien à afficher pour l’instant' : S.fil.mode === 'mes' ? 'Vous n’avez encore rien publié' : 'Aucune publication'}</b>${esc(S.fil.conseil || (S.fil.mode === 'mes' ? 'Touchez « Créer » pour partager une actualité, une photo ou une vidéo.' : 'Revenez bientôt : la communauté publie chaque jour.'))}</div>`;
@@ -1689,6 +1690,11 @@
     if (!html || html.indexOf('<article class="card post"') !== 0) return html;
     return html.replace('<article class="card post"', '<article class="card post actu"').replace(/^(<article[^>]*>)/, '$1<div class="actu-band"><span aria-hidden="true">📰</span><b>ACTUALITÉ</b><small>de la communauté</small></div>');
   }
+  /* Carte d'une publication du fil : cartouche bleue pour un compte-rendu, verte pour toute autre actualité — rangées ensemble, par date (2026-12-02). */
+  function carteActu(p) {
+    if (p.type === 'compte_rendu' && p.compte_rendu && p.compte_rendu.evenement_id) return crCarte(p.compte_rendu);
+    return actuVerte(postHtml(p));
+  }
   /* Cartouche d'un compte-rendu dans les actualités : affiche, titre, date, ville, organisateur, aperçu du résumé, « Voir plus » et « Compte-rendu ». */
   /* Partager un compte-rendu (2026-12-02) : même panneau que les sondages (assets/sondage-partage.js, chargé au toucher) ; lien = page publique du compte-rendu. */
   const CR_TITRES = {};
@@ -1765,11 +1771,8 @@
   }
   /* « Toutes les actualités » : tous les comptes-rendus publiés (même ceux sans publication dans le fil), puis le fil complet. */
   async function paneActus() {
-    setPane('Actualités', `<div id="actu-crs"></div><div class="sec"><h2 class="sec-t"><span class="sic">${ic('fil')}</span><span>Publications</span></h2></div><div id="home-feed"></div>`);
-    api('/api/comptes-rendus/publies?limit=30').then(r => {
-      const l = r.comptes_rendus || [], el = $('#actu-crs'); if (!l.length || !el) return;
-      el.innerHTML = secHead('Comptes-rendus', 'doc') + l.map(crCarte).join('');
-    }).catch(() => { });
+    /* 2026-12-02 (demande explicite) : plus de bloc « Comptes-rendus » placé avant les publications — ils sont dans le fil, à leur date, comme toute actualité. */
+    setPane('Actualités', `<div id="home-feed"></div>`);
     viewFil();
   }
   /* ---------- Actualités de l'accueil : défilement par lots + visionneur à balayage (2026-10-09, demande explicite) ----------
@@ -1778,18 +1781,10 @@
      Couleurs inchangées : compte-rendu = bleu scintillant, toute autre actualité = vert scintillant. */
   const ACTU_PAS = 5, ACTU_MAX = 20;
   const ACTU = { liste: [], affiche: 0, page: 0, pages: 1, busy: false, obs: null, crs: [] };
-  /* Range un lot de publications dans l'ordre reçu et y intercale, selon leur date, les comptes-rendus en attente (ACTU.crs, du plus récent au plus ancien) ;
-     au dernier lot, les comptes-rendus restants (plus anciens que tout) ferment la liste. */
+  /* Range un lot de publications du fil (comptes-rendus compris) par date, la plus récente en haut. */
   function actusFusion(posts) {
-    const sortie = [];
-    /* Comme avant sur le premier lot : les publications sont rangées par date (l'API les brasse), les comptes-rendus s'y glissent à leur date. */
-    posts.slice().sort((a, b) => tsDe(b.created_at) - tsDe(a.created_at)).forEach(p => {
-      const ts = tsDe(p.created_at);
-      while (ACTU.crs.length && ACTU.crs[0].ts > ts) sortie.push(ACTU.crs.shift().x);
-      sortie.push({ h: actuVerte(postHtml(p)) });
-    });
-    if (ACTU.page >= ACTU.pages) while (ACTU.crs.length) sortie.push(ACTU.crs.shift().x);
-    return sortie;
+    /* 2026-12-02 : comptes-rendus et autres publications arrivent ensemble du fil et suivent la même règle (la plus récente en haut). */
+    return posts.slice().sort((a, b) => tsDe(b.created_at) - tsDe(a.created_at)).map(p => ({ h: carteActu(p) }));
   }
   const tsDe = x => { const t = Date.parse(x); return isNaN(t) ? 0 : t; };
   async function actusPosts() {
@@ -1797,7 +1792,7 @@
     const r = await api('/api/fil?mode=tous&page=' + ACTU.page + '&limit=10').catch(() => null);
     if (!r) { ACTU.page--; ACTU.pages = ACTU.page; return []; }
     ACTU.pages = r.pages || 1;
-    const l = (r.posts || []).filter(p => p.type !== 'compte_rendu' && !p.compte_rendu && postHtml(p));
+    const l = (r.posts || []).filter(p => carteActu(p));
     l.forEach(p => { postCache[p.id] = p; });
     return l;
   }
@@ -1838,10 +1833,9 @@
   async function actusInit() {
     if (ACTU.obs) { ACTU.obs.disconnect(); ACTU.obs = null; }
     Object.assign(ACTU, { liste: [], affiche: 0, page: 0, pages: 1, busy: false, crs: [] });
-    const [cr, posts] = await Promise.all([api('/api/comptes-rendus/publies?limit=30').catch(() => ({ comptes_rendus: [] })), actusPosts()]);
-    /* Le compte-rendu n'est plus épinglé en tête (2026-11-02, demande explicite) : il garde sa cartouche bleue mais prend sa place par date, comme
-       toute autre actualité (2ᵉ s'il doit être 2ᵉ, 3ᵉ s'il doit être 3ᵉ). Les comptes-rendus attendent dans ACTU.crs et s'insèrent au fil des lots. */
-    ACTU.crs = (cr.comptes_rendus || []).map(c => ({ ts: tsDe(c.publie_le), x: { h: crCarte(c) } })).sort((a, b) => b.ts - a.ts);
+    /* Le compte-rendu n'est plus à part (2026-11-02, puis 2026-12-02) : c'est une publication du fil comme les autres, il garde sa cartouche bleue
+       et prend sa place par date de publication, avec la même pagination et la même règle que toute actualité. */
+    const posts = await actusPosts();
     ACTU.liste = actusFusion(posts);
     if (!ACTU.liste.length) return;
     homeBlock('home-actus', 'Actualités', '<div id="actu-liste"></div><div id="actu-fin" style="min-height:2px"></div>', '<a href="#/actualites" class="sec-more">Toutes les actualités ›</a>', 'Les derniers comptes-rendus et publications. Touchez une actualité pour parcourir les suivantes.');

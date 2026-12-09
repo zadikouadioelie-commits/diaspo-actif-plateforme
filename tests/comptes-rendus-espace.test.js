@@ -61,26 +61,15 @@ test('API : pages, recherche et événements non publics exclus', async () => {
   } finally { await env.stop(); }
 });
 
-test('Téléphone : plus d\'épinglage des comptes-rendus en tête des actualités', () => {
+test('Téléphone : le compte-rendu est une actualité comme les autres (même fil, même ordre, rien en tête)', () => {
   const m = source('assets/m.js');
   assert.ok(!/crs\.slice\(0, 3\)/.test(m), 'les 3 derniers comptes-rendus ne sont plus forcés en tête');
   assert.match(m, /function actusFusion\(posts\)/);
-  assert.match(m, /ACTU\.crs\[0\]\.ts > ts/);
-});
-
-test('Téléphone : la logique d\'insertion par date place le compte-rendu à sa vraie place (2ᵉ, 3ᵉ…)', () => {
-  /* Même algorithme que actusFusion, isolé : posts reçus dans l'ordre, comptes-rendus insérés selon leur date. */
-  const fusion = (posts, crs) => {
-    const sortie = []; crs = crs.slice().sort((a, b) => b.ts - a.ts);
-    posts.forEach(p => { while (crs.length && crs[0].ts > p.ts) sortie.push(crs.shift().n); sortie.push(p.n); });
-    while (crs.length) sortie.push(crs.shift().n);
-    return sortie;
-  };
-  const posts = [{ n: 'A', ts: 100 }, { n: 'B', ts: 90 }, { n: 'C', ts: 80 }, { n: 'D', ts: 70 }];
-  assert.deepEqual(fusion(posts, [{ n: 'CR', ts: 95 }]), ['A', 'CR', 'B', 'C', 'D'], '2ᵉ place');
-  assert.deepEqual(fusion(posts, [{ n: 'CR', ts: 85 }]), ['A', 'B', 'CR', 'C', 'D'], '3ᵉ place');
-  assert.deepEqual(fusion(posts, [{ n: 'CR', ts: 150 }]), ['CR', 'A', 'B', 'C', 'D'], 'plus récent que tout : en tête, seulement parce que plus récent');
-  assert.deepEqual(fusion(posts, [{ n: 'CR', ts: 10 }]), ['A', 'B', 'C', 'D', 'CR'], 'plus ancien que tout : en dernier');
+  assert.match(m, /function carteActu\(p\)/, 'une seule carte pour toute publication du fil');
+  assert.match(m, /crCarte\(p\.compte_rendu\)/, 'le compte-rendu garde sa cartouche bleue');
+  assert.ok(!/ACTU\.crs\[0\]/.test(m), 'plus de liste de comptes-rendus à part fusionnée dans le fil');
+  assert.ok(!/id="actu-crs"/.test(m), 'plus de bloc « Comptes-rendus » avant les publications dans « Toutes les actualités »');
+  assert.ok(!/filter\(p => p\.type !== 'compte_rendu'/.test(m), 'les publications de type compte_rendu ne sont plus écartées du fil');
 });
 
 test('Boutons : site (Événements) et redirection téléphone', () => {
