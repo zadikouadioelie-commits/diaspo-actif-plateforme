@@ -44210,7 +44210,8 @@ ${jsonLd}
     /* GET /api/reseau — recherche d'initiatives immatriculées */
     if (req.method === "GET" && pathname === "/api/reseau") {
       const { q, secteur, type, pays, ville, langue, services, accreditation, limit: lim } = parsed.query;
-      let sql = `SELECT i.* FROM initiatives i WHERE i.numero_immatriculation IS NOT NULL AND i.numero_immatriculation != '' AND (i.reseau_visible IS NULL OR i.reseau_visible=1)`;
+      let sql = `SELECT i.* FROM initiatives i WHERE i.numero_immatriculation IS NOT NULL AND i.numero_immatriculation != '' AND (i.reseau_visible IS NULL OR i.reseau_visible=1)
+        AND (i.owner_user_id IS NULL OR i.owner_user_id NOT IN (SELECT id FROM users WHERE email LIKE '%@diaspoactif.invalid' OR is_demo=TRUE))`; /* mêmes exclusions que l'annuaire : compte supprimé (adresse anonymisée) ou compte de démonstration */
       const params = [];
       if (q) { sql += ` AND (i.nom LIKE ? OR i.description LIKE ? OR i.domaine LIKE ?)`; params.push(`%${q}%`,`%${q}%`,`%${q}%`); }
       if (secteur) { sql += ` AND i.domaine=?`; params.push(secteur); }
