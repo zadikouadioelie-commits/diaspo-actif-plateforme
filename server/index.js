@@ -37806,26 +37806,24 @@ ${jsonLd}
         if (invitation) {
           const inviteur = await db.prepare("SELECT id, nom, prenom, role, photo_url FROM users WHERE id=?").get(invitation.inviter_user_id);
           let nomAffiche = inviteur ? [inviteur.prenom, inviteur.nom].filter(Boolean).join(" ") : "";
+          let imageCompte = inviteur?.photo_url || null;   // repli de la miniature : le logo / la photo du compte qui invite
           if (inviteur?.role === "initiative") {
-            const init = await db.prepare("SELECT nom FROM initiatives WHERE owner_user_id=?").get(inviteur.id);
+            const init = await db.prepare("SELECT nom, logo_url FROM initiatives WHERE owner_user_id=?").get(inviteur.id);
             if (init?.nom) nomAffiche = init.nom;
+            if (init?.logo_url) imageCompte = init.logo_url;
           }
           const escAttr = s => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
           const domaineTxt = [invitation.domaine_icone, invitation.domaine_nom].filter(Boolean).join(' ')
             + (invitation.sous_domaine_nom ? ' · ' + invitation.sous_domaine_nom : '');
-          const titre = `${nomAffiche || "Un membre Diaspo'Actif"} vous invite — ${domaineTxt}`;
-          const description = `${domaineTxt} — Rejoignez la plateforme mondiale de la diaspora engagée sur Diaspo'Actif.`;
-          let image = 'https://diaspoactif.com/assets/og-image.png';
-          if (invitation.banniere_url) {
-            image = invitation.banniere_url.startsWith('http')
-              ? invitation.banniere_url
-              : `https://diaspoactif.com${invitation.banniere_url.startsWith('/') ? '' : '/'}${invitation.banniere_url}`;
-          }
-          html = html
-            .replace(/<title>[^<]*<\/title>/, `<title>${escAttr(titre)}</title>`)
-            .replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${escAttr(titre)}">`)
-            .replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${escAttr(description)}">`)
-            .replace(/<meta property="og:image" content="[^"]*">/, `<meta property="og:image" content="${escAttr(image)}">`);
+          /* Aperçu de lien (WhatsApp…), demande du 2026-12-10 : « Diaspo'Actif Officiel vous invite à créer votre compte et à contribuer à l'écosystème
+             de la diaspora engagée », avec la miniature choisie à la création du lien ; à défaut, le logo / la photo du compte qui invite ; en dernier recours,
+             l'image du site. Une adresse d'image doit être absolue (http/https ou /chemin) : une image « data: » n'est pas lisible par un robot. */
+          const base = 'https://diaspoactif.com';
+          const absolue = u => { const v = String(u || '').trim(); if (/^https?:\/\//i.test(v)) return v; if (v.startsWith('/') && !v.startsWith('//')) return base + v; return null; };
+          const titre = `${nomAffiche || "Un membre Diaspo'Actif"} vous invite à créer votre compte`;
+          const description = `Créez votre compte et contribuez à l'écosystème de la diaspora engagée${domaineTxt ? ' — ' + domaineTxt : ''}.`;
+          const image = absolue(invitation.banniere_url) || absolue(imageCompte) || `${base}/assets/og-image.png`;
+          html = apercuLien(html, { titre, description, image, url: `${base}/join/${encodeURIComponent(code)}` });
         }
       } catch (e) { console.error('[join-og]', e.message); }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
