@@ -44196,7 +44196,7 @@ ${jsonLd}
         nationalites_concernees: safeParseArray(row.nationalites_concernees),
         accreditations: await initAccreds(row.id),
         nb_recommandations: await countRecos(row.id),
-        nb_affiliations: (await db.prepare(`SELECT COUNT(*) as c FROM reseau_affiliations WHERE destinataire_id=? AND statut='accepte'`).get(row.id))?.c || 0,
+        nb_affiliations: Number((await db.prepare(`SELECT COUNT(*) as c FROM reseau_affiliations WHERE destinataire_id=? AND statut='accepte'`).get(row.id))?.c) || 0, // Number() : Postgres renvoie les COUNT en texte (sinon « 0 »+« 1 » s'additionnait en « 01 »)
       };
     }
 

@@ -7,7 +7,7 @@ html body.nd .reseau-hero{background:radial-gradient(ellipse at 70% 40%,rgba(227
 html body.nd .reseau-hero::before{display:none}
 html body.nd .reseau-hero h1{font-family:var(--nd-display);font-weight:500;font-size:clamp(30px,3.6vw,46px);letter-spacing:-.01em;color:#fff}
 html body.nd .reseau-hero p{color:var(--nd-doux);opacity:1}
-html body.nd .hero-stat .val{font-family:var(--nd-display);font-weight:500;background:var(--nd-degore);-webkit-background-clip:text;background-clip:text;color:transparent}
+html body.nd .hero-stat .val{font-family:var(--nd-sans);font-weight:800;font-variant-numeric:lining-nums tabular-nums;letter-spacing:.01em;background:var(--nd-degore);-webkit-background-clip:text;background-clip:text;color:transparent}
 html body.nd .hero-stat .lbl{color:var(--nd-doux);opacity:1;letter-spacing:.1em}
 
 /* ═══ barre de recherche et onglets ═══ */

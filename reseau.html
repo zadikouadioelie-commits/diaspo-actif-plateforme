@@ -699,7 +699,7 @@ async function loadHeroStats(){
     const{initiatives}=await apiCall('GET','/reseau?limit=200');
     document.getElementById('hero-total').textContent=initiatives.length;
     document.getElementById('hero-pays').textContent=new Set(initiatives.map(i=>i.pays).filter(Boolean)).size;
-    const totalAffil=initiatives.reduce((s,i)=>s+(i.nb_affiliations||0),0);
+    const totalAffil=initiatives.reduce((s,i)=>s+(Number(i.nb_affiliations)||0),0);
     document.getElementById('hero-affiliations').textContent=totalAffil;
     document.getElementById('hero-secteurs').textContent=new Set(initiatives.map(i=>i.domaine).filter(Boolean)).size;
   }catch(e){}
