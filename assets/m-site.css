@@ -16,6 +16,9 @@ html.m-site:not(.m-sombre), html.m-site:not(.m-sombre) body { background: #EEF2F
 #m-site-top a { display: flex; align-items: center; gap: 10px; height: 56px; color: #fff; text-decoration: none; font-size: 17px; font-weight: 700; }
 #m-site-top img { width: 34px; height: 34px; border-radius: 9px; background: #fff; object-fit: contain; padding: 3px; }
 #m-site-top small { display: block; font-size: 11px; font-weight: 600; color: #cbd5e1; line-height: 1; margin-bottom: 2px; }
+/* Titre de la page sur UNE ligne, coupé par « … » : un long titre (ex. « Nom d'une association vous invite — Domaine ») débordait de la barre de 56 px et était rogné en haut. */
+#m-site-top a > span { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#m-site-top img { flex: none; }
 html.m-site .topbar, html.m-site header.topbar, html.m-site .footer, html.m-site footer.footer, html.m-site .sidebar-toggle,
 html.m-site #admin-junior-lock, html.m-site #sidebar, html.m-site .mobile-bottom-nav { display: none !important; }
 /* Bug réel trouvé en vérifiant (2026-10-08, capture à l'appui : "beaucoup de choses ici qui ne

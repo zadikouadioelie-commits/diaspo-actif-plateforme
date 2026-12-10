@@ -24,6 +24,11 @@
 <link rel="stylesheet" href="/assets/ui-enhancements.v2.css">
 <link rel="stylesheet" href="/assets/design-upgrade.v2.css">
 <link rel="stylesheet" href="/assets/theme-manager.css">
+<!-- Design « Nuit dorée » (2026-12-10) : retrait = enlever class="nd" sur le body et ces 3 liens -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,500;0,6..96,600;1,6..96,500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/theme-nuit-doree.css?v=8">
+<link rel="stylesheet" href="/assets/join-nuit-doree.css?v=2">
 <style>
   .jn-wrap{min-height:calc(100vh - 160px);display:flex;flex-direction:column;align-items:center;gap:16px;padding:30px 16px;}
   .jn-card{background:var(--card);border:1.5px solid var(--border);border-radius:20px;padding:36px 30px;max-width:460px;width:100%;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.08);}
@@ -64,7 +69,7 @@
   .jn-loading{color:var(--muted);font-size:13.5px;}
 </style>
 </head>
-<body>
+<body class="nd">
 <div class="page">
 
   <header class="topbar">
@@ -162,7 +167,7 @@
   // Un visiteur déjà connecté voit l'invitation en entier (qui invite, domaine, aperçu
   // annuaire) mais sans proposition de créer un nouveau compte — juste un lien vers le sien.
   const ctaHtml = dejaConnecte
-    ? `<div class="jn-inactive" style="background:#eff6ff;border-color:#bfdbfe;color:#1e40af;">👋 Vous êtes déjà connecté(e) sur Diaspo'Actif.</div>
+    ? `<div class="jn-inactive jn-info">👋 Vous êtes déjà connecté(e) sur Diaspo'Actif.</div>
        <div class="jn-actions"><a class="jn-btn jn-btn-utilisateur" href="/index.html">Aller à mon tableau de bord</a></div>`
     : `${typesHtml}
        <div class="jn-actions">

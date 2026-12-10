@@ -1,0 +1,68 @@
+/* Design « Nuit dorée » — page d'invitation / lien de parrainage (join.html, servie sur /join/CODE), 2026-12-10.
+   Complète assets/theme-nuit-doree.css (fond, barre du haut, pied de page). Tout est préfixé html body.nd : sans class="nd" sur <body>, la page garde son design précédent.
+   Recadrage : rien ne doit dépasser d'une carte ni de l'écran (longs noms, bannière, aperçu de l'annuaire) ; le bas de page laisse la place à la barre de navigation du téléphone.
+   Retour arrière : retirer class="nd" sur <body> et les 3 liens de feuille dans le <head> de join.html. */
+html body.nd{--jn-or:#E3C06E;--jn-or2:#B9893A;--jn-texte:#E8ECF6;--jn-doux:#AEB8D0;--jn-faible:#8591AD;--jn-verre:rgba(255,255,255,.05);--jn-verre2:rgba(255,255,255,.09);
+  --jn-bord:rgba(227,192,110,.3);--jn-bord2:rgba(255,255,255,.13);--jn-degore:linear-gradient(135deg,#F3DC9B 0%,#E3C06E 38%,#B9893A 100%);
+  --jn-serif:'Bodoni Moda','Didot',Georgia,serif}
+
+/* ═══ page : rien ne dépasse de l'écran, place pour la barre de navigation du bas ═══ */
+html body.nd .jn-wrap{box-sizing:border-box;width:100%;max-width:100%;padding:28px 14px calc(104px + env(safe-area-inset-bottom,0px));color:var(--jn-texte)}
+html body.nd .jn-wrap>*{min-width:0}
+html body.nd :is(.jn-card,.jn-apercu){width:100%;max-width:460px}
+html body.nd .jn-wrap :is(h1,p,div,a,span){overflow-wrap:anywhere}
+html body.nd .jn-loading{color:var(--jn-doux)}
+
+/* ═══ carte d'invitation ═══ */
+html body.nd .jn-card{box-sizing:border-box;position:relative;overflow:hidden;padding:34px 26px 28px;background:var(--jn-verre);backdrop-filter:blur(10px);
+  border:1px solid var(--jn-bord2);border-top:3px solid var(--jn-or);border-radius:26px;box-shadow:0 30px 60px -36px rgba(0,0,0,.95);color:var(--jn-texte)}
+html body.nd .jn-banniere{width:calc(100% + 52px);max-width:none;height:150px;margin:-34px -26px 20px;border-radius:0;object-fit:cover;object-position:center;
+  box-shadow:inset 0 -60px 50px -40px rgba(6,10,20,.9)}
+html body.nd .jn-avatar{width:84px;height:84px;margin:0 auto 16px;border:2px solid var(--jn-or);background:var(--jn-verre2);box-shadow:0 10px 28px -12px rgba(227,192,110,.55)}
+html body.nd .jn-avatar-fallback{width:84px;height:84px;margin:0 auto 16px;border:2px solid var(--jn-bord);background:var(--jn-verre2);color:var(--jn-or)}
+html body.nd .jn-titre{font-family:var(--jn-serif);font-weight:600;font-size:clamp(22px,6vw,27px);line-height:1.2;letter-spacing:-.005em;color:#fff;margin:0 0 8px}
+html body.nd .jn-sous{color:var(--jn-doux);font-size:14px}
+html body.nd .jn-domaine{background:var(--jn-verre2);border:1px solid var(--jn-bord);color:var(--jn-or);max-width:100%;white-space:normal;text-align:center}
+
+/* ═══ types de compte ═══ */
+html body.nd .jn-types{gap:10px}
+html body.nd .jn-type{background:var(--jn-verre);border:1px solid var(--jn-bord2);border-radius:16px}
+html body.nd .jn-type>div{min-width:0}
+html body.nd .jn-type-titre{color:#fff}
+html body.nd .jn-type-desc{color:var(--jn-doux)}
+
+/* ═══ boutons ═══ */
+html body.nd .jn-btn{box-sizing:border-box;width:100%;min-height:48px;border-radius:999px;font-weight:800;text-align:center;text-decoration:none;white-space:normal;line-height:1.25;transition:transform .3s,filter .3s,border-color .3s,background .3s}
+html body.nd .jn-btn-utilisateur{background:var(--jn-degore)!important;color:#1a1202!important;border:0;box-shadow:0 10px 26px -12px rgba(227,192,110,.8)}
+html body.nd .jn-btn-utilisateur:hover{filter:brightness(1.06);transform:translateY(-1px)}
+html body.nd .jn-btn-initiative{background:var(--jn-verre)!important;color:var(--jn-texte)!important;border:1px solid var(--jn-bord)!important}
+html body.nd .jn-btn-initiative:hover{background:var(--jn-verre2)!important;border-color:var(--jn-or)!important;color:var(--jn-or)!important}
+html body.nd .jn-deja{color:var(--jn-doux);margin:16px 0 0}
+html body.nd .jn-deja a{color:var(--jn-or);font-weight:800}
+
+/* ═══ avis : invitation inactive / déjà connecté(e) ═══ */
+html body.nd .jn-inactive{background:rgba(245,197,107,.12);border:1px solid rgba(245,197,107,.38);color:#F5C56B;border-radius:14px}
+html body.nd .jn-inactive.jn-info{background:rgba(127,166,224,.12);border-color:rgba(127,166,224,.4);color:#BFD3F5}
+
+/* ═══ aperçu « Déjà sur Diaspo'Actif » ═══ */
+html body.nd .jn-apercu{box-sizing:border-box;padding:0 2px}
+html body.nd .jn-apercu-titre{color:var(--jn-or);letter-spacing:.16em;font-weight:800}
+html body.nd .jn-apercu-grid{gap:10px}
+html body.nd .jn-apercu-carte{box-sizing:border-box;overflow:hidden;min-width:0;flex:1 1 130px;max-width:160px;background:var(--jn-verre);border:1px solid var(--jn-bord2);border-radius:18px;padding:14px 10px;box-shadow:0 18px 36px -26px rgba(0,0,0,.95)}
+html body.nd .jn-apercu-carte:hover{border-color:var(--jn-or);transform:translateY(-2px)}
+html body.nd .jn-apercu-photo{border:2px solid var(--jn-bord);background:var(--jn-verre2)}
+html body.nd .jn-apercu-photo-fallback{background:var(--jn-verre2);border:1px solid var(--jn-bord);color:var(--jn-or)}
+html body.nd .jn-apercu-nom{color:#fff;max-width:100%;min-width:0;text-align:center;line-height:1.25;overflow-wrap:anywhere}
+html body.nd .jn-apercu-meta{color:var(--jn-doux);max-width:100%;min-width:0;text-align:center}
+html body.nd .jn-apercu-badge{color:var(--jn-or)}
+
+@media (max-width:380px){
+  html body.nd .jn-card{padding:30px 18px 24px}
+  html body.nd .jn-banniere{width:calc(100% + 36px);margin:-30px -18px 18px}
+}
+
+/* ═══ barre du haut du téléphone (assets/m-site.css) : sombre et dorée comme le reste ═══ */
+html.m-site body.nd #m-site-top{background:rgba(8,13,30,.94);backdrop-filter:blur(14px);border-bottom:1px solid var(--jn-bord);box-shadow:0 18px 40px -26px #000}
+html.m-site body.nd #m-site-top a{font-family:var(--jn-serif);font-weight:600;font-size:16px}
+html.m-site body.nd #m-site-top small{font-family:'Manrope',system-ui,sans-serif;color:var(--jn-or);letter-spacing:.14em;text-transform:uppercase;font-size:10px;font-weight:800}
+html.m-site body.nd #m-site-top img{border:1px solid var(--jn-bord)}
