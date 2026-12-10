@@ -120,7 +120,13 @@
       <textarea id="pr-leg" class="pr-champ" rows="3" maxlength="600" placeholder="Dites-en un mot…"></textarea>
       ${pied('Publier la photo')}`;
     brancherRetour();
-    const maj = () => { $('#pr-go').disabled = !(fichier && $('#pr-leg').value.trim()); };
+    /* Le bouton ne doit exiger QUE la photo : s'il fallait aussi la légende pour l'activer, taper
+       « Publier » juste après avoir choisi la photo (sans légende) ne faisait RIEN de visible — le
+       bouton désactivé ne déclenche jamais son onclick, qui est pourtant le seul endroit où
+       « Ajoutez une courte légende » s'affiche (bug réel signalé : « sur téléphone il ne se passe
+       rien quand elle essaie de publier », 2026-12-10). La légende reste obligatoire côté serveur ;
+       seul le message d'erreur doit rester atteignable. */
+    const maj = () => { $('#pr-go').disabled = !fichier; };
     $('#pr-leg').oninput = maj;
     $('#pr-fichier').onchange = e => {
       const f = e.target.files[0]; if (!f) return;
@@ -212,7 +218,11 @@
     const texteOk = () => article
       ? ($('#pr-titre').value.trim().length >= 3 && $('#pr-texte').value.trim().length >= 30)
       : !!$('#pr-leg').value.trim();
-    const maj = () => { $('#pr-go').disabled = !(fichier && diag && diag.ok && texteOk()); };
+    /* Vidéo simple : la légende ne doit pas conditionner l'activation du bouton, sinon taper
+       « Publier » juste après avoir choisi le fichier (sans légende) ne fait RIEN de visible — même
+       bug que la photo ci-dessus. L'article vidéo garde son exigence (titre + texte = le contenu
+       même de l'article, pas un à-côté qu'on oublie). */
+    const maj = () => { $('#pr-go').disabled = !(fichier && diag && diag.ok && (!article || texteOk())); };
     (article ? ['#pr-titre', '#pr-texte'] : ['#pr-leg']).forEach(s => { $(s).oninput = maj; });
     const progres = (pct, txt) => { $('#pr-prog').hidden = false; $('#pr-prog-i').style.width = Math.max(0, Math.min(100, pct)) + '%'; $('#pr-prog-t').textContent = txt; };
     $('#pr-fichier').onchange = async e => {

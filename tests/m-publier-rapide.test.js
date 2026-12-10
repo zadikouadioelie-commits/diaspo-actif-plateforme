@@ -92,10 +92,17 @@ test('P5 la feuille propose les 4 choix ; la vidéo est désactivée pour un com
   assert.match(sb.innerHTML, /publiez un Réel/);
 });
 
-test('P6 règles de saisie : légende exigée (photo, vidéo), titre + texte (article), adresse vidéo jamais fournie par le client', () => {
+test('P6 règles de saisie : légende exigée (photo, vidéo) avec message visible au clic — pas un bouton muet —, titre + texte (article), adresse vidéo jamais fournie par le client', () => {
   const j = lire('assets/m-publier-rapide.js');
-  assert.ok(j.includes("!(fichier && $('#pr-leg').value.trim())"), 'photo : légende exigée');
-  assert.ok(j.includes('fichier && diag && diag.ok && texteOk()'), 'vidéo : fichier contrôlé + texte exigés');
+  /* Le bouton ne doit s'activer que sur le fichier choisi : sinon taper « Publier » juste après avoir
+     choisi la photo/vidéo (sans légende) ne faisait RIEN de visible, le bouton désactivé ne déclenchant
+     jamais son onclick — seul endroit où l'erreur de légende manquante s'affiche (bug réel signalé
+     « sur téléphone il ne se passe rien », corrigé 2026-12-10). La légende reste exigée, mais au clic,
+     avec un message. */
+  assert.ok(j.includes("$('#pr-go').disabled = !fichier;"), 'photo : le bouton s’active dès la photo choisie (pas besoin de la légende pour cliquer)');
+  assert.ok(j.includes("if (!legende) { erreur('Ajoutez une courte légende.'); return; }"), 'photo : la légende reste exigée au clic, avec un message visible');
+  assert.ok(j.includes('fichier && diag && diag.ok && (!article || texteOk())'), 'vidéo simple : fichier contrôlé suffit à activer le bouton ; article vidéo : texte encore exigé pour activer');
+  assert.ok(j.includes("if (!texteOk()) { erreur(article ? 'Ajoutez un titre et un texte (30 caractères au moins).' : 'Ajoutez une courte légende.'); return; }"), 'vidéo simple : la légende reste exigée au clic, avec un message visible');
   assert.ok(j.includes("$('#pr-titre').value.trim().length >= 3 && $('#pr-texte').value.trim().length >= 30"), 'article : titre + texte');
   assert.ok(j.includes('video_direct: preuve'));
   assert.ok(j.includes("pub_type: 'article_video', article_titre"));
