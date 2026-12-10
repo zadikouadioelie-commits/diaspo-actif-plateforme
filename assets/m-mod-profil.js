@@ -58,6 +58,17 @@
 .pf-part>*{background:var(--bg);border-radius:12px;padding:10px;text-align:center;font-size:13px;font-weight:700;color:inherit;word-break:break-word}
 .pf-part img{width:100%;height:46px;object-fit:contain;margin-bottom:4px;display:block}
 .pf-note{margin:10px 0 0;font-size:12px;color:var(--muted)}
+.pf-pbande{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 12px;padding:10px 12px;border-radius:12px;border:1px solid #99f6e4;background:linear-gradient(135deg,#f0fdfa,#ccfbf1);color:#0f766e}
+.pf-pbande b.n{font-size:24px;line-height:1;font-weight:800}
+.pf-pbande .l{font-size:13px;font-weight:700}
+.pf-pbande .t{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}
+.pf-pbande .t span{background:#fff;border:1px solid #99f6e4;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700}
+.pf-pbande .d{font-size:12px;color:var(--muted)}
+.pf-pde{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 12px;padding:10px 12px;border-radius:12px;border:1px solid #99f6e4;background:linear-gradient(135deg,#f0fdfa,#ccfbf1)}
+.pf-pde>b{font-size:13px;color:#0f766e}
+.pf-pde a{display:inline-flex;align-items:center;gap:6px;min-height:36px;background:#fff;border:1px solid #99f6e4;border-radius:99px;padding:3px 12px 3px 4px;font-size:13px;font-weight:700;color:#0f766e;text-decoration:none}
+.pf-pde a img,.pf-pde a i{width:26px;height:26px;border-radius:50%;object-fit:cover;flex:none;font-style:normal;display:inline-flex;align-items:center;justify-content:center;background:#ccfbf1}
+.pf-part .dep{font-weight:500;font-size:12px;color:var(--muted)}
 .pf-det{margin-bottom:12px}
 .pf-det>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);padding:0 14px;font-weight:800;color:var(--navy)}
 .pf-det>summary::-webkit-details-marker{display:none}
@@ -81,6 +92,27 @@
     ReelsProfil.monter(m, { auteurId: uid, estMoi: !!(S.me && Number(S.me.id) === Number(uid)), viewerOpts: {
       onOpenPost: id => { location.hash = '#/post/' + id; }, onOpenProfile: id => { location.hash = '#/profil/' + id; }, onLogin: () => A.openLogin('Connectez-vous pour créer un Reel.') } });
   };
+  /* Partenaires (2026-12-06) : même présentation que le site — bande récapitulative (nombre, répartition par type, plus ancien partenariat), cartes avec « Depuis mois année »,
+     et, en tête de profil, « Partenaire de… » (associations qui identifient ce compte comme partenaire). Les données viennent des mêmes routes que le site. */
+  const MOIS_P = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  const depuisP = d => { const m = /^(\d{4})-(\d{2})/.exec(String(d || '')); return m ? MOIS_P[+m[2] - 1] + ' ' + m[1] : ''; };
+  const lienP = u => /^\/[^/]|^https?:\/\//.test(String(u || ''));
+  function partenairesHtml(liste) {
+    if (!liste.length) return '';
+    const types = {}; liste.forEach(p => { const t = String(p.type_partenaire || 'Partenaire').trim() || 'Partenaire'; types[t] = (types[t] || 0) + 1; });
+    const annees = liste.map(p => parseInt(String(p.depuis || '').slice(0, 4), 10)).filter(Boolean);
+    const bande = `<div class="pf-pbande"><b class="n">${liste.length}</b><span class="l">partenaire${liste.length > 1 ? 's' : ''}</span>${annees.length ? `<span class="d">Depuis ${Math.min(...annees)}</span>` : ''}<div class="t">${Object.entries(types).map(([t, n]) => `<span>${esc(t)} · ${n}</span>`).join('')}</div></div>`;
+    const cartes = liste.slice(0, 12).map(p => {
+      const dep = depuisP(p.depuis);
+      const inner = `${p.logo_url ? `<img src="${attrUrl(p.logo_url)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${esc(p.nom || '')}${p.type_partenaire ? `<div class="small muted" style="font-weight:500">${esc(p.type_partenaire)}</div>` : ''}${dep ? `<div class="dep">Depuis ${esc(dep)}</div>` : ''}`;
+      return p.profil_url && lienP(p.profil_url) ? `<a href="${esc(attrUrl(p.profil_url))}">${inner}</a>` : `<div>${inner}</div>`;
+    }).join('');
+    return bande + `<div class="pf-part">${cartes}</div>`;
+  }
+  function partenaireDeHtml(liste) {
+    if (!liste || !liste.length) return '';
+    return `<div class="pf-pde"><b>🤝 Partenaire de</b>${liste.map(a => `<a href="#/profil/i/${encodeURIComponent(a.id)}">${a.logo_url ? `<img src="${attrUrl(a.logo_url)}" alt="" onerror="this.remove()">` : '<i>🤝</i>'}${esc(a.nom || '')}</a>`).join('')}</div>`;
+  }
   const sec = (titre, html) => html ? `<section class="pf-sec"><h3>${esc(titre)}</h3>${html}</section>` : '';
   const url = u => { u = String(u || '').trim(); if (!u) return ''; return /^https?:\/\//i.test(u) ? u : 'https://' + u; };
   const rich = v => v ? `<div class="rich">${richHtml(v)}</div>` : '';
@@ -161,11 +193,12 @@
   async function initiative(id) {
     let r; try { r = (await api('/api/initiatives/' + encodeURIComponent(id))).initiative; } catch (e) { return rendre('Profil', `<div class="empty"><b>Profil introuvable</b>${esc(e.message)}</div>`); }
     const sous = p => api('/api/initiatives/' + encodeURIComponent(r.id) + p).catch(() => ({}));
-    const [avis, pubs, prods, eq, part, camp, sc, evs] = await Promise.all([
+    const [avis, pubs, prods, eq, part, camp, sc, evs, partDe] = await Promise.all([
       sous('/avis'), sous('/publications'),
       r.vitrine_active ? sous('/produits') : Promise.resolve({}),
       sous('/equipe'), sous('/partenaires'), sous('/campagnes-actives'), sous('/score-activite'),
-      r.owner_user_id ? api('/api/evenements?owner=' + encodeURIComponent(r.owner_user_id)).catch(() => ({})) : Promise.resolve({})
+      r.owner_user_id ? api('/api/evenements?owner=' + encodeURIComponent(r.owner_user_id)).catch(() => ({})) : Promise.resolve({}),
+      sous('/partenaire-de')
     ]);
     const dom = domLabel(r.domaine_principal) || r.domaine || '';
     const verifiee = r.organisation_verifiee || (r.certif && r.certif.niveau);
@@ -218,7 +251,7 @@
       sec('Campagnes en cours', campagnes.map(c => `<div class="pf-rev"><b>${esc(c.nom)}</b>${c.objectif_membres ? `<div class="small muted">Objectif : ${esc(c.objectif_membres)} membres</div>` : ''}${S.me && Number(S.me.id) === Number(r.owner_user_id) ? '' : `<button type="button" class="btn sm navy" style="margin-top:6px" data-adh="${esc(r.id)}" data-nom="${esc(r.nom)}">Participer</button>`}</div>`).join('')),
       sec('Galerie', galerieHtml(galerie)),
       sec('Documents', docs.map(d => `<a class="pf-lk" href="${esc(attrUrl(d.url))}" target="_blank" rel="noopener">${ic('out', 's')}<span>${esc(d.titre || 'Document')}</span></a>`).join('')),
-      sec('Partenaires', partenaires.length ? `<div class="pf-part">${partenaires.slice(0, 12).map(p => { const inner = `${p.logo_url ? `<img src="${attrUrl(p.logo_url)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${esc(p.nom || '')}${p.type_partenaire ? `<div class="small muted" style="font-weight:500">${esc(p.type_partenaire)}</div>` : ''}`; return p.profil_url ? `<a href="${esc(attrUrl(p.profil_url))}">${inner}</a>` : `<div>${inner}</div>`; }).join('')}</div>` : ''),
+      sec('Partenaires', partenairesHtml(partenaires)),
       sec('Contact et liens', liens),
       prodsL.length ? sec('Boutique', `<div class="prods" style="padding:0">${prodsL.map(p => { const ph = list(p.photos_json)[0]; return `<a class="p" href="#/produit/${encodeURIComponent(p.id)}" style="color:inherit;text-decoration:none"><div class="ph">${ph ? `<img src="${attrUrl(ph)}" alt="" loading="lazy" onerror="this.remove()">` : ic('shop')}</div><div class="pn ell">${esc(p.nom)}</div><div class="pp">${p.prix != null ? esc(p.prix) + ' ' + esc(!p.devise || p.devise === 'EUR' ? '€' : p.devise) : ''}</div></a>`; }).join('')}</div><a class="pf-more" href="#/boutique/${encodeURIComponent(r.id)}">Voir toute la boutique ›</a>`) : '',
       sec('Avis' + (avis.total ? ` (${avis.total})` : ''), avis.total ? `<div class="row" style="margin-bottom:6px"><b style="font-size:22px">${esc(Number(avis.moyenne || 0).toFixed(1))}</b><span class="pf-st">${stars(avis.moyenne)}</span></div>` + lstAvis.map(v => `<div class="pf-rev"><span class="pf-st">${stars(v.note || v.rating)}</span> <b class="small">${esc(v.auteur_nom || v.nom || '')}</b><div>${esc(strip(v.commentaire || v.texte || v.contenu || ''))}</div></div>`).join('') : ''),
@@ -229,8 +262,8 @@
     const h = hero({ rejoindre: true, adherer: ['Association', 'ONG'].includes(r.type) && r.adhesions_ouvertes !== false && r.adhesions_ouvertes !== 0, uid: r.owner_user_id, fid: r.id, kind: 'initiative', nom: r.nom, sous: r.sigle || '', photo: r.logo_url, banner: r.vitrine_banniere_url || r.banniere_url, badges, loc: [r.ville, r.pays].filter(Boolean).join(', '), orig: [r.origine1 || r.owner_origine1, r.origine2 || r.owner_origine2].filter(Boolean).join(' · '),
       stats: [[r.abonnes || 0, 'abonnés'], [r.vues || r.nb_vues || 0, 'vues'], [avis.total ? Number(avis.moyenne || 0).toFixed(1) + '★' : '—', 'avis']] });
     const lienIni = `<a class="btn out block" style="margin:4px 0 8px" href="initiative.html?id=${encodeURIComponent(r.slug || r.id)}">${ic('out', 's')} Ouvrir la fiche complète sur le site</a>`;
-    if (moi && A.viewFilMoi) { rendre(r.nom, h + '<div id="moi-fil"></div>' + detail(sections) + lienIni); A.viewFilMoi(); }
-    else { rendre(r.nom, h + sections + pubsSec(pubsL) + lienIni); pubsMonter(r.owner_user_id, pubsL); sondagesMonter(r.owner_user_id); }
+    if (moi && A.viewFilMoi) { rendre(r.nom, h + partenaireDeHtml(partDe.associations) + '<div id="moi-fil"></div>' + detail(sections) + lienIni); A.viewFilMoi(); }
+    else { rendre(r.nom, h + partenaireDeHtml(partDe.associations) + sections + pubsSec(pubsL) + lienIni); pubsMonter(r.owner_user_id, pubsL); sondagesMonter(r.owner_user_id); }
     /* Partager ce profil (2026-10-07) : lien public, lisible sans compte. */
     if (A.paneShare && !cibleTab) A.paneShare(location.origin + (r.owner_user_id ? '/profil.html?id=' + encodeURIComponent(r.owner_user_id) : '/initiative.html?id=' + encodeURIComponent(r.slug || r.id)) + '&r=' + A.jetonPartage(), r.nom);
   }

@@ -170,3 +170,28 @@ test('P11 l\'invitation propose la case partenaire + durée ; la gestion des mem
   assert.match(profil, /init-partenaires-bande/);
   assert.match(profil, /Partenaire de/);
 });
+
+/* ── Version téléphone (2026-12-10) ── */
+const mCot = lire('assets/m-mod-cotisations.js'), mProfil = lire('assets/m-mod-profil.js'), mHtml = lire('m.html');
+
+test('P12 version téléphone : écran « Partenaires » dans Cotisations et adhésions (même route que le site), profil public avec bande récap et « Partenaire de… »', () => {
+  // Gestion : route, liste des membres, écriture du partenariat, alertes visibles sur le tableau de bord
+  assert.match(mCot, /#\/cotisations\/partenaires/);
+  assert.match(mCot, /b === 'partenaires'\) return partenaires\(t\)/);
+  assert.match(mCot, /\/membres`/);
+  assert.match(mCot, /\/membres\/\$\{userId\}\/partenariat/);
+  assert.match(mCot, /function feuillePartenariat/);
+  assert.match(mCot, /indetermine = true/, 'la durée « sans limite » est envoyée comme sur le site');
+  assert.match(mCot, /resumePartenaires/, 'le tableau de bord affiche le nombre de partenaires et les alertes');
+  // Profil public : mêmes données que le site
+  assert.match(mProfil, /sous\('\/partenaire-de'\)/);
+  assert.match(mProfil, /function partenairesHtml/);
+  assert.match(mProfil, /pf-pbande/);
+  assert.match(mProfil, /Partenaire de/);
+  assert.match(mProfil, /Depuis /);
+  // Les fichiers modifiés sont rechargés (numéro de version) et les règles de durée sont celles du serveur
+  assert.match(mHtml, /m-mod-cotisations\.js\?v=20261210a/);
+  assert.match(mHtml, /m-mod-profil\.js\?v=20261210a/);
+  assert.equal(P.ajouterMois('2026-01-31', 1), '2026-02-28');
+  assert.match(mCot, /function ajouterMoisIso/);
+});

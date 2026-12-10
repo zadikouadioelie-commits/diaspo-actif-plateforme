@@ -5,6 +5,7 @@
            #/cotisations/formules/nouvelle  création simple d'une formule
            #/cotisations/adherents          registre des adhérents (statut, recherche)
            #/cotisations/demandes           demandes d'adhésion à accepter ou refuser
+           #/cotisations/partenaires        partenaires identifiés parmi les membres affiliés (durée, alertes d'échéance)
    Mêmes routes d'API et mêmes règles que la section « Cotisations & Adhésions » de dashboard-initiative.html.
    Chargé APRÈS m.js : s'appuie uniquement sur window.MApp.
    ============================================================ */
@@ -161,6 +162,7 @@
     if (b === 'nouvel-adherent') return formAdherent(t);
     if (b === 'adherents') return adherents(t, c === 'attente' ? 'en_attente' : '');
     if (b === 'demandes') return demandes(t);
+    if (b === 'partenaires') return partenaires(t);
     location.replace('#/cotisations');
   };
 
@@ -170,15 +172,16 @@
   async function accueil(t) {
     if (!gate(NOM)) return;
     setPane(NOM, SK);
-    let init, stats, mem, dem, fo, gra;
+    let init, stats, mem, dem, fo, gra, aff;
     try {
       init = await chargerInit(true);
-      [stats, mem, dem, fo, gra] = await Promise.all([
+      [stats, mem, dem, fo, gra, aff] = await Promise.all([
         api(`/api/initiatives/${Number(init.id)}/adhesion-stats`).catch(ko),
         api(`/api/initiatives/${Number(init.id)}/adhesion-membres`).catch(ko),
         api(`/api/initiatives/${Number(init.id)}/adhesion-demandes`).catch(ko),
         api(`/api/initiatives/${Number(init.id)}/adhesion-formules/gestion`).catch(ko),
-        api(`/api/initiatives/${Number(init.id)}/adhesion-gratuite-auto`).catch(ko)
+        api(`/api/initiatives/${Number(init.id)}/adhesion-gratuite-auto`).catch(ko),
+        api(`/api/initiatives/${Number(init.id)}/membres`).catch(ko)
       ]);
     } catch (e) { return showError(t, NOM, e, 'Impossible de charger vos adhésions', () => accueil(++rendu)); }
     if (!vivant(t)) return;
@@ -191,6 +194,7 @@
     const actives = formules ? formules.filter(f => Number(f.actif)).length : null;
     const attente = dem.erreur ? null : (dem.demandes || []).filter(d => d.statut === 'en_attente').length;
     const v = x => x == null ? '–' : x;
+    const part = aff.erreur ? null : resumePartenaires(aff.membres || []);
     const op = ouvertes(init);
     const cell = (val, lib) => `<div class="mco-stat"><b>${val}</b><span>${lib}</span></div>`;
     const ligne = (href, icone, titre, detail, extra) => `<a class="li" href="${href}"><span class="ic">${ic(icone)}</span><span class="sp"><span class="t">${titre}</span> ${extra || ''}<br><span class="d">${detail}</span></span><span class="ch">${ic('chev', 's')}</span></a>`;
@@ -222,6 +226,7 @@
         ${ligne('#/cotisations/demandes', 'check', 'Demandes d’adhésion', attente == null ? 'Momentanément indisponible' : attente ? pl(attente, 'demande à traiter', 'demandes à traiter') : 'Aucune demande en attente', attente ? `<span class="badge o">${attente}</span>` : '')}
         ${compte('en_attente') ? ligne('#/cotisations/adherents/attente', 'check', 'Adhérents en attente', 'À accepter ou à encaisser', `<span class="badge o">${compte('en_attente')}</span>`) : ''}
         ${ligne('#/cotisations/adherents', 'people', 'Adhérents', membres ? (membres.length ? pl(membres.length, 'adhérent enregistré', 'adhérents enregistrés') : 'Aucun adhérent pour le moment') : 'Momentanément indisponible')}
+        ${ligne('#/cotisations/partenaires', 'people', 'Partenaires', part ? (part.total ? pl(part.total, 'partenaire', 'partenaires') + (part.expires ? ' · ' + pl(part.expires, 'expiré', 'expirés') : '') + (part.bientot ? ' · ' + pl(part.bientot, 'à renouveler', 'à renouveler') : '') : 'Identifier un membre affilié comme partenaire') : 'Momentanément indisponible', part && part.alertes ? `<span class="badge o">${part.alertes}</span>` : '')}
         ${ligne('#/cotisations/formules', 'card', 'Formules d’adhésion', formules ? (formules.length ? pl(actives, 'formule active', 'formules actives') + ' sur ' + formules.length : 'Aucune formule : créez la première') : 'Momentanément indisponible')}
         <button class="li" id="mco-share"><span class="ic">${ic('share')}</span><span class="sp"><span class="t">Partager le lien d’adhésion</span><br><span class="d">Envoyer le lien par message ou le copier</span></span><span class="ch">${ic('chev', 's')}</span></button>
       </div>
@@ -685,6 +690,138 @@
       const b = ev.currentTarget; b.disabled = true; const txt = b.textContent; b.textContent = 'Ajout…';
       try { await api('/api/initiatives/' + Number(init.id) + '/adhesion-membres', { method: 'POST', body }); C.at = 0; toast('Adhérent ajouté ✓'); location.replace('#/cotisations/adherents'); }
       catch (er) { b.disabled = false; b.textContent = txt; if (er && er.status === 402) { A.premiumSheet(NOM); return; } $('#mco-fa-g').textContent = (er && er.message) || 'Ajout impossible.'; toast((er && er.message) || 'Ajout impossible.', true); }
+    };
+  }
+
+  /* ============================================================
+     PARTENAIRES (2026-12-10) — version téléphone de « Partenaires » de Gestion de membres (gestion-adherents.html)
+     Un compte affilié peut aussi être identifié comme partenaire, pour une durée choisie. Mêmes données (GET /api/initiatives/:id/membres :
+     partenaire, partenariat_debut, partenariat_fin) et même route d'écriture (PUT /api/initiatives/:id/membres/:userId/partenariat) que le site.
+     Le profil public montre ces partenaires jusqu'à leur date de fin ; le responsable est alerté (notification + e-mail) aux mêmes échéances
+     que ses adhésions : l'envoi est fait par le serveur, rien à brancher ici.
+     L'invitation d'un nouveau compte (recherche d'un compte, fonction, message) reste sur ordinateur : « Membres affiliés ».
+     ============================================================ */
+  const PART_SIT = { actif: ['Actif', 'g'], bientot: ['À renouveler', 'o'], expire: ['Expiré', 'r'], sans_limite: ['Sans limite de durée', 'g'], attente: ['En attente d’acceptation', ''] };
+  const PART_ORDRE = { expire: 0, bientot: 1, attente: 2, actif: 3, sans_limite: 4 };
+  const jourLocal = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const RE_JOUR = /^(\d{4})-(\d{2})-(\d{2})/;
+  function joursAvant(iso) {
+    const a = RE_JOUR.exec(String(iso || '')), b = RE_JOUR.exec(jourLocal());
+    return a && b ? Math.round((Date.UTC(+a[1], +a[2] - 1, +a[3]) - Date.UTC(+b[1], +b[2] - 1, +b[3])) / 86400000) : null;
+  }
+  /* +n mois : le 31 janvier + 1 mois donne le 28 (ou 29) février, jamais un débordement sur mars. */
+  function ajouterMoisIso(iso, n) {
+    const m = RE_JOUR.exec(iso), cible = new Date(Date.UTC(+m[1], +m[2] - 1 + n, 1)), dernier = new Date(Date.UTC(cible.getUTCFullYear(), cible.getUTCMonth() + 1, 0)).getUTCDate();
+    cible.setUTCDate(Math.min(+m[3], dernier)); return cible.toISOString().slice(0, 10);
+  }
+  function situationPart(a) {
+    if (!a || !Number(a.partenaire)) return null;
+    if (a.statut !== 'accepte') return a.statut === 'en_attente' ? 'attente' : null;
+    if (!a.partenariat_fin) return 'sans_limite';
+    const j = joursAvant(a.partenariat_fin);
+    return j === null ? 'sans_limite' : j < 0 ? 'expire' : j <= 30 ? 'bientot' : 'actif';
+  }
+  function texteDuree(a) {
+    if (!a.partenariat_fin) return (a.partenariat_debut ? 'depuis le ' + dateCourte(a.partenariat_debut) + ' · ' : '') + 'sans limite de durée';
+    const j = joursAvant(a.partenariat_fin);
+    return 'jusqu’au ' + dateCourte(a.partenariat_fin) + (j === null ? '' : j < 0 ? ' (expiré depuis ' + pl(-j, 'jour', 'jours') + ')' : j === 0 ? ' (se termine aujourd’hui)' : ' (dans ' + pl(j, 'jour', 'jours') + ')');
+  }
+  const nomAffilie = a => [a.prenom, a.nom].filter(Boolean).join(' ') || 'Compte n° ' + a.user_id;
+  const PT = { init: null, lignes: [] };
+
+  /* Chiffres de la ligne « Partenaires » du tableau de bord (null = liste indisponible). */
+  function resumePartenaires(lignes) {
+    if (!lignes) return null;
+    const L = lignes.filter(a => situationPart(a)), c = s => L.filter(a => situationPart(a) === s).length;
+    return { total: L.length, alertes: c('bientot') + c('expire'), bientot: c('bientot'), expires: c('expire') };
+  }
+
+  async function partenaires(t) {
+    const titre = 'Partenaires';
+    if (!gate(NOM)) return;
+    setPane(titre, SK);
+    let init, r;
+    try { init = await chargerInit(); r = await api(`/api/initiatives/${Number(init.id)}/membres`); }
+    catch (e) { return showError(t, titre, e, 'Impossible de charger vos partenaires', () => partenaires(++rendu)); }
+    if (!vivant(t)) return;
+    PT.init = init; PT.lignes = r.membres || [];
+    const L = PT.lignes.filter(a => situationPart(a)).sort((x, y) => PART_ORDRE[situationPart(x)] - PART_ORDRE[situationPart(y)] || nomAffilie(x).localeCompare(nomAffilie(y), 'fr'));
+    const autres = PT.lignes.filter(a => a.statut === 'accepte' && !situationPart(a)).sort((x, y) => nomAffilie(x).localeCompare(nomAffilie(y), 'fr'));
+    const c = s => L.filter(a => situationPart(a) === s).length;
+    const actifs = c('actif') + c('sans_limite') + c('bientot'), bientot = c('bientot'), expires = c('expire'), attente = c('attente');
+    const prochaine = L.filter(a => a.partenariat_fin && !['expire', 'attente'].includes(situationPart(a))).sort((x, y) => String(x.partenariat_fin).localeCompare(String(y.partenariat_fin)))[0];
+    const cell = (val, lib) => `<div class="mco-stat"><b>${val}</b><span>${lib}</span></div>`;
+    const avatar = a => `<div class="av">${a.avatar_url ? `<img src="${A.attrUrl(a.avatar_url)}" alt="" onerror="this.remove()">` : esc(A.initials(nomAffilie(a)))}</div>`;
+    const carte = a => {
+      const s = situationPart(a), p = PART_SIT[s];
+      return `<div class="card pad"><div class="row">${avatar(a)}<div class="sp"><div style="font-weight:700;word-break:break-word">${esc(nomAffilie(a))}</div>
+        <div class="small muted">${esc(a.fonction || 'Partenaire')}</div></div><span class="badge ${p[1]}">${esc(p[0])}</span></div>
+        <p class="small" style="margin:8px 0 0">${esc(texteDuree(a))}</p>
+        <div class="row" style="margin-top:10px"><button class="btn out sm sp" data-pt-ret="${Number(a.user_id)}">Retirer</button><button class="btn sm sp" data-pt-mod="${Number(a.user_id)}">${s === 'expire' || s === 'bientot' ? 'Prolonger' : 'Modifier la durée'}</button></div></div>`;
+    };
+    const ligneAutre = a => `<div class="card pad"><div class="row">${avatar(a)}<div class="sp"><div style="font-weight:700;word-break:break-word">${esc(nomAffilie(a))}</div><div class="small muted">${esc(a.fonction || 'Membre affilié')}</div></div>
+        <button class="btn out sm" data-pt-def="${Number(a.user_id)}">Définir comme partenaire</button></div></div>`;
+    const html = `<div class="card"><div class="pad"><div class="small muted" style="margin-bottom:2px">Partenaires de</div>
+        <h2 style="margin:0;font-size:20px;line-height:1.25;word-break:break-word">${esc(init.nom)}</h2></div></div>
+      ${L.length ? `<div class="mco-stats">${cell(actifs, (actifs > 1 ? 'actifs' : 'actif') + ' sur votre profil public')}${cell(bientot, 'à renouveler (30 jours)')}${cell(expires, expires > 1 ? 'expirés' : 'expiré')}${cell(attente, 'en attente de réponse')}</div>
+        <div class="mco-note"><b>${prochaine ? 'Prochaine échéance' : 'Aucune échéance à venir'}</b>${prochaine ? esc(nomAffilie(prochaine)) + ' — ' + esc(texteDuree(prochaine)) : 'Aucun partenariat à durée limitée n’arrive à son terme.'}</div>
+        ${L.map(carte).join('')}`
+        : `<div class="empty"><div class="ei">${ic('people', 'l')}</div><b>Aucun partenaire pour l’instant</b>Choisissez ci-dessous un membre affilié à définir comme partenaire : il apparaîtra sur votre profil public, pour la durée choisie.</div>`}
+      ${autres.length ? `<div class="h2">MEMBRES AFFILIÉS</div>${autres.map(ligneAutre).join('')}` : ''}
+      <div class="mco-note" style="margin-top:14px"><b>Comment ça marche</b>Un partenaire apparaît sur votre profil public (« Nos partenaires ») une fois son affiliation acceptée, jusqu’à la fin du partenariat. Vous recevez une alerte (notification et e-mail) aux mêmes échéances que vos adhésions.<br><br>Pour inviter un nouveau compte comme partenaire, utilisez « Membres affiliés » sur ordinateur.</div>`;
+    paint(t, titre, html);
+    $$('[data-pt-mod]').forEach(b => b.onclick = () => feuillePartenariat(Number(b.dataset.ptMod), false));
+    $$('[data-pt-def]').forEach(b => b.onclick = () => feuillePartenariat(Number(b.dataset.ptDef), true));
+    $$('[data-pt-ret]').forEach(b => b.onclick = () => retirerPartenaire(Number(b.dataset.ptRet)));
+  }
+
+  async function retirerPartenaire(userId) {
+    const a = PT.lignes.find(x => Number(x.user_id) === userId); if (!a) return;
+    if (!(await confirmerFeuille('Retirer le statut de partenaire ?', esc(nomAffilie(a)) + ' reste membre affilié mais n’apparaîtra plus parmi vos partenaires sur votre profil public.', 'Retirer'))) return;
+    try { await api(`/api/initiatives/${Number(PT.init.id)}/membres/${userId}/partenariat`, { method: 'PUT', body: { partenaire: false } }); toast('Statut de partenaire retiré ✓'); partenaires(++rendu); }
+    catch (er) { erreurAction(er); }
+  }
+
+  /* Feuille « Partenariat » : durée en mois, sans limite, ou date précise. `nouveau` = le membre n'est pas encore partenaire (case cochée d'office). */
+  function feuillePartenariat(userId, nouveau) {
+    const a = PT.lignes.find(x => Number(x.user_id) === userId); if (!a) return;
+    const s = situationPart(a), aujourd = jourLocal();
+    const fermer = A.openSheet(`<h3 style="margin:0 0 4px">🤝 Partenariat</h3><p class="small muted" style="margin:0 0 6px">${esc(nomAffilie(a))}</p>
+      <div class="mco-f"><label class="mco-opt ${nouveau || Number(a.partenaire) ? 'on' : ''}" id="mco-pt-opt"><input type="checkbox" id="mco-pt-on" ${nouveau || Number(a.partenaire) ? 'checked' : ''}><span><b>Ce compte est un partenaire</b><small>Il apparaît sur votre profil public.</small></span></label>
+        <div id="mco-pt-duree"><label class="mco-l" for="mco-pt-choix">Durée du partenariat${s === 'expire' || s === 'bientot' ? ' <small>(à partir d’aujourd’hui)</small>' : ''}</label>
+          <select id="mco-pt-choix"><option value="12">1 an</option><option value="6">6 mois</option><option value="3">3 mois</option><option value="24">2 ans</option><option value="36">3 ans</option><option value="0">Sans limite de durée</option><option value="date">Jusqu’à une date précise…</option></select>
+          <input type="date" id="mco-pt-date" min="${aujourd}" style="margin-top:8px">
+          <p class="mco-hint" id="mco-pt-apercu" style="min-height:18px"></p></div>
+        <p class="mco-hint">${a.statut === 'accepte' ? 'Le partenaire apparaît sur votre profil public jusqu’à la fin du partenariat.' : 'Le partenaire apparaîtra sur votre profil public une fois son affiliation acceptée.'} Vous serez alerté avant l’échéance, comme pour vos adhésions.</p>
+        <div class="mco-err" id="mco-pt-e" role="alert"></div></div>
+      <button class="btn block" id="mco-pt-ok" style="margin-top:12px">Enregistrer</button><button class="btn out block" id="mco-pt-no" style="margin-top:8px">Annuler</button>`);
+    const on = $('#mco-pt-on'), choix = $('#mco-pt-choix'), date = $('#mco-pt-date'), apercu = $('#mco-pt-apercu');
+    /* Ouverture : durée limitée existante → « date précise » (sa date actuelle) ; sans limite → « sans limite » ; échu ou bientôt échu → 1 an de plus ; sinon 1 an. */
+    if (Number(a.partenaire) && !a.partenariat_fin) choix.value = '0';
+    else if (Number(a.partenaire) && (s === 'expire' || s === 'bientot')) choix.value = '12';
+    else if (Number(a.partenaire)) { choix.value = 'date'; date.value = String(a.partenariat_fin).slice(0, 10); }
+    const maj = () => {
+      $('#mco-pt-opt').classList.toggle('on', on.checked);
+      $('#mco-pt-duree').style.display = on.checked ? '' : 'none';
+      date.style.display = choix.value === 'date' ? '' : 'none';
+      const fin = choix.value === 'date' ? date.value : choix.value === '0' ? null : ajouterMoisIso(aujourd, +choix.value);
+      apercu.textContent = !on.checked ? '' : choix.value === '0' ? 'Aucune date de fin : le partenariat reste affiché jusqu’à ce que vous le retiriez.' : fin ? 'Fin du partenariat : ' + dateCourte(fin) : '';
+    };
+    on.onchange = choix.onchange = date.onchange = maj; maj();
+    $('#mco-pt-no').onclick = fermer;
+    $('#mco-pt-ok').onclick = async ev => {
+      const err = $('#mco-pt-e'); err.textContent = '';
+      let corps = { partenaire: false };
+      if (on.checked) {
+        corps = { partenaire: true, partenariat_debut: a.partenariat_debut ? String(a.partenariat_debut).slice(0, 10) : aujourd };
+        if (choix.value === '0') corps.indetermine = true;
+        else if (choix.value === 'date') { if (!date.value) { err.textContent = 'Choisissez la date de fin du partenariat.'; return; } corps.partenariat_fin = date.value; }
+        else corps.partenariat_fin = ajouterMoisIso(aujourd, +choix.value);
+        if (corps.partenariat_fin && corps.partenariat_fin < corps.partenariat_debut) corps.partenariat_debut = aujourd;
+      }
+      const b = ev.currentTarget; b.disabled = true;
+      try { await api(`/api/initiatives/${Number(PT.init.id)}/membres/${userId}/partenariat`, { method: 'PUT', body: corps }); fermer(); toast('Partenariat enregistré ✓'); partenaires(++rendu); }
+      catch (er) { b.disabled = false; err.textContent = (er && er.message) || 'Enregistrement impossible.'; }
     };
   }
 
