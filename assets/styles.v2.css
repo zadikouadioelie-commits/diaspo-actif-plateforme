@@ -664,3 +664,14 @@ button{font-family:inherit;cursor:pointer;}
   .btn{padding:9px 14px;font-size:13px;}
   .sidebar-toggle{font-size:20px;}
 }
+
+/* Bandeau du haut sur fenêtre moyenne (769–1320 px) — signalé par capture d'écran : le bouton de bascule de
+   compte (carré doré) et le menu « plus d'options » sortaient de l'écran, sans barre de défilement (la
+   barre ne défile qu'en dessous de 769 px). On resserre : plus de nom écrit à côté de l'avatar (le nom
+   reste dans l'info-bulle), « Mon Associé » et « Comptes test » ne gardent que leur icône. Mesuré à
+   1072 px : sans ce bloc la barre déborde de 57 px (initiative) à 232 px (administrateur). */
+@media (min-width:769px) and (max-width:1320px){
+  .topbar-right{gap:6px !important;}
+  .topbar-right .acc-chip-text{display:none !important;}
+  #mon-associe-btn,#demo-test-btn{font-size:0 !important;padding:7px 9px !important;}
+}

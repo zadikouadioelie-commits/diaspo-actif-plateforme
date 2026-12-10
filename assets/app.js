@@ -2334,7 +2334,7 @@ async function applyAuthState() {
       </a>
       <!-- Identité : avatar + nom + rôle, cliquable vers le tableau de bord (comme l'icône
            Tableau de bord juste avant — redondance assumée, déjà le cas avant le 2026-11-21). -->
-      <a href="${ROLE_DASHBOARD[user.role] || '#'}" class="acc-chip">
+      <a href="${ROLE_DASHBOARD[user.role] || '#'}" class="acc-chip" title="${escH(user.nom)}">
         <div class="avatar">${user.photo_url ? `<img src="${user.photo_url}" alt="${user.nom}" style="width:30px;height:30px;border-radius:50%;display:block;object-fit:cover;" loading="lazy">` : photoAvatar(user.nom, 30)}</div>
         <span class="acc-chip-text">
           <span class="acc-chip-name">${user.nom}</span>
