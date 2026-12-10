@@ -7009,6 +7009,13 @@ async function retirerContactListe(listeId, membre) {
   }
 }
 
+/* Dossiers par événement (2026-12-10, demande explicite : un espace « Fiches par événement » qui range les listes générées
+   automatiquement pour chaque événement, pour joindre les participants par e-mail ou par Diaspo'Actif même une fois la fiche
+   supprimée) — toute la logique est dans server/dossiers-evenements.js ; ici, seulement le branchement. */
+const DOSSIERS_LIB = require("./dossiers-evenements");
+const DOSSIERS = DOSSIERS_LIB.creer(db, { journaliser: (e, ctx) => { try { logError(e, "dossiers-evenements:" + (ctx || "")); } catch (_) {} } });
+{ const t = setTimeout(() => { DOSSIERS.marquerListesDeFiches(); }, 8000); if (t && t.unref) t.unref(); }
+
 /* Liste générale "Tous les membres" (2026-08-08) — une seule par association, indépendante de
    toute formule, créée à la demande. Contrairement aux listes par formule (qui reflètent le
    statut ACTIF courant et perdent un membre suspendu/radié/expiré), c'est un registre de
@@ -17362,6 +17369,12 @@ async function peutEcrireDirectement(user, cibleId, origine) {
   /* Un compte officiel exige la demande quel que soit le point d'entrée : cette règle
      l'emporte sur l'exception vitrine, sans quoi elle serait contournable. */
   if (cible && cible.role === "collectivite" && regles.collectivite_toujours_demande) return false;
+  if (cible && cible.role === "collectivite" && regles.collectivite_toujours_demande) return false;
+
+  /* Participant à un événement de l'organisateur (2026-12-10, demande explicite du titulaire) : dès qu'une personne figure dans une
+     liste d'inscrits de cet organisateur, elle est joignable directement — la demande de contact est levée automatiquement à
+     l'inscription. Le blocage (testé avant, dans statutRelation et POST /api/conversations) et la règle « collectivité » ci-dessus l'emportent. */
+  if (await DOSSIERS.estParticipantDe(user.id, cibleId)) return true;
 
   if (await demandeRejoindreExiste(user.id, cibleId)) return true;
 
@@ -22106,6 +22119,7 @@ async function handleStripeWebhook(req, res) {
            notifications/confirmations ci-dessous, jamais à la simple création de la ligne). */
         try { await ajouterContactListe(await inscListeReseauPro(fiche), { prenom: insc.prenom, nom: insc.nom, email: insc.email, telephone: insc.telephone, linked_user_id: insc.user_id || null }); }
         catch (e) { logError(e, 'insc-inscription-reseau-pro-webhook'); }
+        await DOSSIERS.synchroniserInscription(inscriptionId);
         await db.prepare(`INSERT INTO wallet_transactions (insc_inscription_id,type,beneficiaire_id,montant,commission_rate,prix_billet,platform_fee,organizer_amount) VALUES (?,'platform_fee',NULL,?,?,?,?,?)`)
           .run(inscriptionId, platform_fee, COMMISSION_RATE, montant, platform_fee, organizer_amount);
         await db.prepare(`INSERT INTO wallet_transactions (insc_inscription_id,type,beneficiaire_id,montant,commission_rate,prix_billet,platform_fee,organizer_amount) VALUES (?,'organizer_credit',?,?,?,?,?,?)`)
@@ -26336,6 +26350,8 @@ route("POST", "/api/evenements", async (req, res, params, body) => {
       masquer_inscrits===false?0:1, whatsapp_lien||null, lieu_gps||null, public_concerne||null, masquer_boutique?1:0,
       organisateur_externe_nom||null, organisateur_externe_logo_url||null, programmeJson, inscription_rapide_active?1:0, lienInfo
     )).lastInsertRowid;
+  /* Dossier de l'événement (2026-12-10) : ses listes (inscrits, présents) existent dès la création. */
+  try { await DOSSIERS.assurerDossier(id); } catch (e) { logError(e, 'dossier-evenement-creation'); }
   // Notifier abonnés de l'initiative — jamais pour un brouillon, la publication n'est pas
   // encore réelle (voir statutFinal ci-dessus).
   const init = statutFinal !== 'brouillon' ? await db.prepare("SELECT id FROM initiatives WHERE owner_user_id=?").get(user.id) : null;
@@ -39259,13 +39275,27 @@ ${jsonLd}
       const fichier = body.fichier && body.fichier.url ? body.fichier : null;
       if (!contenu && !fichier) return sendJSON(res, 400, { error: 'Message vide.' });
 
-      const membres = await db.prepare(`SELECT user_id FROM listes_diffusion_contacts WHERE liste_id=? AND user_id IS NOT NULL`).all(lid);
+      /* Canaux (2026-12-10) : message Diaspo'Actif (par défaut) et/ou e-mail. L'e-mail atteint aussi les contacts SANS compte. */
+      const parDA = body.par_diaspoactif !== false;
+      const parEmail = body.par_email === true;
+      if (!parDA && !parEmail) return sendJSON(res, 400, { error: 'Choisissez au moins un canal : message Diaspo\'Actif ou e-mail.' });
+      const membres = parDA ? await db.prepare(`SELECT user_id FROM listes_diffusion_contacts WHERE liste_id=? AND user_id IS NOT NULL`).all(lid) : [];
       let envoyes = 0, ignores = 0;
       const nomExpediteurListe = await nomCompteAffichage(me.id);
       for (const m of membres) {
         const otherId = Number(m.user_id);
         if (otherId === me.id) continue;
-        const conv = await db.prepare(`SELECT * FROM conversations WHERE (user1_id=? AND user2_id=?) OR (user1_id=? AND user2_id=?)`).get(me.id, otherId, otherId, me.id);
+        if (await contactBloque(me.id, otherId)) { ignores++; continue; }
+        let conv = await db.prepare(`SELECT * FROM conversations WHERE (user1_id=? AND user2_id=?) OR (user1_id=? AND user2_id=?)`).get(me.id, otherId, otherId, me.id);
+        /* Liste d'événement ou de fiche : les participants sont joignables sans demande de contact (2026-12-10). Même porte d'entrée
+           que POST /api/conversations : rôle autorisé + peutEcrireDirectement (qui reconnaît le participant). */
+        if (!conv && liste.type_liste) {
+          const cible = await db.prepare('SELECT role FROM users WHERE id=?').get(otherId);
+          if (cible && (PEUT_INITIER[me.role] || []).includes(cible.role) && await peutEcrireDirectement(me, otherId)) {
+            const nid = (await db.prepare('INSERT INTO conversations (user1_id, user2_id, sujet, contexte) VALUES (?, ?, ?, ?)').run(me.id, otherId, liste.nom || null, null)).lastInsertRowid;
+            conv = { id: nid, user1_id: me.id, user2_id: otherId };
+          }
+        }
         if (!conv) { ignores++; continue; }
         await db.prepare(`INSERT INTO messages (conversation_id, sender_id, contenu, type, fichier_json) VALUES (?,?,?,?,?)`).run(
           conv.id, me.id, contenu || (fichier?.nom || ''), fichier ? type : 'text', fichier ? JSON.stringify(fichier) : null
@@ -39275,7 +39305,33 @@ ${jsonLd}
         creerNotif(otherId, 'message', 'Nouveau message', `${nomExpediteurListe} vous a envoyé un message`, { conversation_id: conv.id });
         envoyes++;
       }
-      return sendJSON(res, 200, { envoyes, ignores });
+      /* Canal e-mail (2026-12-10) : une seule fois par adresse, jamais aux personnes qui se sont désinscrites. */
+      let emails = 0, emailsEchecs = 0, emailsDesinscrits = 0, mailNonConfigure = false;
+      if (parEmail) {
+        const { emailCommunicationInscription } = require('./mailer');
+        const origin = getOrigin(req);
+        const desinscrits = new Set((await db.prepare('SELECT email FROM cr_desinscriptions').all()).map(r => String(r.email).toLowerCase()));
+        const dest = new Map();
+        for (const c of await db.prepare("SELECT email, prenom, nom FROM listes_diffusion_contacts WHERE liste_id=? AND email IS NOT NULL AND email<>''").all(lid)) {
+          const k = String(c.email).toLowerCase();
+          if (!dest.has(k)) dest.set(k, c);
+        }
+        const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+        const liste_ = [...dest.entries()].filter(([k]) => { if (desinscrits.has(k)) { emailsDesinscrits++; return false; } return true; }).slice(0, 1000);
+        const nomListe = liste.nom || 'Diaspo\'Actif';
+        for (let i = 0; i < liste_.length; i += 8) {
+          await Promise.all(liste_.slice(i, i + 8).map(async ([k, c]) => {
+            const lienDesinscription = `${origin}/api/cr/desinscription?e=${Buffer.from(k).toString('base64url')}&t=${crCibleSignature(k)}`;
+            const texte = esc(contenu || (fichier?.nom || '')) + (fichier && fichier.url && /^https?:\/\//i.test(fichier.url) ? `\n\n📎 <a href="${esc(fichier.url)}">${esc(fichier.nom || 'Pièce jointe')}</a>` : '')
+              + `\n\n<span style="font-size:12px;color:#94A3B8;">Message de ${esc(nomExpediteurListe)}. <a href="${lienDesinscription}" style="color:#94A3B8;">Ne plus recevoir ces e-mails</a></span>`;
+            try {
+              const r = await emailCommunicationInscription({ email: c.email, prenom: esc(c.prenom || ''), objet: String(body.objet || '').slice(0, 200) || `${nomListe} — message de ${nomExpediteurListe}`, message: texte, evenementNom: nomListe, piecesJointes: [] });
+              if (r && r.ok) emails++; else { emailsEchecs++; if (r && r.reason === 'no_key') mailNonConfigure = true; }
+            } catch (e) { emailsEchecs++; }
+          }));
+        }
+      }
+      return sendJSON(res, 200, { envoyes, ignores, emails, emails_echecs: emailsEchecs, emails_desinscrits: emailsDesinscrits, mail_non_configure: mailNonConfigure });
     }
 
     /* ── POST /api/listes-diffusion/:id/duplicate — dupliquer ── */
@@ -39301,17 +39357,8 @@ ${jsonLd}
       const lid = parseInt(pathname.split('/')[3]);
       const liste = await db.prepare(`SELECT * FROM listes_diffusion WHERE id=? AND proprietaire_id=?`).get(lid, me.id);
       if (!liste) return sendJSON(res, 404, { error: 'Liste introuvable.' });
-      const contacts = await db.prepare(`
-        SELECT c.nom AS nom_liste, c.email, u.nom AS nom_plateforme, u.email AS email_plateforme, u.role, u.pays, u.ville
-        FROM listes_diffusion_contacts c
-        LEFT JOIN users u ON u.id = c.user_id
-        WHERE c.liste_id = ? ORDER BY c.nom
-      `).all(lid);
-      const rows = [['Nom','Email','Pays','Ville','Type compte']];
-      for (const c of contacts) {
-        rows.push([c.nom_plateforme||c.nom_liste||'', c.email_plateforme||c.email||'', c.pays||'', c.ville||'', c.role||'']);
-      }
-      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+      /* 2026-12-10 : export complet — une colonne par information disponible (prénom, nom, e-mail, téléphone, adresse, réponses du formulaire...). */
+      const csv = DOSSIERS_LIB.csvTexte((await DOSSIERS.contactsDeListe(lid)).plats);
       res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="liste-${lid}.csv"` });
       res.end('﻿'+csv);
       return;
@@ -39350,7 +39397,10 @@ ${jsonLd}
         LEFT JOIN users u ON u.id = c.user_id
         WHERE c.liste_id = ? ORDER BY COALESCE(u.nom, c.nom) ASC
       `).all(lid);
-      return sendJSON(res, 200, { contacts });
+      /* 2026-12-10 : fiches complètes à plat (prénom, nom, e-mail, téléphone, adresse, réponses du formulaire...) et colonnes à afficher.
+         « contacts » est conservé tel quel pour les autres écrans qui le lisent (appli téléphone, messagerie...). */
+      const { plats, colonnes } = await DOSSIERS.contactsDeListe(lid);
+      return sendJSON(res, 200, { contacts, plats, colonnes, liste: { id: liste.id, nom: liste.nom, type_liste: liste.type_liste || null, evenement_id: liste.evenement_id || null } });
     }
 
     /* ── POST /api/listes-diffusion/:id/contacts — ajouter ── */
@@ -53312,6 +53362,7 @@ route("POST", "/api/insc/fiches/:id/importer", async (req, res, params, body) =>
        les autres, ils rejoignent eux aussi la liste dédiée de la fiche. */
     try { await ajouterContactListe(await inscListeReseauPro(fiche), { prenom: p.prenom, nom: p.nom, email: p.email, telephone: p.telephone, linked_user_id: null }); }
     catch (e) { logError(e, 'insc-import-reseau-pro'); }
+    { const nouvelle = await db.prepare("SELECT id FROM insc_inscriptions WHERE reference=?").get(reference); if (nouvelle) await DOSSIERS.synchroniserInscription(nouvelle.id); }
     importes++;
   }
   await inscJournaliser(fiche.id, user, 'import', `${importes} inscrit(s) importé(s) depuis un fichier CSV (${origine}) ; ${doublons} doublon(s) ignoré(s).`);
@@ -53356,7 +53407,7 @@ async function inscListeReseauPro(fiche) {
   }
   const nomFiche = String(fiche.nom || "").trim() || `Fiche #${fiche.id}`;
   const id = (await db.prepare(
-    `INSERT INTO listes_diffusion (proprietaire_id, nom, description, icone) VALUES (?,?,?,?)`
+    `INSERT INTO listes_diffusion (proprietaire_id, nom, description, icone, type_liste) VALUES (?,?,?,?,'fiche')`
   ).run(fiche.owner_user_id, nomFiche,
     `Inscrits à « ${nomFiche} » — alimentée automatiquement à chaque inscription, conservée même si la fiche d'inscription est supprimée.`,
     "📋"
@@ -55152,6 +55203,7 @@ route("PATCH", "/api/insc/inscriptions/:id/statut", async (req, res, params, bod
   if (!valides.includes(body?.statut)) return sendJSON(res, 400, { error: "Statut invalide." });
   await db.prepare("UPDATE insc_inscriptions SET statut=?, updated_at=datetime('now') WHERE id=?").run(body.statut, insc.id);
   await inscJournaliser(insc.fiche_id, user, "statut_inscription", `Inscription #${insc.id} (${insc.nom} ${insc.prenom}) : ${insc.statut} → ${body.statut}`, insc.evenement_id);
+  await DOSSIERS.synchroniserInscription(insc.id);
   if (body.statut === "confirme") await envoyerConfirmationInscription(insc.id);
   sendJSON(res, 200, { ok: true });
 });
@@ -55225,6 +55277,7 @@ route("PATCH", "/api/relais-diaspora/mes-inscrits/:id/statut", async (req, res, 
   if (!valides.includes(body?.statut)) return sendJSON(res, 400, { error: "Statut invalide." });
   await db.prepare("UPDATE insc_inscriptions SET statut=?, updated_at=datetime('now') WHERE id=?").run(body.statut, insc.id);
   await inscJournaliser(insc.fiche_id, user, "statut_inscription", `Inscription #${insc.id} (${insc.nom} ${insc.prenom}) : ${insc.statut} → ${body.statut} (via accès invité Relais Diaspora)`, insc.evenement_id);
+  await DOSSIERS.synchroniserInscription(insc.id);
   sendJSON(res, 200, { ok: true });
 });
 
@@ -55734,6 +55787,8 @@ route("POST", "/api/insc/public/:slug/inscriptions", async (req, res, params, bo
        bloquant pour l'inscription elle-même. */
     try { await ajouterContactListe(await inscListeReseauPro(fiche), { prenom: body.prenom, nom: body.nom, email: body.email || null, telephone: body.telephone || null, linked_user_id: user?.id || null }); }
     catch (e) { logError(e, 'insc-inscription-reseau-pro'); }
+    /* Dossier de l'événement (2026-12-10) : copie complète des coordonnées dans les listes de l'événement. */
+    await DOSSIERS.synchroniserInscription(id);
 
     if (statutInitial === "confirme") await envoyerConfirmationInscription(id);
     /* Texte de notification distinct pour "inscrit" (validation_auto désactivé, demande
@@ -56485,8 +56540,30 @@ route("POST", "/api/controle/:token/scanner", async (req, res, params, body) => 
   if (direction === "sortie" && !estDedans) return inscrit(dernier ? "Cette personne est déjà à l'extérieur de l'événement." : "Sortie impossible : cette personne n'a pas été enregistrée comme entrée.");
 
   await db.prepare("INSERT INTO insc_checkins (inscription_id, fiche_id, evenement_id, lien_controle_id, direction, resultat) VALUES (?,?,?,?,?,'accepted')").run(iid, lien.fiche_id, lien.evenement_id, lien.id, direction);
+  if (direction === "entree") await DOSSIERS.synchroniserInscription(iid); // liste « Présents » de l'événement
   const type = await db.prepare("SELECT label FROM insc_types WHERE id=?").get(insc.type_id);
   sendJSON(res, 200, { valid: true, direction, nom: insc.nom, prenom: insc.prenom, type_label: type?.label });
+});
+
+/* ===========================================================================
+   « FICHES PAR ÉVÉNEMENT » (2026-12-10) — espace qui range, pour chaque événement du compte, les listes
+   générées automatiquement (inscrits, présents, liste d'attente). Logique : server/dossiers-evenements.js.
+   =========================================================================== */
+route("GET", "/api/dossiers-evenements", async (req, res) => {
+  const user = await getCurrentUser(req);
+  if (!user) return sendJSON(res, 401, { error: "Connexion requise." });
+  await DOSSIERS.rattraperProprietaire(user.id);
+  sendJSON(res, 200, { dossiers: await DOSSIERS.listerDossiers(user.id) });
+});
+/* Fiche complète d'un contact (n'importe quelle liste du compte) + autres listes où figure la même personne. */
+route("GET", "/api/dossiers-evenements/contacts/:cid", async (req, res, params) => {
+  const user = await getCurrentUser(req);
+  if (!user) return sendJSON(res, 401, { error: "Connexion requise." });
+  const cid = parseInt(params.cid, 10);
+  if (!cid) return sendJSON(res, 400, { error: "Contact invalide." });
+  const fiche = await DOSSIERS.ficheContact(cid, user.id);
+  if (!fiche) return sendJSON(res, 404, { error: "Contact introuvable." });
+  sendJSON(res, 200, fiche);
 });
 
 /* ── Présences ── */

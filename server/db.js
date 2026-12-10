@@ -2722,6 +2722,24 @@ const MIGRATIONS = [
   // référence listes_diffusion.id SANS clé étrangère : la liste doit survivre à la suppression
   // de la fiche (voir DELETE /api/insc/fiches/:id, qui ne touche jamais à listes_diffusion).
   ["insc_fiches", "reseau_pro_liste_id INTEGER"],
+  // Dossiers par événement (2026-12-10, demande explicite : un espace « Fiches par événement » qui range
+  // les listes générées automatiquement pour chaque événement, afin de pouvoir joindre les participants
+  // par e-mail ou par Diaspo'Actif même une fois la fiche d'inscription supprimée). evenement_id est
+  // volontairement SANS clé étrangère : le dossier survit à la suppression de l'événement ; son titre,
+  // sa date et son lieu sont recopiés dans evenement_json. type_liste : 'inscrits' | 'presents' |
+  // 'attente' | 'billets' pour une liste d'événement, 'fiche' pour la liste Réseau Pro d'une fiche.
+  ["listes_diffusion", "evenement_id INTEGER"],
+  ["listes_diffusion", "type_liste TEXT"],
+  ["listes_diffusion", "evenement_json TEXT"],
+  // Coordonnées complètes d'un contact de liste (prénom, nom de famille, adresse...) + copie de tout ce
+  // que la personne a donné à l'inscription (donnees_json), conservée même si l'inscription disparaît.
+  ["listes_diffusion_contacts", "prenom TEXT"],
+  ["listes_diffusion_contacts", "nom_famille TEXT"],
+  ["listes_diffusion_contacts", "adresse TEXT"],
+  ["listes_diffusion_contacts", "code_postal TEXT"],
+  ["listes_diffusion_contacts", "ville TEXT"],
+  ["listes_diffusion_contacts", "pays TEXT"],
+  ["listes_diffusion_contacts", "donnees_json TEXT"],
   // Encaissement ouvert aux particuliers (2026-12-03) : 'individual' ou 'company'. Miroir de la
   // colonne ajoutée au CREATE TABLE de stripe_connect_accounts (voir le commentaire là-bas) — cette
   // table est créée APRÈS le premier appel à appliquerMigrations(), c'est le second passage (bas de

@@ -236,6 +236,7 @@
       <button class="rtab" data-tab="abonnements" id="rtabbtn-abonnements">👥 Abonnements</button>
       <button class="rtab" data-tab="demandes" id="rtabbtn-demandes">📬 Demandes <span class="rtab-badge" id="badge-demandes" style="display:none;"></span></button>
       <button class="rtab" data-tab="listes" id="rtabbtn-listes">📋 Mes Listes</button>
+      <button class="rtab" data-tab="dossiers" id="rtabbtn-dossiers">📁 Fiches par événement</button>
       <button class="rtab" data-tab="stats">📊 Statistiques</button>
       <button class="rtab" data-tab="profil-reseau">⚙️ Mon profil réseau</button>
     </div>
@@ -268,6 +269,11 @@
     <!-- TAB: MES LISTES -->
     <div class="rtab-pane" id="tab-listes">
       <div id="listes-content"></div>
+    </div>
+
+    <!-- TAB: FICHES PAR ÉVÉNEMENT (2026-12-10) : un dossier par événement, listes créées automatiquement -->
+    <div class="rtab-pane" id="tab-dossiers">
+      <div id="dossiers-content"></div>
     </div>
 
     <!-- TAB: STATS -->
@@ -499,13 +505,57 @@
 </div>
 
 <!-- MODAL: Écrire à toute une liste -->
+<!-- Contenu d'une liste : tableau complet (nom, prénom, e-mail, téléphone, adresse, réponses…) — commun aux deux espaces -->
+<div class="modal-back" id="modal-contenu-liste">
+  <div class="modal-box" style="max-width:1080px;width:96vw;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px;">
+      <div>
+        <div style="font-size:1.05rem;font-weight:800;" id="mcl-titre"></div>
+        <div style="font-size:.78rem;color:var(--muted);" id="mcl-sous-titre"></div>
+      </div>
+      <button class="btn btn-sm btn-outline" onclick="document.getElementById('modal-contenu-liste').classList.remove('open')">✕</button>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+      <input id="mcl-recherche" placeholder="🔍 Rechercher (nom, e-mail, ville, réponse…)" oninput="mclRendre()" style="flex:1;min-width:200px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:.84rem;">
+      <button class="ld-btn" style="background:#1B3A6B;color:#fff;border-color:#1B3A6B;" onclick="ouvrirEcrireListe(mclListeId)">✉️ Écrire à la liste</button>
+      <button class="ld-btn" onclick="exporterListe(mclListeId)">⬇️ CSV complet</button>
+      <button class="ld-btn" id="mcl-btn-gerer" style="display:none;" onclick="mclGerer()">⚙️ Gérer / statistiques</button>
+    </div>
+    <div style="font-size:.78rem;color:var(--muted);margin-bottom:6px;" id="mcl-compte"></div>
+    <div style="overflow:auto;max-height:58vh;border:1px solid var(--border);border-radius:10px;" id="mcl-tableau"></div>
+    <p style="font-size:.74rem;color:var(--muted);margin:8px 0 0;">Cliquez sur une ligne pour ouvrir la fiche complète de la personne. Cliquez sur un en-tête pour trier.</p>
+  </div>
+</div>
+
+<!-- Fiche complète d'un contact (deuxième niveau) -->
+<div class="modal-back" id="modal-fiche-contact" style="z-index:1300;">
+  <div class="modal-box" style="max-width:560px;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;">
+      <div style="display:flex;gap:12px;align-items:center;">
+        <div class="ld-contact-avatar" id="mfc-avatar" style="width:52px;height:52px;font-size:1.05rem;"></div>
+        <div>
+          <div style="font-size:1.05rem;font-weight:800;" id="mfc-nom"></div>
+          <div style="font-size:.78rem;color:var(--muted);" id="mfc-sous"></div>
+        </div>
+      </div>
+      <button class="btn btn-sm btn-outline" onclick="document.getElementById('modal-fiche-contact').classList.remove('open')">✕</button>
+    </div>
+    <div id="mfc-corps" style="max-height:52vh;overflow:auto;"></div>
+    <div id="mfc-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;"></div>
+  </div>
+</div>
+
 <div class="modal-back" id="modal-ecrire-liste">
   <div class="modal-box" style="max-width:460px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
       <h2 style="margin:0;font-size:1rem;">✉️ Écrire à <span id="mel-nom-liste"></span></h2>
       <button class="btn btn-sm btn-outline" onclick="document.getElementById('modal-ecrire-liste').classList.remove('open')">✕</button>
     </div>
-    <p style="font-size:.8rem;color:var(--muted);margin:0 0 14px;">Envoyé uniquement aux contacts de cette liste avec qui une conversation existe déjà.</p>
+    <p style="font-size:.8rem;color:var(--muted);margin:0 0 10px;" id="mel-aide">Envoyé uniquement aux contacts de cette liste avec qui une conversation existe déjà.</p>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;margin:0 0 12px;font-size:.85rem;">
+      <label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input type="checkbox" id="mel-canal-da" checked> 💬 Par Diaspo'Actif</label>
+      <label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input type="checkbox" id="mel-canal-mail"> ✉️ Par e-mail</label>
+    </div>
     <textarea id="mel-message" placeholder="Votre message…" style="width:100%;box-sizing:border-box;min-height:90px;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;font-family:inherit;resize:vertical;margin-bottom:10px;"></textarea>
 
     <div id="mel-attach-preview" style="display:none;align-items:center;gap:8px;background:var(--bg);border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:.82rem;">
@@ -1277,11 +1327,12 @@ document.querySelectorAll('.rtab').forEach(btn=>{
     else if(tab==='stats') loadStatsTab();
     else if(tab==='profil-reseau') loadProfilReseauTab();
     else if(tab==='listes') loadListesTab();
+    else if(tab==='dossiers') loadDossiersTab();
   });
 });
 
 /* Fermer modals au clic extérieur */
-['modal-affil','modal-fiche','modal-reponse','modal-liste-form','modal-ajouter-liste','modal-detail-liste','modal-ecrire-liste'].forEach(id=>{
+['modal-affil','modal-fiche','modal-reponse','modal-liste-form','modal-ajouter-liste','modal-detail-liste','modal-ecrire-liste','modal-contenu-liste','modal-fiche-contact'].forEach(id=>{
   const el=document.getElementById(id);
   if(el) el.addEventListener('click',function(e){if(e.target===this)this.classList.remove('open');});
 });
@@ -1356,6 +1407,11 @@ async function actualiserListeDynamique(id){
 function renderListesTab(){
   const el=document.getElementById('listes-content');
   if(!el) return;
+  const toutes=mesListes;
+  mesListes=toutes.filter(l=>!l.evenement_id); // les listes d'un événement vivent dans « Fiches par événement »
+  try{ renderListesTabInterne(el); } finally { mesListes=toutes; }
+}
+function renderListesTabInterne(el){
   const toolbar=`
     <div class="ld-header">
       <div><h2 style="margin:0;font-size:1.1rem;">📋 Mes listes de diffusion${vueListesArchivees?' — Archivées':''}</h2><p style="margin:4px 0 0;font-size:.83rem;color:var(--muted);">${mesListes.length} liste(s) · ${mesListes.reduce((s,l)=>s+(l.nb_contacts||0),0)} contact(s) au total</p></div>
@@ -1373,7 +1429,7 @@ function renderListesTab(){
   el.innerHTML=toolbar+`
     <div class="ld-grid">
       ${mesListes.map(l=>`
-        <div class="ld-card" style="${modeFusion&&listesSelectionnees.has(l.id)?'outline:2px solid #8b5cf6;':''}" onclick="${modeFusion?`toggleSelectionListe(${l.id})`:`voirDetailListe(${l.id})`}">
+        <div class="ld-card" style="${modeFusion&&listesSelectionnees.has(l.id)?'outline:2px solid #8b5cf6;':''}" onclick="${modeFusion?`toggleSelectionListe(${l.id})`:`ouvrirContenuListe(${l.id})`}">
           <div class="ld-card-top">
             ${modeFusion?`<input type="checkbox" ${listesSelectionnees.has(l.id)?'checked':''} style="margin-right:6px;" onclick="event.stopPropagation();toggleSelectionListe(${l.id})">`:''}
             <div class="ld-icon" style="background:${l.couleur||'#1B3A6B'}22;color:${l.couleur||'#1B3A6B'}">${l.icone||'📋'}</div>
@@ -1536,7 +1592,13 @@ function ouvrirEcrireListe(id){
   melListeId = id;
   melAttach = null;
   const l=mesListes.find(x=>x.id===id);
-  document.getElementById('mel-nom-liste').textContent = l ? l.nom : '';
+  document.getElementById('mel-nom-liste').textContent = l ? l.nom : (mclListe ? mclListe.nom : '');
+  const evt = (l && l.evenement_id) || (mclListe && mclListe.evenement_id && mclListe.id===id);
+  document.getElementById('mel-aide').textContent = evt
+    ? "Les personnes inscrites sont joignables directement : aucune demande de contact n'est nécessaire. L'e-mail part vers chaque adresse donnée à l'inscription, avec un lien de désinscription."
+    : "Par Diaspo'Actif : envoyé aux contacts avec qui une conversation existe déjà. Par e-mail : envoyé à chaque adresse de la liste.";
+  document.getElementById('mel-canal-da').checked = true;
+  document.getElementById('mel-canal-mail').checked = !!evt;
   document.getElementById('mel-message').value = '';
   melRenderAttachPreview();
   document.getElementById('modal-ecrire-liste').classList.add('open');
@@ -1574,13 +1636,201 @@ async function melEnvoyer(){
   const btn = document.getElementById('mel-envoyer-btn');
   btn.disabled = true; btn.textContent = 'Envoi…';
   try{
-    const payload = { contenu };
+    const parDa = document.getElementById('mel-canal-da').checked, parMail = document.getElementById('mel-canal-mail').checked;
+    if(!parDa && !parMail){ alert("Choisissez au moins un canal : Diaspo'Actif ou e-mail."); btn.disabled=false; btn.textContent='Envoyer'; return; }
+    const payload = { contenu, par_diaspoactif: parDa, par_email: parMail };
     if(melAttach){ payload.type = melAttach.type; payload.fichier = { nom: melAttach.nom, url: melAttach.url, type: melAttach.type, mime: melAttach.mime }; }
     const r = await apiCall('POST', `/listes-diffusion/${melListeId}/message-groupe`, payload);
     document.getElementById('modal-ecrire-liste').classList.remove('open');
-    alert(`Message envoyé à ${r.envoyes} contact(s).${r.ignores?` ${r.ignores} contact(s) ignoré(s) (aucune conversation existante — le consentement mutuel doit d'abord être établi).`:''}`);
+    const morceaux=[];
+    if(parDa) morceaux.push(`Diaspo'Actif : ${r.envoyes} personne(s)`);
+    if(parMail) morceaux.push(r.mail_non_configure ? "e-mail : l'envoi n'est pas configuré sur ce serveur" : `e-mail : ${r.emails||0} adresse(s)${r.emails_echecs?`, ${r.emails_echecs} échec(s)`:''}${r.emails_desinscrits?`, ${r.emails_desinscrits} désinscrit(s) ignoré(s)`:''}`);
+    alert('Message envoyé — '+morceaux.join(' · ')+'.'+(parDa&&r.ignores?` ${r.ignores} contact(s) sans conversation possible ont été ignoré(s) par Diaspo'Actif.`:''));
   }catch(e){ alert('Erreur : '+e.message); }
   finally{ btn.disabled=false; btn.textContent='Envoyer'; }
+}
+
+/* ══ FICHES PAR ÉVÉNEMENT + CONTENU DES LISTES (2026-12-10) ══
+   Niveau 1 : un dossier par événement → ses listes (Inscrits, Présents, Liste d'attente) → tableau complet.
+   Niveau 2 : une ligne du tableau → fiche complète de la personne.
+   Les mêmes deux niveaux servent l'ancien espace « Mes Listes » (ouvrirContenuListe / ouvrirFicheContact). */
+let dossiersCache=[];
+let dossierOuvert=null;
+let mclListeId=null, mclListe=null, mclPlats=[], mclColonnes=[], mclTriCle=null, mclTriSens=1;
+
+const LIBELLES_TYPE_LISTE={inscrits:'Inscrits',presents:'Présents',attente:"Liste d'attente",billets:'Billets achetés',fiche:"Fiche d'inscription"};
+
+function dateCourteFr(d){
+  if(!d) return '';
+  const x=new Date(String(d).length<=10?d+'T12:00:00':d);
+  return isNaN(x)?String(d):x.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
+}
+
+async function loadDossiersTab(){
+  const el=document.getElementById('dossiers-content');
+  if(!el) return;
+  if(!ME){
+    el.innerHTML='<div class="rnet-empty"><div class="e-icon">🔒</div><div class="e-title">Connexion requise</div><div class="e-sub">Connectez-vous pour retrouver les participants de vos événements.</div></div>';
+    return;
+  }
+  el.innerHTML='<div style="padding:30px;text-align:center;color:var(--muted);">Chargement…</div>';
+  try{
+    const{dossiers}=await apiCall('GET','/dossiers-evenements');
+    dossiersCache=dossiers||[];
+    // Les listes du compte servent aussi aux actions de gestion (écrire, statistiques).
+    try{ const r=await apiCall('GET','/listes-diffusion'); mesListes=r.listes||mesListes; }catch(e){}
+    if(dossierOuvert && !dossiersCache.some(d=>d.evenement_id===dossierOuvert)) dossierOuvert=null;
+    renderDossiers();
+  }catch(e){
+    el.innerHTML='<div class="notice" style="color:#D33;">Erreur : '+escH(e.message)+'</div>';
+  }
+}
+
+function renderDossiers(){
+  const el=document.getElementById('dossiers-content');
+  if(!el) return;
+  if(dossierOuvert){ renderDossierOuvert(el); return; }
+  const entete='<div class="ld-header"><div><h2 style="margin:0;font-size:1.1rem;">📁 Fiches par événement</h2>'
+    +'<p style="margin:4px 0 0;font-size:.83rem;color:var(--muted);">Les listes de participants sont créées automatiquement avec chaque événement et conservées, même si la fiche d\'inscription ou l\'événement est supprimé.</p></div></div>';
+  if(!dossiersCache.length){
+    el.innerHTML=entete+'<div class="rnet-empty"><div class="e-icon">📁</div><div class="e-title">Aucun événement pour l\'instant</div><div class="e-sub">Dès que vous créez un événement, son dossier apparaît ici avec ses listes (inscrits, présents, liste d\'attente).</div></div>';
+    return;
+  }
+  const aujourdhui=new Date().toISOString().slice(0,10);
+  el.innerHTML=entete+'<div class="ld-grid">'+dossiersCache.map(d=>{
+    const e=d.evenement||{};
+    const passe=e.date_evt && String(e.date_evt).slice(0,10)<aujourdhui;
+    const etiquette=d.supprime?'<span style="font-size:.68rem;background:#fee2e2;color:#991b1b;padding:1px 6px;border-radius:99px;font-weight:700;">Événement supprimé</span>'
+      :(passe?'<span style="font-size:.68rem;background:#f1f5f9;color:#475569;padding:1px 6px;border-radius:99px;font-weight:700;">Terminé</span>':'<span style="font-size:.68rem;background:#dcfce7;color:#166534;padding:1px 6px;border-radius:99px;font-weight:700;">À venir</span>');
+    const lieu=[e.lieu,e.ville,e.pays].filter(Boolean).join(', ');
+    return '<div class="ld-card" onclick="ouvrirDossier('+d.evenement_id+')">'
+      +'<div class="ld-card-top"><div class="ld-icon" style="background:#1B3A6B22;color:#1B3A6B">📁</div>'
+      +'<div style="flex:1;min-width:0;"><div class="ld-card-nom">'+escH(e.titre||'Événement')+' '+etiquette+'</div>'
+      +'<p class="ld-card-desc">'+escH([dateCourteFr(e.date_evt),lieu].filter(Boolean).join(' · '))+'</p></div></div>'
+      +'<div class="ld-card-meta"><span>👥 '+(d.nb_contacts||0)+' inscrit(s)</span><span>'+d.listes.length+' liste(s)</span></div></div>';
+  }).join('')+'</div>';
+}
+
+function ouvrirDossier(evenementId){ dossierOuvert=evenementId; renderDossiers(); window.scrollTo({top:0,behavior:'smooth'}); }
+function fermerDossier(){ dossierOuvert=null; renderDossiers(); }
+
+function renderDossierOuvert(el){
+  const d=dossiersCache.find(x=>x.evenement_id===dossierOuvert);
+  if(!d){ dossierOuvert=null; renderDossiers(); return; }
+  const e=d.evenement||{};
+  const lieu=[e.lieu,e.ville,e.pays].filter(Boolean).join(', ');
+  el.innerHTML='<div style="margin-bottom:14px;"><button class="btn btn-sm btn-outline" onclick="fermerDossier()">← Tous les événements</button></div>'
+    +'<div class="ld-header"><div><h2 style="margin:0;font-size:1.1rem;">📁 '+escH(e.titre||'Événement')+'</h2>'
+    +'<p style="margin:4px 0 0;font-size:.83rem;color:var(--muted);">'+escH([dateCourteFr(e.date_evt),e.heure_debut,lieu].filter(Boolean).join(' · '))
+    +(d.supprime?' — <strong style="color:#991b1b;">événement supprimé, participants conservés</strong>':'')+'</p></div></div>'
+    +'<div class="ld-grid">'+d.listes.map(l=>
+      '<div class="ld-card" onclick="ouvrirContenuListe('+l.id+')">'
+      +'<div class="ld-card-top"><div class="ld-icon" style="background:#e0760a22;color:#e0760a">'+(l.icone||'📋')+'</div>'
+      +'<div style="flex:1;min-width:0;"><div class="ld-card-nom">'+escH(LIBELLES_TYPE_LISTE[l.type_liste]||l.nom)+'</div>'
+      +'<p class="ld-card-desc">'+escH(l.nom)+'</p></div></div>'
+      +'<div class="ld-card-meta"><span>👥 '+(l.nb_contacts||0)+' personne(s)</span></div>'
+      +'<div class="ld-card-actions" onclick="event.stopPropagation()">'
+      +'<button class="ld-btn" style="background:#1B3A6B;color:#fff;border-color:#1B3A6B;" onclick="ouvrirEcrireListe('+l.id+')">✉️ Écrire à la liste</button>'
+      +'<button class="ld-btn" onclick="exporterListe('+l.id+')">⬇️ CSV</button></div></div>').join('')+'</div>';
+}
+
+/* ---- Niveau « contenu d'une liste » : tableau complet ---- */
+async function ouvrirContenuListe(id){
+  mclListeId=id; mclTriCle=null; mclTriSens=1;
+  const connue=mesListes.find(x=>x.id===id);
+  mclListe=connue?{id,nom:connue.nom,evenement_id:connue.evenement_id||null,type_liste:connue.type_liste||null}:{id,nom:'Liste',evenement_id:null,type_liste:null};
+  document.getElementById('mcl-titre').textContent=mclListe.nom;
+  document.getElementById('mcl-sous-titre').textContent='';
+  document.getElementById('mcl-recherche').value='';
+  document.getElementById('mcl-compte').textContent='';
+  document.getElementById('mcl-tableau').innerHTML='<div style="padding:30px;text-align:center;color:var(--muted);">Chargement…</div>';
+  document.getElementById('mcl-btn-gerer').style.display='none';
+  document.getElementById('modal-contenu-liste').classList.add('open');
+  try{
+    const r=await apiCall('GET','/listes-diffusion/'+id+'/contacts');
+    if(r.liste) mclListe=Object.assign({},mclListe,r.liste);
+    mclPlats=r.plats||[]; mclColonnes=r.colonnes||[];
+    document.getElementById('mcl-titre').textContent=mclListe.nom;
+    const typ=mclListe.type_liste?(LIBELLES_TYPE_LISTE[mclListe.type_liste]||''):'';
+    document.getElementById('mcl-sous-titre').textContent=[typ,connue&&connue.description].filter(Boolean).join(' · ');
+    document.getElementById('mcl-btn-gerer').style.display=(connue&&!mclListe.evenement_id)?'':'none';
+    mclRendre();
+  }catch(e){
+    document.getElementById('mcl-tableau').innerHTML='<div class="notice" style="color:#D33;margin:12px;">'+escH(e.message)+'</div>';
+  }
+}
+
+function mclValeur(p,cle){
+  if(cle.indexOf('autres:')===0) return (p.autres||{})[cle.slice(7)]||'';
+  return p[cle]==null?'':String(p[cle]);
+}
+
+function mclTrier(cle){
+  if(mclTriCle===cle) mclTriSens=-mclTriSens; else { mclTriCle=cle; mclTriSens=1; }
+  mclRendre();
+}
+
+function mclRendre(){
+  const q=document.getElementById('mcl-recherche').value.trim().toLowerCase();
+  let lignes=mclPlats.filter(p=>!q||mclColonnes.some(c=>mclValeur(p,c.cle).toLowerCase().indexOf(q)>=0));
+  if(mclTriCle) lignes=lignes.slice().sort((a,b)=>mclValeur(a,mclTriCle).localeCompare(mclValeur(b,mclTriCle),'fr',{sensitivity:'base',numeric:true})*mclTriSens);
+  document.getElementById('mcl-compte').textContent=lignes.length+' personne(s)'+(q?' sur '+mclPlats.length:'');
+  if(!mclPlats.length){
+    document.getElementById('mcl-tableau').innerHTML='<div class="ld-empty">Personne dans cette liste pour l\'instant.</div>';
+    return;
+  }
+  const entete='<tr>'+mclColonnes.map(c=>'<th onclick="mclTrier(\''+escH(c.cle).replace(/'/g,"\\'")+'\')" style="position:sticky;top:0;background:#f8fafc;text-align:left;padding:8px 10px;font-size:.74rem;white-space:nowrap;cursor:pointer;border-bottom:1px solid var(--border);">'
+    +escH(c.label)+(mclTriCle===c.cle?(mclTriSens>0?' ▲':' ▼'):'')+'</th>').join('')
+    +'<th style="position:sticky;top:0;background:#f8fafc;padding:8px 10px;font-size:.74rem;border-bottom:1px solid var(--border);">💬</th></tr>';
+  const corps=lignes.map(p=>'<tr onclick="ouvrirFicheContact('+p.id+')" style="cursor:pointer;" onmouseover="this.style.background=\'#f1f5f9\'" onmouseout="this.style.background=\'\'">'
+    +mclColonnes.map(c=>'<td style="padding:7px 10px;font-size:.8rem;border-bottom:1px solid var(--border);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="'+escH(mclValeur(p,c.cle))+'">'+escH(mclValeur(p,c.cle))+'</td>').join('')
+    +'<td style="padding:7px 10px;font-size:.8rem;border-bottom:1px solid var(--border);" title="'+(p.joignable_diaspoactif?"Joignable sur Diaspo'Actif":'E-mail seulement')+'">'+(p.joignable_diaspoactif?'✅':'✉️')+'</td></tr>').join('');
+  document.getElementById('mcl-tableau').innerHTML='<table style="border-collapse:collapse;width:100%;min-width:640px;"><thead>'+entete+'</thead><tbody>'+corps+'</tbody></table>';
+}
+
+function mclGerer(){
+  document.getElementById('modal-contenu-liste').classList.remove('open');
+  voirDetailListe(mclListeId);
+}
+
+/* ---- Niveau « fiche complète » d'une personne ---- */
+async function ouvrirFicheContact(cid){
+  const modal=document.getElementById('modal-fiche-contact');
+  document.getElementById('mfc-nom').textContent='Chargement…';
+  document.getElementById('mfc-sous').textContent='';
+  document.getElementById('mfc-avatar').innerHTML='';
+  document.getElementById('mfc-corps').innerHTML='';
+  document.getElementById('mfc-actions').innerHTML='';
+  modal.classList.add('open');
+  try{
+    const r=await apiCall('GET','/dossiers-evenements/contacts/'+cid);
+    const c=r.contact;
+    const nom=[c.prenom,c.nom_famille].filter(Boolean).join(' ')||c.email||'Contact';
+    const initiales=nom.split(' ').map(w=>w[0]||'').join('').slice(0,2).toUpperCase();
+    document.getElementById('mfc-avatar').innerHTML=c.photo_url?'<img src="'+escH(c.photo_url)+'" alt="">':escH(initiales||'?');
+    document.getElementById('mfc-nom').textContent=nom;
+    document.getElementById('mfc-sous').textContent=[r.liste&&r.liste.nom,c.joignable_diaspoactif?"Compte Diaspo'Actif":'Sans compte Diaspo\'Actif'].filter(Boolean).join(' · ');
+    const lignes=[['E-mail',c.email&&'<a href="mailto:'+escH(c.email)+'">'+escH(c.email)+'</a>'],
+      ['Téléphone',c.telephone&&'<a href="tel:'+escH(c.telephone)+'">'+escH(c.telephone)+'</a>'],
+      ['Adresse',escH(c.adresse||'')],['Code postal',escH(c.code_postal||'')],['Ville',escH(c.ville||'')],['Pays',escH(c.pays||'')],
+      ['Type de compte',escH(c.role||'')],['Billet / type',escH(c.type||'')],['Statut',escH(c.statut||'')],['Paiement',escH(c.paiement||'')],
+      ['Inscrit le',escH(c.inscrit_le||'')],['Référence',escH(c.reference||'')]].filter(l=>l[1]);
+    const ligneHtml=(k,v)=>'<div style="display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);font-size:.85rem;"><div style="width:130px;flex-shrink:0;color:var(--muted);">'+escH(k)+'</div><div style="flex:1;min-width:0;word-break:break-word;">'+v+'</div></div>';
+    let html=lignes.map(l=>ligneHtml(l[0],l[1])).join('');
+    const autres=Object.entries(c.autres||{});
+    if(autres.length) html+='<div style="font-weight:800;font-size:.8rem;margin:14px 0 4px;">Réponses au formulaire</div>'+autres.map(([k,v])=>ligneHtml(k,escH(v))).join('');
+    const memes=r.autres_listes||[];
+    if(memes.length) html+='<div style="font-weight:800;font-size:.8rem;margin:14px 0 6px;">Figure aussi dans</div><div style="display:flex;gap:6px;flex-wrap:wrap;">'
+      +memes.map(m=>'<button class="ld-btn" onclick="document.getElementById(\'modal-fiche-contact\').classList.remove(\'open\');ouvrirContenuListe('+m.id+')">'+escH(m.nom)+'</button>').join('')+'</div>';
+    document.getElementById('mfc-corps').innerHTML=html||'<div class="ld-empty">Aucune information.</div>';
+    const actions=[];
+    if(c.user_id) actions.push('<a class="btn btn-primary" style="background:#1B3A6B;border-color:#1B3A6B;text-decoration:none;" href="messagerie.html?with='+c.user_id+'">💬 Écrire sur Diaspo\'Actif</a>');
+    if(c.email) actions.push('<a class="btn btn-outline" style="text-decoration:none;" href="mailto:'+escH(c.email)+'">✉️ Écrire par e-mail</a>');
+    document.getElementById('mfc-actions').innerHTML=actions.join('');
+  }catch(e){
+    document.getElementById('mfc-nom').textContent='Fiche indisponible';
+    document.getElementById('mfc-corps').innerHTML='<div class="notice" style="color:#D33;">'+escH(e.message)+'</div>';
+  }
 }
 
 let mdlContactsCache=[];
@@ -1636,13 +1886,13 @@ function mdlFiltrerContacts(){
     const nom=c.nom_plateforme||c.nom||'Contact';
     const email=c.email_plateforme||c.email||'';
     const initiales=nom.split(' ').map(w=>w[0]||'').join('').slice(0,2).toUpperCase();
-    return `<div class="ld-contact-row">
+    return `<div class="ld-contact-row" style="cursor:pointer;" title="Ouvrir la fiche complète" onclick="ouvrirFicheContact(${c.id})">
       <div class="ld-contact-avatar">${c.photo_url?`<img src="${escH(c.photo_url)}" alt="">`:(initiales||'?')}</div>
       <div class="ld-contact-info">
         <div class="ld-contact-nom">${escH(nom)}</div>
         <div class="ld-contact-sub">${escH(email)}${c.pays?` · ${escH(c.pays)}`:''}${c.role?` · ${escH(c.role)}`:''}</div>
       </div>
-      <div style="display:flex;gap:4px;flex-shrink:0;">
+      <div style="display:flex;gap:4px;flex-shrink:0;" onclick="event.stopPropagation()">
         ${c.user_id?`<button class="ld-btn" title="Déplacer / copier vers une autre liste" onclick="ouvrirDeplacerContact(${c.id})">↔️</button>`:''}
         <button class="ld-btn danger" onclick="retirerContact(${currentListeId},${c.id},'${escH(nom)}')">✕</button>
       </div>

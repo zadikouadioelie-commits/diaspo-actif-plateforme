@@ -917,6 +917,17 @@ const COLONNES_MIGRATION = [
     ['listes_diffusion', 'mode', "TEXT DEFAULT 'figee'"],
     ['listes_diffusion', 'filtres_json', "TEXT"],
     ['listes_diffusion', 'archived', "INTEGER DEFAULT 0"],
+    // Dossiers par événement (2026-12-10) — miroir des entrées MIGRATIONS de db.js
+    ['listes_diffusion', 'evenement_id', "INTEGER"],
+    ['listes_diffusion', 'type_liste', "TEXT"],
+    ['listes_diffusion', 'evenement_json', "TEXT"],
+    ['listes_diffusion_contacts', 'prenom', "TEXT"],
+    ['listes_diffusion_contacts', 'nom_famille', "TEXT"],
+    ['listes_diffusion_contacts', 'adresse', "TEXT"],
+    ['listes_diffusion_contacts', 'code_postal', "TEXT"],
+    ['listes_diffusion_contacts', 'ville', "TEXT"],
+    ['listes_diffusion_contacts', 'pays', "TEXT"],
+    ['listes_diffusion_contacts', 'donnees_json', "TEXT"],
     // Paiement réel Boutique (Stripe Checkout, même modèle que la Billetterie)
     ['commandes_vitrine', 'paiement_statut', "TEXT DEFAULT 'aucun'"],
     ['commandes_vitrine', 'montant_total', 'REAL'],
