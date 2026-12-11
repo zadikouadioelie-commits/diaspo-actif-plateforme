@@ -79,7 +79,7 @@ const MODULES = [
   {
     id: "04-profils-annuaire-reseau", nom: "Profils, annuaire et recherche",
     desc: "Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneur, structures et initiatives, immatriculation, score de confiance, QR de profil, contact externe.",
-    regles: [/(^|\/)profil/, /(^|\/)profile-/, /annuaire/, /(^|\/)recherche/, /honneur/, /structures-initiative/, /immat/, /trust-score/, /completude/, /contact-externe/, /(^|\/)initiative-app/, /(^|\/)prolonger-fiche/, /(^|\/)domaines-activite/, /(^|\/)geo\.js/, /(^|\/)carte-monde/, /relais-diaspora/, /(^|\/)join\.html/, /transfert-gestionnaire/, /(^|\/)reseau[.]/, /(^|/)reseau-/, /(^|\/)reseaux-sociaux/],
+    regles: [/(^|\/)profil/, /(^|\/)profile-/, /annuaire/, /(^|\/)recherche/, /honneur/, /structures-initiative/, /immat/, /trust-score/, /completude/, /contact-externe/, /(^|\/)initiative-app/, /(^|\/)prolonger-fiche/, /(^|\/)domaines-activite/, /(^|\/)geo\.js/, /(^|\/)carte-monde/, /relais-diaspora/, /(^|\/)join\.html/, /transfert-gestionnaire/, /(^|\/)reseau[.]/, /(^|\/)reseau-/, /(^|\/)reseaux-sociaux/],
   },
   {
     id: "03-comptes-connexion-securite", nom: "Comptes, connexion et sécurité",

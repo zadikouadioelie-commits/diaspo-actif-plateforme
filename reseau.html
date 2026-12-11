@@ -176,7 +176,7 @@
   <link rel="stylesheet" href="/assets/theme-nuit-doree.css?v=8">
   <link rel="stylesheet" href="/assets/pages-initiative-nuit-doree.css?v=1">
   <link rel="stylesheet" href="/assets/reseau-nuit-doree.css?v=1">
-  <link rel="stylesheet" href="/assets/reseau-pro.css?v=1">
+  <link rel="stylesheet" href="/assets/reseau-pro.css?v=8">
   <script src="/assets/dashboard-nuit-doree.js?v=4" defer></script>
 </head>
 <body class="nd rp">
@@ -234,6 +234,9 @@
 <symbol id="ic-menu" viewBox="0 0 24 24"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></symbol>
 <symbol id="ic-rows" viewBox="0 0 24 24"><rect width="18" height="7" x="3" y="3" rx="1"/><rect width="18" height="7" x="3" y="14" rx="1"/></symbol>
 <symbol id="ic-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="ic-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+<symbol id="ic-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+<symbol id="ic-verif" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#3B82F6" stroke="none"/><path d="m7.8 12.4 2.9 2.9 5.5-5.9" fill="none" stroke="#fff" stroke-width="2.2"/></symbol>
 <symbol id="ic-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
 </defs></svg>
   <section class="rp-hero" aria-label="Présentation du Réseau professionnel">
@@ -243,84 +246,88 @@
       <p class="rp-sub">Connectez votre organisation aux acteurs de la diaspora mondiale.</p>
       <p class="rp-cdesc">Un écosystème professionnel interconnecté, dédié aux entreprises, associations, institutions et organisations immatriculées.</p>
     </div>
-    <svg class="rp-hero-art" viewBox="0 0 420 170" aria-hidden="true" focusable="false">
-      <defs><pattern id="rp-pts" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#DFBF76" opacity=".28"/></pattern>
-      <radialGradient id="rp-fade" cx="60%" cy="45%" r="65%"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-      <mask id="rp-mask"><rect width="420" height="170" fill="url(#rp-fade)"/></mask></defs>
-      <rect width="420" height="170" fill="url(#rp-pts)" mask="url(#rp-mask)"/>
-      <g fill="none" stroke="#DFBF76" stroke-width="1.1" stroke-linecap="round" opacity=".75">
-        <path d="M70 108 C 120 20, 210 20, 262 70"/><path d="M262 70 C 300 30, 340 40, 372 58"/><path d="M262 70 C 270 120, 230 140, 196 138"/><path d="M70 108 C 110 150, 160 150, 196 138"/>
-      </g>
-      <g fill="#DFBF76"><circle cx="70" cy="108" r="4"/><circle cx="262" cy="70" r="5.5"/><circle cx="372" cy="58" r="3.5"/><circle cx="196" cy="138" r="4"/></g>
-      <g fill="none" stroke="#DFBF76" opacity=".35"><circle cx="262" cy="70" r="12"/><circle cx="262" cy="70" r="22"/></g>
-    </svg>
-  </section>
 
   <section class="rp-stats" aria-label="Chiffres du réseau">
-    <div class="rp-stat"><svg class="ic rp-stat-ic" aria-hidden="true"><use href="#ic-building"/></svg><div><div class="val" id="hero-total">—</div><div class="lbl">Initiatives référencées</div></div></div>
-    <div class="rp-stat"><svg class="ic rp-stat-ic" aria-hidden="true"><use href="#ic-globe"/></svg><div><div class="val" id="hero-pays">—</div><div class="lbl">Pays représentés</div></div></div>
-    <div class="rp-stat"><svg class="ic rp-stat-ic" aria-hidden="true"><use href="#ic-users"/></svg><div><div class="val" id="hero-affiliations">—</div><div class="lbl">Affiliations actives</div></div></div>
+    <div class="rp-stat"><svg class="ic rp-stat-ic" aria-hidden="true"><use href="#ic-building"/></svg><div><div class="val" id="hero-total">—</div><div class="lbl" id="hero-total-lbl">Organisations</div></div></div>
+    <div class="rp-stat"><svg class="ic rp-stat-ic" aria-hidden="true"><use href="#ic-globe"/></svg><div><div class="val" id="hero-pays">—</div><div class="lbl">Pays</div></div></div>
+    <div class="rp-stat"><svg class="ic rp-stat-ic" aria-hidden="true"><use href="#ic-users"/></svg><div><div class="val" id="hero-affiliations">—</div><div class="lbl" id="hero-affiliations-lbl">Affiliation active</div></div></div>
     <div class="rp-stat"><svg class="ic rp-stat-ic" aria-hidden="true"><use href="#ic-layers"/></svg><div><div class="val" id="hero-secteurs">—</div><div class="lbl">Secteurs d'activité</div></div></div>
+  </section>
   </section>
 
   <div class="rp-voile" id="rp-voile" hidden></div>
   <div class="rp-shell" id="rp-shell">
     <aside class="rp-side" id="rp-side" aria-label="Navigation du Réseau professionnel">
-      <button type="button" class="rp-reduire" id="rp-reduire" aria-label="Réduire ou agrandir le menu" aria-expanded="true"><svg class="ic" aria-hidden="true"><use href="#ic-panel"/></svg><span class="rp-lbl">Réduire le menu</span></button>
-      <p class="rp-grp">Découvrir</p>
-      <button class="rtab active" data-tab="annuaire" id="rtabbtn-annuaire" data-vue="tous"><svg class="ic" aria-hidden="true"><use href="#ic-grid"/></svg><span class="rp-lbl">Annuaire professionnel</span></button>
+      <div class="rp-side-tete">
+        <span class="rp-side-logo" aria-hidden="true"><svg class="ic"><use href="#ic-network"/></svg></span>
+        <span class="rp-lbl rp-side-titre">Espace<b>Réseau Professionnel</b></span>
+        <button type="button" class="rp-reduire" id="rp-reduire" aria-label="Réduire ou agrandir le menu" aria-expanded="true"><svg class="ic" aria-hidden="true"><use href="#ic-panel"/></svg></button>
+      </div>
+      <p class="rp-grp rp-grp-cache">Découvrir</p>
+      <button class="rtab active" data-tab="annuaire" id="rtabbtn-annuaire" data-vue="tous"><svg class="ic" aria-hidden="true"><use href="#ic-grid"/></svg><span class="rp-lbl">Annuaire des organisations</span></button>
       <button class="rtab" data-tab="annuaire" id="rtabbtn-recommandees" data-vue="recommandees"><svg class="ic" aria-hidden="true"><use href="#ic-star"/></svg><span class="rp-lbl">Organisations recommandées</span></button>
-      <button class="rtab" data-tab="annuaire" id="rtabbtn-nouvelles" data-vue="nouvelles"><svg class="ic" aria-hidden="true"><use href="#ic-sparkles"/></svg><span class="rp-lbl">Nouvelles organisations</span></button>
+      <button class="rtab" data-tab="annuaire" id="rtabbtn-nouvelles" data-vue="nouvelles"><svg class="ic" aria-hidden="true"><use href="#ic-sparkles"/></svg><span class="rp-lbl">Nouvelles organisations</span><span class="rp-nouveau rp-lbl">Nouveau</span></button>
       <button class="rtab" data-tab="annuaire" id="rtabbtn-partenaires" data-vue="partenaires"><svg class="ic" aria-hidden="true"><use href="#ic-badge"/></svg><span class="rp-lbl">Partenaires officiels</span></button>
-      <p class="rp-grp">Mes relations</p>
-      <button class="rtab" data-tab="mon-reseau" id="rtabbtn-mon-reseau"><svg class="ic" aria-hidden="true"><use href="#ic-network"/></svg><span class="rp-lbl">Mon réseau</span></button>
-      <button class="rtab" data-tab="abonnes" id="rtabbtn-abonnes"><svg class="ic" aria-hidden="true"><use href="#ic-users"/></svg><span class="rp-lbl">Mes abonnés</span></button>
-      <button class="rtab" data-tab="abonnements" id="rtabbtn-abonnements"><svg class="ic" aria-hidden="true"><use href="#ic-usercheck"/></svg><span class="rp-lbl">Mes abonnements</span></button>
-      <button class="rtab" data-tab="demandes" id="rtabbtn-demandes"><svg class="ic" aria-hidden="true"><use href="#ic-inbox"/></svg><span class="rp-lbl">Demandes</span><span class="rtab-badge" id="badge-demandes" style="display:none;"></span></button>
-      <button class="rtab" data-tab="listes" id="rtabbtn-listes"><svg class="ic" aria-hidden="true"><use href="#ic-list"/></svg><span class="rp-lbl">Mes listes</span></button>
-      <button class="rtab" data-tab="dossiers" id="rtabbtn-dossiers"><svg class="ic" aria-hidden="true"><use href="#ic-folder"/></svg><span class="rp-lbl">Fiches par événement</span></button>
-      <p class="rp-grp">Mon organisation</p>
-      <button class="rtab" data-tab="stats" id="rtabbtn-stats"><svg class="ic" aria-hidden="true"><use href="#ic-chart"/></svg><span class="rp-lbl">Statistiques</span></button>
-      <button class="rtab" data-tab="profil-reseau" id="rtabbtn-profil-reseau"><svg class="ic" aria-hidden="true"><use href="#ic-user"/></svg><span class="rp-lbl">Mon profil réseau</span></button>
+      <p class="rp-grp"><svg class="ic" aria-hidden="true"><use href="#ic-users"/></svg><span class="rp-lbl">Mes relations</span></p>
+      <button class="rtab rp-sous" data-tab="mon-reseau" id="rtabbtn-mon-reseau"><svg class="ic" aria-hidden="true"><use href="#ic-network"/></svg><span class="rp-lbl">Mon réseau</span></button>
+      <button class="rtab rp-sous" data-tab="abonnes" id="rtabbtn-abonnes"><svg class="ic" aria-hidden="true"><use href="#ic-users"/></svg><span class="rp-lbl">Abonnés</span></button>
+      <button class="rtab rp-sous" data-tab="abonnements" id="rtabbtn-abonnements"><svg class="ic" aria-hidden="true"><use href="#ic-usercheck"/></svg><span class="rp-lbl">Abonnements</span></button>
+      <button class="rtab rp-sous" data-tab="demandes" id="rtabbtn-demandes"><svg class="ic" aria-hidden="true"><use href="#ic-inbox"/></svg><span class="rp-lbl">Demandes de connexion</span><span class="rtab-badge" id="badge-demandes" style="display:none;"></span></button>
+      <button class="rtab rp-sous" data-tab="listes" id="rtabbtn-listes"><svg class="ic" aria-hidden="true"><use href="#ic-bookmark"/></svg><span class="rp-lbl">Mes listes</span></button>
+      <button class="rtab rp-sous" data-tab="dossiers" id="rtabbtn-dossiers"><svg class="ic" aria-hidden="true"><use href="#ic-folder"/></svg><span class="rp-lbl">Fiches par événement</span></button>
+      <p class="rp-grp rp-grp-or"><svg class="ic" aria-hidden="true"><use href="#ic-settings"/></svg><span class="rp-lbl">Mon organisation</span></p>
+      <button class="rtab rp-sous" data-tab="profil-reseau" id="rtabbtn-profil-reseau"><svg class="ic" aria-hidden="true"><use href="#ic-user"/></svg><span class="rp-lbl">Mon profil réseau</span></button>
+      <button class="rtab rp-sous" data-tab="stats" id="rtabbtn-stats"><svg class="ic" aria-hidden="true"><use href="#ic-chart"/></svg><span class="rp-lbl">Statistiques &amp; visibilité</span></button>
+      <button class="rtab rp-sous" data-tab="collaborations" id="rtabbtn-collaborations"><svg class="ic" aria-hidden="true"><use href="#ic-link"/></svg><span class="rp-lbl">Mes collaborations</span></button>
+      <a class="rp-lien rp-sous" href="/parametres-compte.html" id="rtabbtn-parametres"><svg class="ic" aria-hidden="true"><use href="#ic-settings"/></svg><span class="rp-lbl">Paramètres</span></a>
+      <div class="rp-promo" id="rp-promo">
+        <svg class="ic rp-promo-ic" aria-hidden="true"><use href="#ic-network"/></svg>
+        <strong>Développez votre réseau</strong>
+        <p>Trouvez des partenaires, clients, financements et opportunités.</p>
+        <a class="rp-btn rp-btn-or" id="rp-promo-cta" href="/inscription.html"><svg class="ic" aria-hidden="true"><use href="#ic-plus"/></svg>Inscrire mon organisation</a>
+      </div>
     </aside>
     <div class="rp-main">
     <button type="button" class="rp-menu-btn" id="rp-menu-btn" aria-label="Ouvrir le menu du Réseau professionnel"><svg class="ic" aria-hidden="true"><use href="#ic-menu"/></svg><span>Menu</span></button>
 
     <!-- TAB: ANNUAIRE -->
     <div class="rtab-pane active" id="tab-annuaire">
-      <div class="rp-recherche" id="rp-recherche">
-        <div class="rp-rech-ligne">
-          <label class="rp-champ"><svg class="ic" aria-hidden="true"><use href="#ic-search"/></svg><input id="s-q" type="search" autocomplete="off" aria-label="Rechercher une organisation" placeholder="Rechercher une organisation, un secteur ou un mot-clé..." onkeydown="if(event.key==='Enter')doSearch()"></label>
-          <button type="button" class="btn-search" onclick="doSearch()">Rechercher</button>
-          <button type="button" class="rp-btn-filtres" id="rp-filtres-btn" aria-expanded="false" aria-controls="rp-filtres"><svg class="ic" aria-hidden="true"><use href="#ic-filters"/></svg><span>Filtres</span><span class="rp-filtres-nb" id="rp-filtres-nb" hidden></span></button>
-          <button type="button" class="btn-reset" onclick="resetSearch()"><svg class="ic" aria-hidden="true"><use href="#ic-reset"/></svg><span>Réinitialiser</span></button>
-        </div>
-        <div class="rp-filtres" id="rp-filtres">
+      <div class="rp-annuaire">
+        <aside class="rp-filtres-col" id="rp-filtres" aria-label="Filtres">
+          <div class="rp-filtres-tete"><svg class="ic" aria-hidden="true"><use href="#ic-filters"/></svg><strong>Filtrer les résultats</strong><button type="button" class="rp-lien-reset" onclick="resetSearch()">Réinitialiser</button></div>
           <label>Type d'organisation<select id="s-type"><option value="">Tous les types</option></select></label>
           <label>Secteur d'activité<select id="s-secteur"><option value="">Tous les secteurs</option></select></label>
           <label>Pays<select id="s-pays"><option value="">Tous les pays</option></select></label>
           <label>Ville<select id="s-ville"><option value="">Toutes les villes</option></select></label>
           <label class="rp-case"><input type="checkbox" id="s-verifiees"><span>Organisations vérifiées</span></label>
           <label class="rp-case"><input type="checkbox" id="s-partenaires"><span>Partenaires officiels</span></label>
+          <button type="button" class="rp-btn rp-btn-or rp-appliquer" onclick="doSearch()"><svg class="ic" aria-hidden="true"><use href="#ic-search"/></svg>Appliquer les filtres</button>
+        </aside>
+        <div class="rp-resultats">
+          <div class="rp-recherche" id="rp-recherche">
+            <div class="rp-rech-ligne">
+              <label class="rp-champ"><svg class="ic" aria-hidden="true"><use href="#ic-search"/></svg><input id="s-q" type="search" autocomplete="off" aria-label="Rechercher une organisation" placeholder="Rechercher une organisation (nom, mots-clés, secteur...)" onkeydown="if(event.key==='Enter')doSearch()"></label>
+              <button type="button" class="rp-btn-filtres" id="rp-filtres-btn" aria-expanded="false" aria-controls="rp-filtres"><svg class="ic" aria-hidden="true"><use href="#ic-filters"/></svg><span>Filtres</span><span class="rp-filtres-nb" id="rp-filtres-nb" hidden></span></button>
+              <label class="rp-tri"><span>Trier par :</span>
+                <select id="s-tri" aria-label="Trier les organisations">
+                  <option value="recentes">Plus récent</option>
+                  <option value="pertinence">Pertinence</option>
+                  <option value="alpha">Ordre alphabétique</option>
+                  <option value="suivies">Plus suivies</option>
+                  <option value="recommandees">Plus recommandées</option>
+                </select>
+              </label>
+              <div class="rp-modes" role="group" aria-label="Mode d'affichage">
+                <button type="button" class="rp-mode" data-mode="grille" aria-label="Affichage en grille" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="#ic-grid"/></svg></button>
+                <button type="button" class="rp-mode" data-mode="liste" aria-label="Affichage en liste" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#ic-rows"/></svg></button>
+                <button type="button" class="rp-mode" data-mode="carte" aria-label="Affichage en carte (bientôt disponible)" title="Affichage en carte : bientôt disponible" aria-pressed="false" disabled><svg class="ic" aria-hidden="true"><use href="#ic-pin"/></svg></button>
+              </div>
+            </div>
+          </div>
+          <div class="rp-compte" id="rp-compte" aria-live="polite">&nbsp;</div>
+          <div id="annuaire-result"><div class="notice">Chargement…</div></div>
         </div>
       </div>
-      <div class="rp-barre-res">
-        <div class="rp-compte" id="rp-compte" aria-live="polite">&nbsp;</div>
-        <label class="rp-tri">Trier par
-          <select id="s-tri">
-            <option value="pertinence">Pertinence</option>
-            <option value="recentes">Plus récentes</option>
-            <option value="alpha">Ordre alphabétique</option>
-            <option value="suivies">Plus suivies</option>
-            <option value="recommandees">Plus recommandées</option>
-          </select>
-        </label>
-        <div class="rp-modes" role="group" aria-label="Mode d'affichage">
-          <button type="button" class="rp-mode" data-mode="grille" aria-label="Affichage en grille" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="#ic-grid"/></svg></button>
-          <button type="button" class="rp-mode" data-mode="liste" aria-label="Affichage en liste" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#ic-rows"/></svg></button>
-        </div>
-      </div>
-      <div id="annuaire-result"><div class="notice">Chargement…</div></div>
     </div>
 
     <!-- TAB: MON RÉSEAU -->
@@ -351,6 +358,11 @@
     <!-- TAB: FICHES PAR ÉVÉNEMENT (2026-12-10) : un dossier par événement, listes créées automatiquement -->
     <div class="rtab-pane" id="tab-dossiers">
       <div id="dossiers-content"></div>
+    </div>
+
+    <!-- TAB: MES COLLABORATIONS : rubrique de la maquette, contenu à venir (aucune donnée inventée) -->
+    <div class="rtab-pane" id="tab-collaborations">
+      <div class="rnet-empty"><div class="e-title">Mes collaborations</div><div class="e-sub">Les opportunités de collaboration et les partenariats recherchés par les organisations seront présentés ici. Cette rubrique arrive prochainement.</div></div>
     </div>
 
     <!-- TAB: STATS -->
@@ -746,6 +758,7 @@ async function init(){
   if(ME){
     await loadMyState();
     renderAnnuaire();
+    const cta=document.getElementById('rp-promo-cta'); if(cta&&MY_INIT) cta.setAttribute('href','/dashboard-initiative.html');
     loadDemandesTab();
   }
   /* Lien direct depuis un autre module (CRM, 2026-09-10, demande explicite) : reseau.html?tab=abonnes
@@ -771,9 +784,11 @@ async function loadHeroStats(){
   try{
     const{initiatives}=await apiCall('GET','/reseau?limit=500');
     document.getElementById('hero-total').textContent=initiatives.length;
+    document.getElementById('hero-total-lbl').textContent=initiatives.length>1?'Organisations':'Organisation';
     document.getElementById('hero-pays').textContent=new Set(initiatives.map(i=>i.pays).filter(Boolean)).size;
     const totalAffil=initiatives.reduce((s,i)=>s+(Number(i.nb_affiliations)||0),0);
     document.getElementById('hero-affiliations').textContent=totalAffil;
+    document.getElementById('hero-affiliations-lbl').textContent=totalAffil>1?'Affiliations actives':'Affiliation active';
     document.getElementById('hero-secteurs').textContent=new Set(initiatives.map(i=>i.domaine).filter(Boolean)).size;
   }catch(e){}
 }
@@ -797,7 +812,7 @@ async function loadMyState(){
 RP.toutes=[]; RP.erreur=''; RP.visibles=24;
 RP.mode=(function(){try{return localStorage.getItem('rp-mode')==='liste'?'liste':'grille';}catch(e){return 'grille';}})();
 const RP_PAGE=24;
-const RP_TRI_VUE={tous:'pertinence',recommandees:'recommandees',nouvelles:'recentes',partenaires:'pertinence'};
+const RP_TRI_VUE={tous:'recentes',recommandees:'recommandees',nouvelles:'recentes',partenaires:'pertinence'};
 
 function vrai(v){return v===true||v===1||v==='1'||v==='t'||v==='true';}
 function estVerifiee(i){return vrai(i.organisation_verifiee);}
@@ -889,24 +904,23 @@ function carteHTML(i){
         <button type="button" role="menuitem" onclick="ajouterAListe(${i.owner_user_id},'${nomJs}')">Enregistrer dans une liste</button>
       </div></div>`:'';
   return `<article class="rp-card">
-    <div class="rp-cover${i.vitrine_banniere_url?'':' sans-image'}">
-      ${i.vitrine_banniere_url?`<img src="${escH(i.vitrine_banniere_url)}" alt="" loading="lazy" onerror="this.remove()">`:''}
-      ${estPartenaire(i)?`<span class="rp-partenaire">${icone('badge')}Partenaire officiel</span>`:''}
-      ${enregistrable?`<button type="button" class="rp-enreg" aria-label="Enregistrer ${escH(i.nom||'')} dans une liste" title="Enregistrer dans une liste" onclick="ajouterAListe(${i.owner_user_id},'${nomJs}')">${icone('bookmark')}</button>`:''}
+    <div class="rp-card-tete">
       <div class="rp-logo">${i.logo_url?`<img src="${escH(i.logo_url)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${escH((i.nom||'?')[0].toUpperCase())}'))">`:escH((i.nom||'?')[0].toUpperCase())}</div>
+      <div class="rp-id">
+        <h3 class="rp-nom" title="${escH(i.nom||'')}"><span>${escH(i.nom||'')}</span>${estVerifiee(i)?`<span class="rp-verif" title="Organisation vérifiée" aria-label="Organisation vérifiée">${icone('verif')}</span>`:''}</h3>
+        <div class="rp-type">${escH(i.type||'Organisation')}</div>
+        <div class="rp-lieu">${icone('pin')}<span>${escH(lieu||'Localisation non renseignée')}</span></div>
+        ${i.domaine?`<span class="rp-puce" title="${escH(i.domaine)}">${escH(i.domaine)}</span>`:''}
+        ${estPartenaire(i)?`<span class="rp-partenaire">${icone('badge')}Partenaire officiel</span>`:''}
+      </div>
+      ${(enregistrable||menu)?`<div class="rp-haut">${enregistrable?`<button type="button" class="rp-enreg" aria-label="Enregistrer ${escH(i.nom||'')} dans une liste" title="Enregistrer dans une liste" onclick="ajouterAListe(${i.owner_user_id},'${nomJs}')">${icone('bookmark')}</button>`:''}${menu}</div>`:''}
     </div>
-    <div class="rp-corps">
-      <h3 class="rp-nom" title="${escH(i.nom||'')}"><span>${escH(i.nom||'')}</span>${estVerifiee(i)?`<span class="rp-verif" title="Organisation vérifiée" aria-label="Organisation vérifiée">${icone('usercheck')}</span>`:''}</h3>
-      <div class="rp-type">${escH(i.type||'Organisation')}</div>
-      <div class="rp-lieu">${icone('pin')}<span>${escH(lieu||'Localisation non renseignée')}</span></div>
-      ${i.domaine?`<div class="rp-secteur"><span class="init-tag secteur">${escH(i.domaine)}</span></div>`:'<div class="rp-secteur"></div>'}
-      <p class="rp-cdesc">${desc?escH(desc):'<em>Aucune description renseignée.</em>'}</p>
-    </div>
+    <p class="rp-cdesc">${desc?escH(desc):'<em>Aucune description renseignée.</em>'}</p>
     <div class="rp-pied">
       <div class="rp-chiffres"><span title="Recommandations">${icone('thumb')}${Number(i.nb_recommandations)||0}</span><span title="Membres du réseau">${icone('users')}${Number(i.nb_affiliations)||0} membre${(Number(i.nb_affiliations)||0)>1?'s':''}</span></div>
       <div class="rp-actions">
-        <button type="button" class="rp-btn rp-btn-or" onclick="voirFiche(${i.id})">Voir le profil</button>
-        ${rejoindre}${menu}
+        <button type="button" class="rp-btn rp-btn-or" onclick="voirFiche(${i.id})">Voir le profil${icone('ext')}</button>
+        ${rejoindre}
       </div>
     </div>
   </article>`;
