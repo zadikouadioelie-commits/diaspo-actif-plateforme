@@ -7652,8 +7652,8 @@ function injecterKoffiNavigation() {
          l'administration et le tuteur de formation affichaient EN PLUS le petit visage global. Désormais TOUT Koffi de page l'efface.
          .kb-root.kb-sansbtn = Business Plan ouvert depuis un autre bouton (pas de pastille propre) : le global reste. Le Koffi de création
          (.kc-btn) se montre/se cache en JS : il pose body.koffi-page-actif tant qu'il est disponible (voir assets/koffi-createur.js). */
-      'body:has(.ka-root, .ke-root, .ks-root, .ki-root, .kad-root, .kf-root, .kb-root:not(.kb-sansbtn)) #assist-hub-fab,body.koffi-page-actif #assist-hub-fab,'+
-      'body:has(.ka-root, .ke-root, .ks-root, .ki-root, .kad-root, .kf-root, .kb-root:not(.kb-sansbtn)) #assist-hub-menu,body.koffi-page-actif #assist-hub-menu{display:none !important;}'+
+      'body:has(.ka-root, .ke-root, .ks-root, .ki-root, .kad-root, .kf-root, .kr-root, .kb-root:not(.kb-sansbtn)) #assist-hub-fab,body.koffi-page-actif #assist-hub-fab,'+
+      'body:has(.ka-root, .ke-root, .ks-root, .ki-root, .kad-root, .kf-root, .kr-root, .kb-root:not(.kb-sansbtn)) #assist-hub-menu,body.koffi-page-actif #assist-hub-menu{display:none !important;}'+
       '.assist-hub-hidden{display:none !important;}';
     document.head.appendChild(style);
 

@@ -2,7 +2,7 @@
 
 > Fichier **généré** par `node scripts/carte-des-modules.js` — ne pas le modifier à la main : modifiez `scripts/modules-config.js`, puis relancez la commande.
 
-Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `tests/`) : c'est ce qui permet au site de fonctionner. Cette carte range **chacun des 1138 fichiers** dans **un module de travail**. Pour obtenir un dossier trié par module (copie), lancer : `node scripts/carte-des-modules.js --export <dossier>`.
+Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `tests/`) : c'est ce qui permet au site de fonctionner. Cette carte range **chacun des 1140 fichiers** dans **un module de travail**. Pour obtenir un dossier trié par module (copie), lancer : `node scripts/carte-des-modules.js --export <dossier>`.
 
 ## Les modules
 
@@ -11,7 +11,7 @@ Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `te
 | [01-socle-technique — Socle technique : serveur, base de données, déploiement, outils](#01-socle-technique) | Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mails, sauvegarde, déploiement Vercel, scripts de migration, banc de test commun. | 56 |
 | [02-design-et-interface — Design, styles et composants communs](#02-design-et-interface) | Feuilles de style communes (thème Nuit dorée, adaptation écran), composants d'interface réutilisables, bannières, icônes, logos, animations. | 72 |
 | [03-comptes-connexion-securite — Comptes, connexion et sécurité](#03-comptes-connexion-securite) | Inscription, connexion, mot de passe, vérification d'e-mail, multi-appareils, comptes liés, comptes administrateur junior, accréditations, sécurité informatique, accès délégué. | 40 |
-| [04-profils-annuaire-reseau — Profils, annuaire et recherche](#04-profils-annuaire-reseau) | Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneur, structures et initiatives, immatriculation, score de confiance, QR de profil, contact externe. | 40 |
+| [04-profils-annuaire-reseau — Profils, annuaire et recherche](#04-profils-annuaire-reseau) | Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneur, structures et initiatives, immatriculation, score de confiance, QR de profil, contact externe. | 42 |
 | [05-fil-publications-messagerie — Fil d'actualité, publications, reels et messagerie](#05-fil-publications-messagerie) | Fil d'actualité (ordre chronologique, grille), publications et propositions de publication, reels, messagerie et messages sécurisés, relances de messages, notifications, actualités. | 47 |
 | [06-evenements-billetterie — Événements, billetterie et agenda](#06-evenements-billetterie) | Création et page des événements (dont événement flash), inscriptions, billets, scanner, billetterie, agenda, programmation d'alertes, tracker de séances, partage WhatsApp. | 50 |
 | [07-comptes-rendus — Comptes-rendus d'événements](#07-comptes-rendus) | Rédiger, publier, partager et relancer les comptes-rendus d'événements ; cartouche de rappel ; espace public des comptes-rendus. | 11 |
@@ -277,7 +277,7 @@ Inscription, connexion, mot de passe, vérification d'e-mail, multi-appareils, c
 
 Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneur, structures et initiatives, immatriculation, score de confiance, QR de profil, contact externe.
 
-40 fichiers.
+42 fichiers.
 
 <details><summary><b>Pages (ce que voit la personne)</b> — 11</summary>
 
@@ -295,7 +295,7 @@ Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneu
 
 </details>
 
-<details><summary><b>Interface : scripts, styles, images (assets/)</b> — 21</summary>
+<details><summary><b>Interface : scripts, styles, images (assets/)</b> — 22</summary>
 
 - `assets/annuaire-cards.css`
 - `assets/annuaire-nuit-doree.css`
@@ -315,6 +315,7 @@ Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneu
 - `assets/recherche-contacts.js`
 - `assets/recherche-nuit-doree.css`
 - `assets/reseau-nuit-doree.css`
+- `assets/reseau-pro.css`
 - `assets/reseaux-sociaux-nuit-doree.css`
 - `assets/structures-initiative.js`
 - `assets/trust-score.js`
@@ -333,9 +334,10 @@ Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneu
 
 </details>
 
-<details><summary><b>Tests automatiques</b> — 1</summary>
+<details><summary><b>Tests automatiques</b> — 2</summary>
 
 - `tests/profil-clic-boutique.test.js`
+- `tests/reseau-comptes-supprimes.test.js`
 
 </details>
 

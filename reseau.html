@@ -176,9 +176,10 @@
   <link rel="stylesheet" href="/assets/theme-nuit-doree.css?v=8">
   <link rel="stylesheet" href="/assets/pages-initiative-nuit-doree.css?v=1">
   <link rel="stylesheet" href="/assets/reseau-nuit-doree.css?v=1">
+  <link rel="stylesheet" href="/assets/reseau-pro.css?v=1">
   <script src="/assets/dashboard-nuit-doree.js?v=4" defer></script>
 </head>
-<body class="nd">
+<body class="nd rp">
 <div class="page">
 
   <header class="topbar">
@@ -201,48 +202,101 @@
     </div>
   </header>
 
-  <!-- HERO -->
-  <div class="reseau-hero">
-    <h1>🌐 Réseau Professionnel</h1>
-    <p>Un écosystème professionnel interconnecté d'initiatives de la diaspora mondiale. Réservé exclusivement aux organisations immatriculées.</p>
-    <div class="hero-stats">
-      <div class="hero-stat"><div class="val" id="hero-total">—</div><div class="lbl">Initiatives</div></div>
-      <div class="hero-stat"><div class="val" id="hero-pays">—</div><div class="lbl">Pays</div></div>
-      <div class="hero-stat"><div class="val" id="hero-affiliations">—</div><div class="lbl">Affiliations actives</div></div>
-      <div class="hero-stat"><div class="val" id="hero-secteurs">—</div><div class="lbl">Secteurs</div></div>
+  <!-- Refonte « Réseau professionnel » (2026-12-10) : bandeau compact, 4 indicateurs, menu latéral réductible. Palette #090D19 / #101624 / #151C29 / #DFBF76. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="ic-grid" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></symbol>
+<symbol id="ic-star" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
+<symbol id="ic-sparkles" viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></symbol>
+<symbol id="ic-badge" viewBox="0 0 24 24"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="ic-network" viewBox="0 0 24 24"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></symbol>
+<symbol id="ic-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+<symbol id="ic-usercheck" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></symbol>
+<symbol id="ic-inbox" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+<symbol id="ic-list" viewBox="0 0 24 24"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></symbol>
+<symbol id="ic-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+<symbol id="ic-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol>
+<symbol id="ic-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+<symbol id="ic-building" viewBox="0 0 24 24"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></symbol>
+<symbol id="ic-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+<symbol id="ic-layers" viewBox="0 0 24 24"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></symbol>
+<symbol id="ic-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id="ic-filters" viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></symbol>
+<symbol id="ic-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+<symbol id="ic-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></symbol>
+<symbol id="ic-thumb" viewBox="0 0 24 24"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></symbol>
+<symbol id="ic-ext" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+<symbol id="ic-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+<symbol id="ic-panel" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></symbol>
+<symbol id="ic-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="ic-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+<symbol id="ic-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+<symbol id="ic-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+<symbol id="ic-menu" viewBox="0 0 24 24"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></symbol>
+<symbol id="ic-rows" viewBox="0 0 24 24"><rect width="18" height="7" x="3" y="3" rx="1"/><rect width="18" height="7" x="3" y="14" rx="1"/></symbol>
+<symbol id="ic-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="ic-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+</defs></svg>
+  <section class="rp-hero" aria-label="Présentation du Réseau professionnel">
+    <div class="rp-hero-txt">
+      <p class="rp-eyebrow">Espace entreprises &amp; organisations</p>
+      <h1>Réseau professionnel</h1>
+      <p class="rp-sub">Connectez votre organisation aux acteurs de la diaspora mondiale.</p>
+      <p class="rp-desc">Un écosystème professionnel interconnecté, dédié aux entreprises, associations, institutions et organisations immatriculées.</p>
     </div>
-  </div>
+    <svg class="rp-hero-art" viewBox="0 0 420 170" aria-hidden="true" focusable="false">
+      <defs><pattern id="rp-pts" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#DFBF76" opacity=".28"/></pattern>
+      <radialGradient id="rp-fade" cx="60%" cy="45%" r="65%"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+      <mask id="rp-mask"><rect width="420" height="170" fill="url(#rp-fade)"/></mask></defs>
+      <rect width="420" height="170" fill="url(#rp-pts)" mask="url(#rp-mask)"/>
+      <g fill="none" stroke="#DFBF76" stroke-width="1.1" stroke-linecap="round" opacity=".75">
+        <path d="M70 108 C 120 20, 210 20, 262 70"/><path d="M262 70 C 300 30, 340 40, 372 58"/><path d="M262 70 C 270 120, 230 140, 196 138"/><path d="M70 108 C 110 150, 160 150, 196 138"/>
+      </g>
+      <g fill="#DFBF76"><circle cx="70" cy="108" r="4"/><circle cx="262" cy="70" r="5.5"/><circle cx="372" cy="58" r="3.5"/><circle cx="196" cy="138" r="4"/></g>
+      <g fill="none" stroke="#DFBF76" opacity=".35"><circle cx="262" cy="70" r="12"/><circle cx="262" cy="70" r="22"/></g>
+    </svg>
+  </section>
 
-  <!-- SEARCH BAR -->
-  <div class="search-bar">
-    <div class="search-bar-inner">
-      <input id="s-q" placeholder="Nom, description, secteur…" onkeydown="if(event.key==='Enter')doSearch()">
-      <select id="s-secteur"><option value="">Tous les secteurs</option></select>
-      <select id="s-type"><option value="">Tous les types</option></select>
-      <select id="s-pays"><option value="">Tous les pays</option></select>
-      <input id="s-ville" placeholder="Ville…" style="width:120px;min-width:unset;" onkeydown="if(event.key==='Enter')doSearch()">
-      <button class="btn-search" onclick="doSearch()">🔍 Rechercher</button>
-      <button class="btn-reset" onclick="resetSearch()">✕ Réinitialiser</button>
-    </div>
-  </div>
+  <section class="rp-stats" aria-label="Chiffres du réseau">
+    <div class="rp-stat"><svg class="ic rp-stat-ic" aria-hidden="true"><use href="#ic-building"/></svg><div><div class="val" id="hero-total">—</div><div class="lbl">Initiatives référencées</div></div></div>
+    <div class="rp-stat"><svg class="ic rp-stat-ic" aria-hidden="true"><use href="#ic-globe"/></svg><div><div class="val" id="hero-pays">—</div><div class="lbl">Pays représentés</div></div></div>
+    <div class="rp-stat"><svg class="ic rp-stat-ic" aria-hidden="true"><use href="#ic-users"/></svg><div><div class="val" id="hero-affiliations">—</div><div class="lbl">Affiliations actives</div></div></div>
+    <div class="rp-stat"><svg class="ic rp-stat-ic" aria-hidden="true"><use href="#ic-layers"/></svg><div><div class="val" id="hero-secteurs">—</div><div class="lbl">Secteurs d'activité</div></div></div>
+  </section>
 
-  <div class="nd-zone" style="max-width:1180px;margin:0 auto;padding:0 24px;">
-
-    <!-- TABS -->
-    <div class="rtab-bar">
-      <button class="rtab active" data-tab="annuaire">🔍 Annuaire</button>
-      <button class="rtab" data-tab="mon-reseau" id="rtabbtn-mon-reseau">🏢 Mon Réseau</button>
-      <button class="rtab" data-tab="abonnes" id="rtabbtn-abonnes">❤️ Abonnés</button>
-      <button class="rtab" data-tab="abonnements" id="rtabbtn-abonnements">👥 Abonnements</button>
-      <button class="rtab" data-tab="demandes" id="rtabbtn-demandes">📬 Demandes <span class="rtab-badge" id="badge-demandes" style="display:none;"></span></button>
-      <button class="rtab" data-tab="listes" id="rtabbtn-listes">📋 Mes Listes</button>
-      <button class="rtab" data-tab="dossiers" id="rtabbtn-dossiers">📁 Fiches par événement</button>
-      <button class="rtab" data-tab="stats">📊 Statistiques</button>
-      <button class="rtab" data-tab="profil-reseau">⚙️ Mon profil réseau</button>
-    </div>
+  <div class="rp-voile" id="rp-voile" hidden></div>
+  <div class="rp-shell" id="rp-shell">
+    <aside class="rp-side" id="rp-side" aria-label="Navigation du Réseau professionnel">
+      <button type="button" class="rp-reduire" id="rp-reduire" aria-label="Réduire ou agrandir le menu" aria-expanded="true"><svg class="ic" aria-hidden="true"><use href="#ic-panel"/></svg><span class="rp-lbl">Réduire le menu</span></button>
+      <p class="rp-grp">Découvrir</p>
+      <button class="rtab active" data-tab="annuaire" id="rtabbtn-annuaire" data-vue="tous"><svg class="ic" aria-hidden="true"><use href="#ic-grid"/></svg><span class="rp-lbl">Annuaire professionnel</span></button>
+      <button class="rtab" data-tab="annuaire" id="rtabbtn-recommandees" data-vue="recommandees"><svg class="ic" aria-hidden="true"><use href="#ic-star"/></svg><span class="rp-lbl">Organisations recommandées</span></button>
+      <button class="rtab" data-tab="annuaire" id="rtabbtn-nouvelles" data-vue="nouvelles"><svg class="ic" aria-hidden="true"><use href="#ic-sparkles"/></svg><span class="rp-lbl">Nouvelles organisations</span></button>
+      <button class="rtab" data-tab="annuaire" id="rtabbtn-partenaires" data-vue="partenaires"><svg class="ic" aria-hidden="true"><use href="#ic-badge"/></svg><span class="rp-lbl">Partenaires officiels</span></button>
+      <p class="rp-grp">Mes relations</p>
+      <button class="rtab" data-tab="mon-reseau" id="rtabbtn-mon-reseau"><svg class="ic" aria-hidden="true"><use href="#ic-network"/></svg><span class="rp-lbl">Mon réseau</span></button>
+      <button class="rtab" data-tab="abonnes" id="rtabbtn-abonnes"><svg class="ic" aria-hidden="true"><use href="#ic-users"/></svg><span class="rp-lbl">Mes abonnés</span></button>
+      <button class="rtab" data-tab="abonnements" id="rtabbtn-abonnements"><svg class="ic" aria-hidden="true"><use href="#ic-usercheck"/></svg><span class="rp-lbl">Mes abonnements</span></button>
+      <button class="rtab" data-tab="demandes" id="rtabbtn-demandes"><svg class="ic" aria-hidden="true"><use href="#ic-inbox"/></svg><span class="rp-lbl">Demandes</span><span class="rtab-badge" id="badge-demandes" style="display:none;"></span></button>
+      <button class="rtab" data-tab="listes" id="rtabbtn-listes"><svg class="ic" aria-hidden="true"><use href="#ic-list"/></svg><span class="rp-lbl">Mes listes</span></button>
+      <button class="rtab" data-tab="dossiers" id="rtabbtn-dossiers"><svg class="ic" aria-hidden="true"><use href="#ic-folder"/></svg><span class="rp-lbl">Fiches par événement</span></button>
+      <p class="rp-grp">Mon organisation</p>
+      <button class="rtab" data-tab="stats" id="rtabbtn-stats"><svg class="ic" aria-hidden="true"><use href="#ic-chart"/></svg><span class="rp-lbl">Statistiques</span></button>
+      <button class="rtab" data-tab="profil-reseau" id="rtabbtn-profil-reseau"><svg class="ic" aria-hidden="true"><use href="#ic-user"/></svg><span class="rp-lbl">Mon profil réseau</span></button>
+    </aside>
+    <div class="rp-main">
+    <button type="button" class="rp-menu-btn" id="rp-menu-btn" aria-label="Ouvrir le menu du Réseau professionnel"><svg class="ic" aria-hidden="true"><use href="#ic-menu"/></svg><span>Menu</span></button>
 
     <!-- TAB: ANNUAIRE -->
     <div class="rtab-pane active" id="tab-annuaire">
+      <div class="rp-recherche" id="rp-recherche">
+        <input id="s-q" placeholder="Rechercher une organisation, un secteur ou un mot-clé..." onkeydown="if(event.key==='Enter')doSearch()">
+        <select id="s-secteur"><option value="">Tous les secteurs</option></select>
+        <select id="s-type"><option value="">Tous les types</option></select>
+        <select id="s-pays"><option value="">Tous les pays</option></select>
+        <input id="s-ville" placeholder="Ville…" onkeydown="if(event.key==='Enter')doSearch()">
+        <button class="btn-search" onclick="doSearch()">Rechercher</button>
+        <button class="btn-reset" onclick="resetSearch()">Réinitialiser</button>
+      </div>
       <div id="annuaire-result"><div class="notice">Chargement…</div></div>
     </div>
 
@@ -286,14 +340,15 @@
       <div id="profil-reseau-content"><div class="notice">Chargement…</div></div>
     </div>
 
-  </div>
+    </div><!-- /rp-main -->
+  </div><!-- /rp-shell -->
 </div>
 
 <!-- MODAL: Demander affiliation -->
 <div class="modal-back" id="modal-affil">
   <div class="modal-box">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
-      <h2 style="margin:0;font-size:1.1rem;">📬 Demande d'affiliation</h2>
+      <h2 style="margin:0;font-size:1.1rem;">Demande d'affiliation</h2>
       <button class="btn btn-sm btn-outline" onclick="document.getElementById('modal-affil').classList.remove('open')">✕</button>
     </div>
     <div id="modal-affil-target" style="background:var(--bg);border-radius:10px;padding:12px;margin-bottom:16px;font-size:.87rem;"></div>
@@ -326,7 +381,7 @@
     <textarea id="reponse-msg" style="width:100%;min-height:80px;border:1px solid var(--border);border-radius:10px;padding:10px;font-family:inherit;font-size:.87rem;margin-bottom:12px;" placeholder="Message de réponse (facultatif)…"></textarea>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <button class="btn btn-sm" style="background:#10b981;color:#fff;border-color:#10b981;" onclick="repondre('accepte')">✓ Accepter</button>
-      <button class="btn btn-sm btn-outline" onclick="repondre('info_demandee')">❓ Demander infos</button>
+      <button class="btn btn-sm btn-outline" onclick="repondre('info_demandee')">Demander infos</button>
       <button class="btn btn-sm" style="background:#ef4444;color:#fff;border-color:#ef4444;" onclick="repondre('refuse')">✕ Refuser</button>
     </div>
   </div>
@@ -336,12 +391,12 @@
 <div class="modal-back" id="modal-liste-form">
   <div class="modal-box" style="max-width:500px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
-      <h2 style="margin:0;font-size:1.05rem;" id="modal-liste-titre">📋 Nouvelle liste</h2>
+      <h2 style="margin:0;font-size:1.05rem;" id="modal-liste-titre">Nouvelle liste</h2>
       <button class="btn btn-sm btn-outline" onclick="document.getElementById('modal-liste-form').classList.remove('open')">✕</button>
     </div>
     <div id="lf-methode-row" style="display:flex;gap:8px;margin-bottom:16px;">
-      <button type="button" class="lf-methode-btn sel" id="lf-methode-manuelle" onclick="choisirMethodeListe('manuelle')" style="flex:1;padding:10px;border-radius:8px;border:1.5px solid #1B3A6B;background:#1B3A6B;color:#fff;font-size:.82rem;font-weight:700;cursor:pointer;">✋ Manuelle</button>
-      <button type="button" class="lf-methode-btn" id="lf-methode-filtres" onclick="choisirMethodeListe('filtres')" style="flex:1;padding:10px;border-radius:8px;border:1.5px solid var(--border);background:#fff;color:var(--muted);font-size:.82rem;font-weight:700;cursor:pointer;">🧠 Filtres intelligents</button>
+      <button type="button" class="lf-methode-btn sel" id="lf-methode-manuelle" onclick="choisirMethodeListe('manuelle')" style="flex:1;padding:10px;border-radius:8px;border:1.5px solid #1B3A6B;background:#1B3A6B;color:#fff;font-size:.82rem;font-weight:700;cursor:pointer;">Manuelle</button>
+      <button type="button" class="lf-methode-btn" id="lf-methode-filtres" onclick="choisirMethodeListe('filtres')" style="flex:1;padding:10px;border-radius:8px;border:1.5px solid var(--border);background:#fff;color:var(--muted);font-size:.82rem;font-weight:700;cursor:pointer;">Filtres intelligents</button>
     </div>
     <div style="margin-bottom:12px;">
       <label style="font-size:.78rem;font-weight:700;color:var(--muted);text-transform:uppercase;display:block;margin-bottom:5px;">Nom *</label>
@@ -353,7 +408,7 @@
     </div>
     <div id="lf-filtres-panel" style="display:none;margin-bottom:14px;border:1px solid var(--border);border-radius:10px;padding:12px;background:var(--bg);">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-        <strong style="font-size:.82rem;">🧠 Critères de recherche</strong>
+        <strong style="font-size:.82rem;">Critères de recherche</strong>
         <label style="display:flex;align-items:center;gap:6px;font-size:.78rem;cursor:pointer;">
           <input type="checkbox" id="lf-dynamique"> Liste dynamique (mise à jour auto)
         </label>
@@ -401,7 +456,7 @@
         <label style="font-size:.78rem;display:flex;align-items:center;gap:5px;"><input type="checkbox" id="lf-f-verifie"> Membre vérifié uniquement</label>
         <label style="font-size:.78rem;display:flex;align-items:center;gap:5px;"><input type="checkbox" id="lf-f-partenaire"> Partenaire Diaspo'Actif uniquement</label>
       </div>
-      <button type="button" class="btn btn-sm btn-outline" style="width:100%;" onclick="previsualiserFiltres()">🔍 Prévisualiser les membres correspondants</button>
+      <button type="button" class="btn btn-sm btn-outline" style="width:100%;" onclick="previsualiserFiltres()">Prévisualiser les membres correspondants</button>
       <div id="lf-preview-result" style="margin-top:8px;font-size:.8rem;color:var(--muted);"></div>
     </div>
     <div style="margin-bottom:12px;">
@@ -445,7 +500,7 @@
 <div class="modal-back" id="modal-ajouter-liste">
   <div class="modal-box" style="max-width:420px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-      <h2 style="margin:0;font-size:1rem;">📋 Ajouter à une liste</h2>
+      <h2 style="margin:0;font-size:1rem;">Ajouter à une liste</h2>
       <button class="btn btn-sm btn-outline" onclick="document.getElementById('modal-ajouter-liste').classList.remove('open')">✕</button>
     </div>
     <div id="modal-ajouter-target" style="background:var(--bg);border-radius:8px;padding:10px 12px;margin-bottom:14px;font-size:.87rem;font-weight:600;"></div>
@@ -472,16 +527,16 @@
     <div id="mdl-desc" style="font-size:.85rem;color:var(--muted);margin-bottom:14px;"></div>
     <div id="mdl-notes" style="font-size:.82rem;background:#fef9c3;border-radius:8px;padding:10px 12px;margin-bottom:14px;display:none;"></div>
     <div style="display:flex;gap:0;border-bottom:1px solid var(--border);margin-bottom:12px;">
-      <button class="mdl-subtab sel" id="mdl-subtab-contacts" onclick="mdlSwitchTab('contacts')" style="padding:8px 14px;border:none;background:none;font-size:.82rem;font-weight:700;cursor:pointer;border-bottom:2px solid #1B3A6B;">👥 Contacts</button>
-      <button class="mdl-subtab" id="mdl-subtab-stats" onclick="mdlSwitchTab('stats')" style="padding:8px 14px;border:none;background:none;font-size:.82rem;font-weight:700;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;">📊 Statistiques</button>
+      <button class="mdl-subtab sel" id="mdl-subtab-contacts" onclick="mdlSwitchTab('contacts')" style="padding:8px 14px;border:none;background:none;font-size:.82rem;font-weight:700;cursor:pointer;border-bottom:2px solid #1B3A6B;">Contacts</button>
+      <button class="mdl-subtab" id="mdl-subtab-stats" onclick="mdlSwitchTab('stats')" style="padding:8px 14px;border:none;background:none;font-size:.82rem;font-weight:700;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;">Statistiques</button>
     </div>
     <div id="mdl-pane-contacts">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
-        <input id="mdl-recherche" placeholder="🔍 Rechercher dans cette liste…" oninput="mdlFiltrerContacts()" style="flex:1;min-width:160px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-size:.83rem;">
+        <input id="mdl-recherche" placeholder="Rechercher dans cette liste…" oninput="mdlFiltrerContacts()" style="flex:1;min-width:160px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-size:.83rem;">
         <div style="display:flex;gap:6px;">
-          <button class="ld-btn" onclick="ouvrirEcrireListe(currentListeId)">✉️ Écrire à la liste</button>
-          <button class="ld-btn" onclick="exporterListe(currentListeId)">⬇️ CSV</button>
-          <button class="ld-btn" onclick="editerListe(currentListeId)">✏️ Modifier</button>
+          <button class="ld-btn" onclick="ouvrirEcrireListe(currentListeId)">Écrire à la liste</button>
+          <button class="ld-btn" onclick="exporterListe(currentListeId)">CSV</button>
+          <button class="ld-btn" onclick="editerListe(currentListeId)">Modifier</button>
         </div>
       </div>
       <strong style="font-size:.82rem;color:var(--muted);display:block;margin-bottom:8px;" id="mdl-contacts-titre">Contacts</strong>
@@ -516,10 +571,10 @@
       <button class="btn btn-sm btn-outline" onclick="document.getElementById('modal-contenu-liste').classList.remove('open')">✕</button>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
-      <input id="mcl-recherche" placeholder="🔍 Rechercher (nom, e-mail, ville, réponse…)" oninput="mclRendre()" style="flex:1;min-width:200px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:.84rem;">
-      <button class="ld-btn" style="background:#1B3A6B;color:#fff;border-color:#1B3A6B;" onclick="ouvrirEcrireListe(mclListeId)">✉️ Écrire à la liste</button>
-      <button class="ld-btn" onclick="exporterListe(mclListeId)">⬇️ CSV complet</button>
-      <button class="ld-btn" id="mcl-btn-gerer" style="display:none;" onclick="mclGerer()">⚙️ Gérer / statistiques</button>
+      <input id="mcl-recherche" placeholder="Rechercher (nom, e-mail, ville, réponse…)" oninput="mclRendre()" style="flex:1;min-width:200px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:.84rem;">
+      <button class="ld-btn" style="background:#1B3A6B;color:#fff;border-color:#1B3A6B;" onclick="ouvrirEcrireListe(mclListeId)">Écrire à la liste</button>
+      <button class="ld-btn" onclick="exporterListe(mclListeId)">CSV complet</button>
+      <button class="ld-btn" id="mcl-btn-gerer" style="display:none;" onclick="mclGerer()">Gérer / statistiques</button>
     </div>
     <div style="font-size:.78rem;color:var(--muted);margin-bottom:6px;" id="mcl-compte"></div>
     <div style="overflow:auto;max-height:58vh;border:1px solid var(--border);border-radius:10px;" id="mcl-tableau"></div>
@@ -548,13 +603,13 @@
 <div class="modal-back" id="modal-ecrire-liste">
   <div class="modal-box" style="max-width:460px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-      <h2 style="margin:0;font-size:1rem;">✉️ Écrire à <span id="mel-nom-liste"></span></h2>
+      <h2 style="margin:0;font-size:1rem;">Écrire à <span id="mel-nom-liste"></span></h2>
       <button class="btn btn-sm btn-outline" onclick="document.getElementById('modal-ecrire-liste').classList.remove('open')">✕</button>
     </div>
     <p style="font-size:.8rem;color:var(--muted);margin:0 0 10px;" id="mel-aide">Envoyé uniquement aux contacts de cette liste avec qui une conversation existe déjà.</p>
     <div style="display:flex;gap:16px;flex-wrap:wrap;margin:0 0 12px;font-size:.85rem;">
-      <label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input type="checkbox" id="mel-canal-da" checked> 💬 Par Diaspo'Actif</label>
-      <label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input type="checkbox" id="mel-canal-mail"> ✉️ Par e-mail</label>
+      <label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input type="checkbox" id="mel-canal-da" checked> Par Diaspo'Actif</label>
+      <label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input type="checkbox" id="mel-canal-mail"> Par e-mail</label>
     </div>
     <textarea id="mel-message" placeholder="Votre message…" style="width:100%;box-sizing:border-box;min-height:90px;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;font-family:inherit;resize:vertical;margin-bottom:10px;"></textarea>
 
@@ -565,13 +620,13 @@
     </div>
 
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-      <label class="ld-btn" style="cursor:pointer;">📷 Photo/Vidéo
+      <label class="ld-btn" style="cursor:pointer;">Photo/Vidéo
         <input type="file" accept="image/*,video/*" style="display:none;" onchange="melAttachFile(this)">
       </label>
-      <label class="ld-btn" style="cursor:pointer;">📄 Document
+      <label class="ld-btn" style="cursor:pointer;">Document
         <input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt" style="display:none;" onchange="melAttachFile(this)">
       </label>
-      <button type="button" class="ld-btn" onclick="melAjouterLien()">🔗 Lien</button>
+      <button type="button" class="ld-btn" onclick="melAjouterLien()">Lien</button>
     </div>
 
     <div style="display:flex;gap:8px;justify-content:flex-end;">
@@ -583,7 +638,7 @@
 
 <script src="assets/data.js"></script>
 <script src="assets/demo.js?v=2"></script>
-<script src="assets/app.js?v=14"></script>
+<script src="assets/app.js?v=15"></script>
 <script src="assets/immat-type.js?v=1"></script>
 <script src="assets/subscription-required.js"></script>
 <script src="assets/ds.js"></script>
@@ -597,6 +652,7 @@ const apiCall=(m,p,b)=>fetch('/api'+p,{method:m,credentials:'include',headers:b?
 
 /* ── ÉTAT ── */
 let ME=null, MY_INIT=null, MY_AFFIL_IDS=new Set(), MY_SENT_IDS=new Set();
+const RP={vue:'tous'}; /* vue de l'Annuaire : tous | recommandees | nouvelles | partenaires */
 let currentAffilId=null, currentTargetId=null;
 let currentListeId=null, editingListeId=null;
 let mesListes=[], pendingAddUserId=null, pendingAddUserNom=null;
@@ -733,7 +789,11 @@ async function loadAnnuaire(){
   const el=document.getElementById('annuaire-result');
   el.innerHTML='<div class="notice">Recherche en cours…</div>';
   try{
-    const{initiatives}=await apiCall('GET',url);
+    const{initiatives:toutes}=await apiCall('GET',url);
+    let initiatives=toutes.slice();
+    if(RP.vue==='partenaires') initiatives=initiatives.filter(estPartenaire);
+    else if(RP.vue==='recommandees') initiatives.sort((a,b)=>(b.nb_recommandations||0)-(a.nb_recommandations||0)||(Number(b.nb_affiliations)||0)-(Number(a.nb_affiliations)||0));
+    else if(RP.vue==='nouvelles') initiatives.sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||'')));
     // Peupler filtre pays dynamiquement
     const allPays=[...new Set(initiatives.map(i=>i.pays).filter(Boolean))].sort();
     const pEl=document.getElementById('s-pays');
@@ -741,7 +801,9 @@ async function loadAnnuaire(){
       allPays.forEach(p=>{const o=document.createElement('option');o.value=p;o.textContent=p;pEl.appendChild(o);});
     }
     if(!initiatives.length){
-      el.innerHTML=`<div class="rnet-empty"><div class="e-icon">🔍</div><div class="e-title">Aucune initiative trouvée</div><div class="e-sub">Modifiez vos critères de recherche.</div></div>`;
+      el.innerHTML=RP.vue==='partenaires'
+        ? `<div class="rnet-empty"><div class="e-title">Aucun partenaire officiel pour le moment</div><div class="e-sub">Les organisations reconnues partenaires officiels de Diaspo'Actif apparaîtront ici.</div></div>`
+        : `<div class="rnet-empty"><div class="e-title">Aucune initiative trouvée</div><div class="e-sub">Modifiez vos critères de recherche.</div></div>`;
       return;
     }
     el.innerHTML=`<div style="font-size:.82rem;color:var(--muted);margin-bottom:16px;">${initiatives.length} initiative(s) trouvée(s)</div>
@@ -755,6 +817,11 @@ function resetSearch(){
   loadAnnuaire();
 }
 
+/* Statuts affichés uniquement s'ils existent réellement dans les accréditations de l'initiative (jamais supposés). */
+function accredsDe(i){ return safeParse(i.accreditations||'[]',[]); }
+function estVerifiee(i){ const a=accredsDe(i); return a.includes('verifie')||a.includes('initiative_verifiee'); }
+function estPartenaire(i){ const a=accredsDe(i); return a.includes('partenaire')||a.includes('partenaire_officiel'); }
+
 function initCardHTML(i){
   const isMembre=MY_AFFIL_IDS.has(i.id);
   const hasSent=MY_SENT_IDS.has(i.id);
@@ -767,7 +834,7 @@ function initCardHTML(i){
       <div class="init-card-meta">
         <div class="init-card-nom">${escH(i.nom)}</div>
         <div class="init-card-type">${escH(i.type||'—')}</div>
-        <div class="init-card-loc">📍 ${escH([i.ville,i.pays].filter(Boolean).join(', ')||'—')}</div>
+        <div class="init-card-loc">${escH([i.ville,i.pays].filter(Boolean).join(', ')||'—')}</div>
       </div>
     </div>
     ${i.description?`<div class="init-card-desc">${escH(stripRichTags(i.description))}</div>`:''}
@@ -775,18 +842,18 @@ function initCardHTML(i){
       ${i.domaine?`<span class="init-tag secteur">${escH(i.domaine)}</span>`:''}
       ${services.map(s=>`<span class="init-tag">${escH(s)}</span>`).join('')}
       ${accreds.includes('verifie')||accreds.includes('initiative_verifiee')?'<span class="init-tag badge-verif">✓ Vérifiée</span>':''}
-      ${accreds.includes('partenaire')||accreds.includes('partenaire_officiel')?'<span class="init-tag badge-partner">⭐ Partenaire</span>':''}
+      ${accreds.includes('partenaire')||accreds.includes('partenaire_officiel')?'<span class="init-tag badge-partner">Partenaire</span>':''}
     </div>
     <div class="init-card-footer">
       <div class="init-card-stat">
-        <span>👍 ${i.nb_recommandations||0}</span>
-        <span style="margin-left:8px;">🔗 ${i.nb_affiliations||0} membres</span>
+        <span>${i.nb_recommandations||0}</span>
+        <span style="margin-left:8px;">${i.nb_affiliations||0} membres</span>
       </div>
       <div class="init-card-actions">
         <button class="btn-contact" onclick="voirFiche(${i.id})">Voir</button>
         ${ME&&!isMe?`<button class="btn-affil${isMembre?' membre':hasSent?' sent':''}" onclick="${!isMembre&&!hasSent?`demanderAffil(${i.id},'${escH(i.nom||'')}')`:''}">
-          ${isMembre?'✓ Membre':hasSent?'⏳ Envoyé':'+ Rejoindre'}</button>`:''}
-        ${ME&&!isMe&&i.owner_user_id?`<button class="btn-affil" style="border-color:#8b5cf6;color:#8b5cf6;" onclick="ajouterAListe(${i.owner_user_id},'${escH(i.nom||'')}')">📋</button>`:''}
+          ${isMembre?'✓ Membre':hasSent?'Envoyé':'+ Rejoindre'}</button>`:''}
+        ${ME&&!isMe&&i.owner_user_id?`<button class="btn-affil" style="border-color:#8b5cf6;color:#8b5cf6;" onclick="ajouterAListe(${i.owner_user_id},'${escH(i.nom||'')}')"></button>`:''}
       </div>
     </div>
   </div>`;
@@ -811,10 +878,10 @@ async function voirFiche(id){
         <div>
           <div style="font-size:1rem;font-weight:800;">${escH(i.nom)}</div>
           <div style="font-size:.8rem;color:var(--muted);">${escH(i.type||'—')} ${i.domaine?'· '+escH(i.domaine):''}</div>
-          <div style="font-size:.8rem;color:var(--muted);">📍 ${escH([i.ville,i.pays].filter(Boolean).join(', ')||'—')}</div>
+          <div style="font-size:.8rem;color:var(--muted);">${escH([i.ville,i.pays].filter(Boolean).join(', ')||'—')}</div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;">
             ${accreds.includes('verifie')||accreds.includes('initiative_verifiee')?'<span class="init-tag badge-verif">✓ Vérifiée</span>':''}
-            ${accreds.includes('partenaire')||accreds.includes('partenaire_officiel')?'<span class="init-tag badge-partner">⭐ Partenaire</span>':''}
+            ${accreds.includes('partenaire')||accreds.includes('partenaire_officiel')?'<span class="init-tag badge-partner">Partenaire</span>':''}
           </div>
         </div>
       </div>
@@ -827,8 +894,8 @@ async function voirFiche(id){
         ${(i.identification_publique?.numeros||[]).map(n=>`<div><b>${escH(n.libelle)} :</b> ${escH(n.numero)} <span style="color:var(--muted);font-size:.75rem;">${escH(n.statut_libelle||(n.confirme?'✓ confirmé':'déclaré'))}</span>${n.lien?` · <a href="${escH(n.lien)}" target="_blank" rel="noopener noreferrer">Vérifier ↗</a>`:''}</div>`).join('')}
         ${i.identification_publique?.pays?`<div><b>Pays où vérifier :</b> ${escH(i.identification_publique.pays)}</div>`:''}
         ${(i.identification_publique?.ou_verifier||[]).map(o=>`<div><b>Où vérifier :</b> ${escH(o.organisme)}${o.role?` (${escH(o.role)})`:''}${o.site_web?` · <a href="${escH(o.site_web)}" target="_blank" rel="noopener noreferrer">site ↗</a>`:''}</div>`).join('')}
-        <div><b>👍 Recommandations :</b> ${i.nb_recommandations||0}</div>
-        <div><b>🔗 Membres du réseau :</b> ${i.nb_affiliations||0}</div>
+        <div><b>Recommandations :</b> ${i.nb_recommandations||0}</div>
+        <div><b>Membres du réseau :</b> ${i.nb_affiliations||0}</div>
       </div>
       ${services.length?`<div style="margin-bottom:12px;"><b style="font-size:.8rem;">Services proposés :</b><div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">${services.map(s=>`<span class="init-tag">${escH(s)}</span>`).join('')}</div></div>`:''}
       ${langues.length?`<div style="margin-bottom:12px;"><b style="font-size:.8rem;">Langues :</b> <span style="font-size:.82rem;">${langues.map(escH).join(', ')}</span></div>`:''}
@@ -840,10 +907,10 @@ async function voirFiche(id){
       </div>`:''}
       <div id="fiche-reseau-membres" style="margin-bottom:8px;"><div style="font-size:.78rem;color:var(--muted);">Chargement du réseau professionnel…</div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;padding-top:14px;border-top:1px solid var(--border);">
-        ${ME&&!isMe?`<button class="btn-contact" onclick="contacter(${i.owner_user_id||0},'${escH(i.nom||'')}',document.getElementById('modal-fiche'))">💬 Contacter</button>`:''}
+        ${ME&&!isMe?`<button class="btn-contact" onclick="contacter(${i.owner_user_id||0},'${escH(i.nom||'')}',document.getElementById('modal-fiche'))">Contacter</button>`:''}
         ${ME&&!isMe&&MY_INIT?.numero_immatriculation&&!MY_AFFIL_IDS.has(i.id)&&!MY_SENT_IDS.has(i.id)?`<button class="btn-affil" onclick="demanderAffil(${i.id},'${escH(i.nom||'')}')">+ Rejoindre le réseau</button>`:''}
-        ${ME&&!isMe&&MY_INIT?.numero_immatriculation?`<button class="btn-affil" style="border-color:#f97316;color:#f97316;" onclick="recommander(${i.id},'${escH(i.nom||'')}')">👍 Recommander</button>`:''}
-        ${ME&&!isMe&&i.owner_user_id?`<button class="btn-affil" style="border-color:#8b5cf6;color:#8b5cf6;" onclick="ajouterAListe(${i.owner_user_id},'${escH(i.nom||'')}')">📋 Ajouter à une liste</button>`:''}
+        ${ME&&!isMe&&MY_INIT?.numero_immatriculation?`<button class="btn-affil" style="border-color:#f97316;color:#f97316;" onclick="recommander(${i.id},'${escH(i.nom||'')}')">Recommander</button>`:''}
+        ${ME&&!isMe&&i.owner_user_id?`<button class="btn-affil" style="border-color:#8b5cf6;color:#8b5cf6;" onclick="ajouterAListe(${i.owner_user_id},'${escH(i.nom||'')}')">Ajouter à une liste</button>`:''}
       </div>`;
     chargerMembresReseau(id);
   }catch(e){content.innerHTML=`<div class="notice" style="color:#D33;">${escH(e.message)}</div>`;}
@@ -855,13 +922,13 @@ async function chargerMembresReseau(initId){
   try{
     const{membres}=await apiCall('GET',`/reseau/${initId}/membres`);
     if(!membres.length){el.innerHTML='';return;}
-    el.innerHTML=`<b style="font-size:.8rem;">🌐 Réseau professionnel (${membres.length}) :</b>
+    el.innerHTML=`<b style="font-size:.8rem;">Réseau professionnel (${membres.length}) :</b>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
         ${membres.map(m=>`<span class="init-tag" style="cursor:pointer;" onclick="voirFiche(${m.id})">${escH(m.nom)}</span>`).join('')}
       </div>`;
   }catch(e){
     const restreint=e.data?.visibilite==='abonnes'?"Réseau visible aux abonnés uniquement — abonnez-vous à cette initiative pour le consulter.":'Réseau professionnel privé.';
-    el.innerHTML=`<div style="font-size:.78rem;color:var(--muted);">🔒 ${restreint}</div>`;
+    el.innerHTML=`<div style="font-size:.78rem;color:var(--muted);">${restreint}</div>`;
   }
 }
 
@@ -922,7 +989,7 @@ async function loadMonReseauTab(){
     const hasImmat=!!(moi.numero_immatriculation);
     let html='';
     if(!hasImmat){
-      html+=`<div class="immat-banner"><strong>⚠️ Immatriculation requise</strong>Votre initiative doit avoir un numéro d'immatriculation officiel pour apparaître dans les réseaux. Complétez votre profil dans l'onglet "Mon profil réseau".</div>`;
+      html+=`<div class="immat-banner"><strong>Immatriculation requise</strong>Votre initiative doit avoir un numéro d'immatriculation officiel pour apparaître dans les réseaux. Complétez votre profil dans l'onglet "Mon profil réseau".</div>`;
     }
     html+=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:20px;">
       <div><h2 style="margin:0;">Mon réseau — ${escH(moi.nom)}</h2>
@@ -935,24 +1002,24 @@ async function loadMonReseauTab(){
         <div class="init-card-head">
           <div class="init-logo-box">${i.logo_url?`<img src="${escH(i.logo_url)}" alt="">`:(i.nom||'?')[0]}</div>
           <div class="init-card-meta">
-            <div class="init-card-nom">${escH(i.nom)} ${i.mise_en_avant?'⭐':''}</div>
+            <div class="init-card-nom">${escH(i.nom)} ${i.mise_en_avant?'':''}</div>
             <div class="init-card-type">${escH(i.type||'—')}</div>
-            <div class="init-card-loc">📍 ${escH([i.ville,i.pays].filter(Boolean).join(', ')||'—')}</div>
+            <div class="init-card-loc">${escH([i.ville,i.pays].filter(Boolean).join(', ')||'—')}</div>
           </div>
         </div>
         <div class="init-card-footer">
-          <div class="init-card-stat">👍 ${i.nb_recommandations||0} · ${escH(i.domaine||'—')}</div>
+          <div class="init-card-stat">${i.nb_recommandations||0} · ${escH(i.domaine||'—')}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button class="star-btn ${i.mise_en_avant?'on':''}" title="Mettre en avant" onclick="toggleMiseEnAvant(${i._aff_id||0},${!i.mise_en_avant},this)">⭐</button>
+            <button class="star-btn ${i.mise_en_avant?'on':''}" title="Mettre en avant" onclick="toggleMiseEnAvant(${i._aff_id||0},${!i.mise_en_avant},this)" aria-label="Mettre en avant"><svg class="ic" aria-hidden="true"><use href="#ic-star"/></svg></button>
             <button class="btn-contact" onclick="voirFiche(${i.id})">Voir</button>
-            ${i.owner_user_id?`<a class="btn-contact" href="messagerie.html?with=${i.owner_user_id}" style="text-decoration:none;">💬 Contacter</a>`:''}
+            ${i.owner_user_id?`<a class="btn-contact" href="messagerie.html?with=${i.owner_user_id}" style="text-decoration:none;">Contacter</a>`:''}
             <button class="btn btn-sm" style="color:#ef4444;border-color:#ef4444;" onclick="retirerDuReseau(${i.id},'${escH(i.nom||'')}')">Retirer</button>
           </div>
         </div>
       </div>`).join('');
       html+='</div>';
     } else {
-      html+=`<div class="rnet-empty"><div class="e-icon">🌐</div><div class="e-title">Votre réseau est vide</div><div class="e-sub">Invitez des initiatives à rejoindre votre réseau professionnel.</div></div>`;
+      html+=`<div class="rnet-empty"><div class="e-icon"></div><div class="e-title">Votre réseau est vide</div><div class="e-sub">Invitez des initiatives à rejoindre votre réseau professionnel.</div></div>`;
     }
     if(membre_de.length){
       html+=`<h3 style="font-size:.85rem;font-weight:700;text-transform:uppercase;color:var(--muted);letter-spacing:.5px;margin:24px 0 12px;">JE SUIS MEMBRE DE (${membre_de.length})</h3>
@@ -963,14 +1030,14 @@ async function loadMonReseauTab(){
           <div class="init-card-meta">
             <div class="init-card-nom">${escH(i.nom)}</div>
             <div class="init-card-type">${escH(i.type||'—')}</div>
-            <div class="init-card-loc">📍 ${escH([i.ville,i.pays].filter(Boolean).join(', ')||'—')}</div>
+            <div class="init-card-loc">${escH([i.ville,i.pays].filter(Boolean).join(', ')||'—')}</div>
           </div>
         </div>
         <div class="init-card-footer">
           <div></div>
           <div style="display:flex;gap:6px;">
             <button class="btn-contact" onclick="voirFiche(${i.id})">Voir</button>
-            ${i.owner_user_id?`<a class="btn-contact" href="messagerie.html?with=${i.owner_user_id}" style="text-decoration:none;">💬 Contacter</a>`:''}
+            ${i.owner_user_id?`<a class="btn-contact" href="messagerie.html?with=${i.owner_user_id}" style="text-decoration:none;">Contacter</a>`:''}
           </div>
         </div>
       </div>`).join('');
@@ -994,14 +1061,14 @@ async function loadAbonnesEtAbonnementsCard(u){
       <div class="init-card-meta">
         <div class="init-card-nom">${escH(nom)}</div>
         <div class="init-card-type">${escH(roleLabel)}</div>
-        <div class="init-card-loc">📍 ${escH([u.ville,u.pays].filter(Boolean).join(', ')||'—')}</div>
+        <div class="init-card-loc">${escH([u.ville,u.pays].filter(Boolean).join(', ')||'—')}</div>
       </div>
     </div>
     <div class="init-card-footer">
       <div class="init-card-stat">${escH(u.titre_pro||'')}</div>
       <div style="display:flex;gap:6px;">
         <button class="btn-contact" onclick="window.location.href='profil.html?id=${u.id}'">Voir</button>
-        <a class="btn-contact" href="messagerie.html?with=${u.id}" style="text-decoration:none;">💬 Contacter</a>
+        <a class="btn-contact" href="messagerie.html?with=${u.id}" style="text-decoration:none;">Contacter</a>
       </div>
     </div>
   </div>`;
@@ -1024,8 +1091,8 @@ async function loadAbonnementsTab(type,contentId,titre,icone){
       <div class="init-net-grid">${cartes.join('')}</div>`;
   }catch(e){el.innerHTML=`<div class="notice" style="color:#D33;">${escH(e.message)}</div>`;}
 }
-const loadAbonnesTabReseau=()=>loadAbonnementsTab('abonnes','abonnes-content','Abonnés','❤️');
-const loadAbonnementsTabReseau=()=>loadAbonnementsTab('suivis','abonnements-content','Abonnements','👥');
+const loadAbonnesTabReseau=()=>loadAbonnementsTab('abonnes','abonnes-content','Abonnés','');
+const loadAbonnementsTabReseau=()=>loadAbonnementsTab('suivis','abonnements-content','Abonnements','');
 
 /* ── DEMANDES ── */
 async function loadDemandesTab(){
@@ -1037,7 +1104,7 @@ async function loadDemandesTab(){
     const badge=document.getElementById('badge-demandes');
     if(enAttente.length){badge.style.display='';badge.textContent=enAttente.length;}
     if(!demandes.length){
-      el.innerHTML=`<div class="rnet-empty"><div class="e-icon">📬</div><div class="e-title">Aucune demande</div><div class="e-sub">Les demandes d'affiliation à votre réseau apparaîtront ici.</div></div>`;
+      el.innerHTML=`<div class="rnet-empty"><div class="e-icon"></div><div class="e-title">Aucune demande</div><div class="e-sub">Les demandes d'affiliation à votre réseau apparaîtront ici.</div></div>`;
       return;
     }
     const statutMap={en_attente:'En attente',accepte:'Accepté',refuse:'Refusé',suspendu:'Suspendu',info_demandee:'Info demandée'};
@@ -1045,7 +1112,7 @@ async function loadDemandesTab(){
       <div class="dem-logo">${d.logo_url?`<img src="${escH(d.logo_url)}" alt="">`:(d.nom||'?')[0]}</div>
       <div class="dem-info">
         <div class="dem-nom">${escH(d.nom)}</div>
-        <div class="dem-sub">${escH(d.type||'—')} · ${escH(d.domaine||'—')} · 📍 ${escH([d.ville,d.pays].filter(Boolean).join(', ')||'—')}</div>
+        <div class="dem-sub">${escH(d.type||'—')} · ${escH(d.domaine||'—')} · ${escH([d.ville,d.pays].filter(Boolean).join(', ')||'—')}</div>
         ${d.numero_immatriculation?`<div class="dem-sub" style="margin-top:2px;">N° d'immatriculation : ${escH(d.numero_immatriculation)}</div>`:''}
         ${d.message?`<div class="dem-msg">"${escH(d.message)}"</div>`:''}
         ${d.reponse&&d.statut!=='en_attente'?`<div style="font-size:.78rem;color:var(--muted);margin-top:6px;">Votre réponse : "${escH(d.reponse)}"</div>`:''}
@@ -1112,8 +1179,8 @@ async function loadStatsTab(){
         <div class="stat-box-r"><div class="sv" style="color:#10b981;">${recos}</div><div class="sl">Recommandations reçues</div></div>
         <div class="stat-box-r"><div class="sv" style="color:#7c3aed;">${membreDe}</div><div class="sl">Réseaux dont je suis membre</div></div>
       </div>
-      ${parPays.length?`<div class="card" style="margin-bottom:16px;"><h3 style="margin:0 0 14px;font-size:.9rem;">🌍 Membres par pays</h3>${parPays.map(r=>`<div class="bar-item"><div class="bar-label">${escH(r.pays||'—')}</div><div class="bar-track"><div class="bar-fill" style="width:${Math.round(r.nb/(parPays[0].nb||1)*100)}%;"></div></div><div class="bar-count">${r.nb}</div></div>`).join('')}</div>`:''}
-      ${parSecteur.length?`<div class="card"><h3 style="margin:0 0 14px;font-size:.9rem;">🏭 Membres par secteur</h3>${parSecteur.map(r=>`<div class="bar-item"><div class="bar-label">${escH(r.domaine||'—')}</div><div class="bar-track"><div class="bar-fill" style="width:${Math.round(r.nb/(parSecteur[0].nb||1)*100)}%;background:#7c3aed;"></div></div><div class="bar-count">${r.nb}</div></div>`).join('')}</div>`:''}
+      ${parPays.length?`<div class="card" style="margin-bottom:16px;"><h3 style="margin:0 0 14px;font-size:.9rem;">Membres par pays</h3>${parPays.map(r=>`<div class="bar-item"><div class="bar-label">${escH(r.pays||'—')}</div><div class="bar-track"><div class="bar-fill" style="width:${Math.round(r.nb/(parPays[0].nb||1)*100)}%;"></div></div><div class="bar-count">${r.nb}</div></div>`).join('')}</div>`:''}
+      ${parSecteur.length?`<div class="card"><h3 style="margin:0 0 14px;font-size:.9rem;">Membres par secteur</h3>${parSecteur.map(r=>`<div class="bar-item"><div class="bar-label">${escH(r.domaine||'—')}</div><div class="bar-track"><div class="bar-fill" style="width:${Math.round(r.nb/(parSecteur[0].nb||1)*100)}%;background:#7c3aed;"></div></div><div class="bar-count">${r.nb}</div></div>`).join('')}</div>`:''}
     `;
   }catch(e){el.innerHTML=`<div class="notice" style="color:#D33;">${escH(e.message)}</div>`;}
 }
@@ -1136,24 +1203,24 @@ async function loadProfilReseauTab(){
        que "Autre pays" pour PAYS_IMMAT ci-dessus. */
     const FORMES_JURIDIQUES=['Association loi 1901','ONG','Fondation','SARL','SAS','SASU','EURL','SA','Société civile','Coopérative (SCOP/SCIC)','GIE','Entreprise individuelle / Auto-entrepreneur'];
     el.innerHTML=`
-      <h2 style="margin:0 0 6px;">⚙️ Profil réseau de <strong>${escH(moi.nom)}</strong></h2>
+      <h2 style="margin:0 0 6px;">Profil réseau de <strong>${escH(moi.nom)}</strong></h2>
       <p style="color:var(--muted);font-size:.85rem;margin:0 0 20px;">Ces informations sont visibles dans les annuaires des réseaux professionnels. Aucun téléphone ni e-mail n'est jamais affiché.</p>
-      ${!moi.numero_immatriculation?`<div class="immat-banner"><strong>⚠️ Immatriculation obligatoire</strong>Sans numéro officiel, votre initiative ne peut pas rejoindre un réseau ni apparaître dans les annuaires.</div>`:''}
+      ${!moi.numero_immatriculation?`<div class="immat-banner"><strong>Immatriculation obligatoire</strong>Sans numéro officiel, votre initiative ne peut pas rejoindre un réseau ni apparaître dans les annuaires.</div>`:''}
       <div class="card" style="margin-bottom:20px;padding:16px 18px;">
-        <h3 style="margin:0 0 4px;font-size:.9rem;">🔓 Rendre mon réseau professionnel public</h3>
+        <h3 style="margin:0 0 4px;font-size:.9rem;">Rendre mon réseau professionnel public</h3>
         <p style="font-size:.8rem;color:var(--muted);margin:0 0 12px;">Choisissez qui peut consulter la liste des membres de votre réseau (partenaires affiliés) depuis votre fiche publique. Par défaut, cette liste reste privée — seul le nombre total de membres est visible de tous.</p>
         <div style="display:flex;flex-direction:column;gap:8px;" id="pr-visibilite-options">
           <label style="display:flex;align-items:flex-start;gap:8px;font-size:.85rem;cursor:pointer;">
             <input type="radio" name="pr-visibilite" value="prive" ${(moi.reseau_visibilite||'prive')==='prive'?'checked':''}>
-            <span><strong>🔒 Privé</strong><br><span style="color:var(--muted);font-size:.78rem;">Personne d'autre que vous ne voit la liste des membres.</span></span>
+            <span><strong>Privé</strong><br><span style="color:var(--muted);font-size:.78rem;">Personne d'autre que vous ne voit la liste des membres.</span></span>
           </label>
           <label style="display:flex;align-items:flex-start;gap:8px;font-size:.85rem;cursor:pointer;">
             <input type="radio" name="pr-visibilite" value="abonnes" ${moi.reseau_visibilite==='abonnes'?'checked':''}>
-            <span><strong>⭐ Abonnés uniquement</strong><br><span style="color:var(--muted);font-size:.78rem;">Visible uniquement par les utilisateurs abonnés à votre boutique.</span></span>
+            <span><strong>Abonnés uniquement</strong><br><span style="color:var(--muted);font-size:.78rem;">Visible uniquement par les utilisateurs abonnés à votre boutique.</span></span>
           </label>
           <label style="display:flex;align-items:flex-start;gap:8px;font-size:.85rem;cursor:pointer;">
             <input type="radio" name="pr-visibilite" value="public" ${moi.reseau_visibilite==='public'?'checked':''}>
-            <span><strong>🌐 Tout utilisateur Diaspo'Actif</strong><br><span style="color:var(--muted);font-size:.78rem;">Visible par n'importe quel membre connecté de la plateforme.</span></span>
+            <span><strong>Tout utilisateur Diaspo'Actif</strong><br><span style="color:var(--muted);font-size:.78rem;">Visible par n'importe quel membre connecté de la plateforme.</span></span>
           </label>
         </div>
         <button class="btn btn-sm btn-primary" style="background:#1B3A6B;border-color:#1B3A6B;margin-top:12px;" onclick="saveReseauVisibilite(${moi.id})">Enregistrer</button>
@@ -1170,10 +1237,10 @@ async function loadProfilReseauTab(){
         <div class="form-field">
           <div id="pr-immat-zone"></div>
           <div style="margin-top:8px;display:flex;gap:8px;align-items:flex-start;">
-            <button type="button" class="btn btn-sm btn-outline" style="white-space:nowrap;flex-shrink:0;" onclick="verifierImmatriculationEnLigne(this)">🔍 Valider en ligne</button>
+            <button type="button" class="btn btn-sm btn-outline" style="white-space:nowrap;flex-shrink:0;" onclick="verifierImmatriculationEnLigne(this)">Valider en ligne</button>
           </div>
           <p style="font-size:.75rem;color:var(--muted);margin:6px 0 0;">Confirme gratuitement, via le registre officiel (SIRET/SIREN/RNA), qu'une structure réelle existe sous ce numéro — critère « Organisation vérifiée » de votre indice de fiabilité (+5 points). Enregistrez d'abord le numéro si vous venez de le modifier.</p>
-          <p id="pr-immat-verif-badge" style="font-size:.78rem;margin:6px 0 0;${moi.immat_verifiee_ligne ? '' : 'display:none;'}color:#166534;">✅ Validée en ligne${moi.immat_nom_registre ? ' — ' + escH(moi.immat_nom_registre) : ''}${moi.immat_verifiee_ligne_le ? ' (' + new Date(moi.immat_verifiee_ligne_le.replace(' ','T')).toLocaleDateString('fr-FR') + ')' : ''}</p>
+          <p id="pr-immat-verif-badge" style="font-size:.78rem;margin:6px 0 0;${moi.immat_verifiee_ligne ? '' : 'display:none;'}color:#166534;">Validée en ligne${moi.immat_nom_registre ? ' — ' + escH(moi.immat_nom_registre) : ''}${moi.immat_verifiee_ligne_le ? ' (' + new Date(moi.immat_verifiee_ligne_le.replace(' ','T')).toLocaleDateString('fr-FR') + ')' : ''}</p>
         </div>
         <div class="form-field">
           <label>Année de création</label>
@@ -1222,7 +1289,7 @@ async function loadProfilReseauTab(){
           <input type="checkbox" id="pr-messages" ${moi.accepte_messages!==0?'checked':''}> Accepter les messages entrants
         </label>
       </div>
-      <button class="btn btn-primary" style="margin-top:20px;background:#1B3A6B;border-color:#1B3A6B;" onclick="sauvegarderProfil()">💾 Sauvegarder le profil réseau</button>
+      <button class="btn btn-primary" style="margin-top:20px;background:#1B3A6B;border-color:#1B3A6B;" onclick="sauvegarderProfil()">Sauvegarder le profil réseau</button>
     `;
     window._currentServices=[...services];
     window._currentLangues=[...langues];
@@ -1289,19 +1356,19 @@ async function verifierImmatriculationEnLigne(btn){
     DA.toast('Enregistrez d\'abord ce numéro (bouton "Enregistrer" en bas du formulaire) avant de le valider en ligne.',{type:'warning'});
     return;
   }
-  if(btn){btn.disabled=true;btn.textContent='⏳ Vérification…';}
+  if(btn){btn.disabled=true;btn.textContent='Vérification…';}
   try{
     const r=await apiCall('POST','/initiatives/verifier-immatriculation',{});
     const badge=document.getElementById('pr-immat-verif-badge');
     if(r.valide){
-      DA.toast('✅ Structure trouvée dans le registre officiel : '+(r.nom_trouve||'')+' — critère validé.',{type:'success'});
-      if(badge){badge.style.display='';badge.style.color='#166534';badge.textContent='✅ Validée en ligne'+(r.nom_trouve?' — '+r.nom_trouve:'');}
+      DA.toast('Structure trouvée dans le registre officiel : '+(r.nom_trouve||'')+' — critère validé.',{type:'success'});
+      if(badge){badge.style.display='';badge.style.color='#166534';badge.textContent='Validée en ligne'+(r.nom_trouve?' — '+r.nom_trouve:'');}
       if(MY_INIT){MY_INIT.immat_verifiee_ligne=1;MY_INIT.immat_nom_registre=r.nom_trouve||null;}
     } else {
       DA.toast(r.message||'Aucune structure trouvée avec ce numéro.',{type:'warning'});
     }
   }catch(e){DA.toast(e.message,{type:'danger'});}
-  finally{ if(btn){btn.disabled=false;btn.textContent='🔍 Valider en ligne';} }
+  finally{ if(btn){btn.disabled=false;btn.textContent='Valider en ligne';} }
 }
 
 async function saveReseauVisibilite(initId){
@@ -1328,8 +1395,26 @@ document.querySelectorAll('.rtab').forEach(btn=>{
     else if(tab==='profil-reseau') loadProfilReseauTab();
     else if(tab==='listes') loadListesTab();
     else if(tab==='dossiers') loadDossiersTab();
+    else if(tab==='annuaire'){ RP.vue=btn.dataset.vue||'tous'; loadAnnuaire(); }
+    if(window.rpFermerMenu) window.rpFermerMenu();
+    const main=document.querySelector('.rp-main'); if(main && window.innerWidth<=900) main.scrollIntoView({behavior:'smooth',block:'start'});
   });
 });
+
+/* ── MENU LATÉRAL : réductible sur ordinateur (choix mémorisé), tiroir sur téléphone ── */
+(function(){
+  const sh=document.getElementById('rp-shell'), side=document.getElementById('rp-side'), bR=document.getElementById('rp-reduire'),
+        bM=document.getElementById('rp-menu-btn'), voile=document.getElementById('rp-voile');
+  if(!sh||!side) return;
+  side.querySelectorAll('.rtab').forEach(b=>{ const l=b.querySelector('.rp-lbl'); if(l) b.title=l.textContent.trim(); });
+  const appliquer=r=>{ sh.classList.toggle('rp-reduit',r); bR.setAttribute('aria-expanded',String(!r)); };
+  try{ appliquer(localStorage.getItem('rp_menu_reduit')==='1'); }catch(_){}
+  bR.addEventListener('click',()=>{ const r=!sh.classList.contains('rp-reduit'); appliquer(r); try{localStorage.setItem('rp_menu_reduit',r?'1':'0');}catch(_){} });
+  const ouvrir=()=>{ side.classList.add('ouvert'); voile.hidden=false; bM.setAttribute('aria-expanded','true'); };
+  window.rpFermerMenu=()=>{ side.classList.remove('ouvert'); voile.hidden=true; bM.setAttribute('aria-expanded','false'); };
+  bM.addEventListener('click',ouvrir); voile.addEventListener('click',window.rpFermerMenu);
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape') window.rpFermerMenu(); });
+})();
 
 /* Fermer modals au clic extérieur */
 ['modal-affil','modal-fiche','modal-reponse','modal-liste-form','modal-ajouter-liste','modal-detail-liste','modal-ecrire-liste','modal-contenu-liste','modal-fiche-contact'].forEach(id=>{
@@ -1347,7 +1432,7 @@ let listesSelectionnees=new Set();
 
 async function loadListesTab(){
   if(!ME){
-    document.getElementById('listes-content').innerHTML=`<div class="rnet-empty"><div class="e-icon">🔒</div><div class="e-title">Connexion requise</div><div class="e-sub">Connectez-vous pour gérer vos listes de diffusion.</div></div>`;
+    document.getElementById('listes-content').innerHTML=`<div class="rnet-empty"><div class="e-icon"></div><div class="e-title">Connexion requise</div><div class="e-sub">Connectez-vous pour gérer vos listes de diffusion.</div></div>`;
     return;
   }
   try{
@@ -1414,16 +1499,16 @@ function renderListesTab(){
 function renderListesTabInterne(el){
   const toolbar=`
     <div class="ld-header">
-      <div><h2 style="margin:0;font-size:1.1rem;">📋 Mes listes de diffusion${vueListesArchivees?' — Archivées':''}</h2><p style="margin:4px 0 0;font-size:.83rem;color:var(--muted);">${mesListes.length} liste(s) · ${mesListes.reduce((s,l)=>s+(l.nb_contacts||0),0)} contact(s) au total</p></div>
+      <div><h2 style="margin:0;font-size:1.1rem;">Mes listes de diffusion${vueListesArchivees?' — Archivées':''}</h2><p style="margin:4px 0 0;font-size:.83rem;color:var(--muted);">${mesListes.length} liste(s) · ${mesListes.reduce((s,l)=>s+(l.nb_contacts||0),0)} contact(s) au total</p></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn btn-sm btn-outline" onclick="basculerVueArchives()">${vueListesArchivees?'📋 Voir les listes actives':'🗄️ Voir les archives'}</button>
-        ${!vueListesArchivees?`<button class="btn btn-sm btn-outline" onclick="basculerModeFusion()">${modeFusion?'✕ Annuler la fusion':'🔀 Fusionner des listes'}</button>`:''}
+        <button class="btn btn-sm btn-outline" onclick="basculerVueArchives()">${vueListesArchivees?'Voir les listes actives':'Voir les archives'}</button>
+        ${!vueListesArchivees?`<button class="btn btn-sm btn-outline" onclick="basculerModeFusion()">${modeFusion?'✕ Annuler la fusion':'Fusionner des listes'}</button>`:''}
         ${modeFusion?`<button class="btn btn-sm btn-primary" style="background:#8b5cf6;border-color:#8b5cf6;" onclick="lancerFusion()">Fusionner (${listesSelectionnees.size})</button>`:''}
         ${!vueListesArchivees?`<button class="btn btn-primary" style="background:#1B3A6B;border-color:#1B3A6B;" onclick="ouvrirCreerListe()">＋ Nouvelle liste</button>`:''}
       </div>
     </div>`;
   if(!mesListes.length){
-    el.innerHTML=toolbar+`<div class="rnet-empty"><div class="e-icon">📋</div><div class="e-title">${vueListesArchivees?'Aucune liste archivée':'Aucune liste'}</div><div class="e-sub">${vueListesArchivees?'':'Créez votre première liste pour organiser vos contacts.'}</div></div>`;
+    el.innerHTML=toolbar+`<div class="rnet-empty"><div class="e-icon"></div><div class="e-title">${vueListesArchivees?'Aucune liste archivée':'Aucune liste'}</div><div class="e-sub">${vueListesArchivees?'':'Créez votre première liste pour organiser vos contacts.'}</div></div>`;
     return;
   }
   el.innerHTML=toolbar+`
@@ -1434,23 +1519,23 @@ function renderListesTabInterne(el){
             ${modeFusion?`<input type="checkbox" ${listesSelectionnees.has(l.id)?'checked':''} style="margin-right:6px;" onclick="event.stopPropagation();toggleSelectionListe(${l.id})">`:''}
             <div class="ld-icon" style="background:${l.couleur||'#1B3A6B'}22;color:${l.couleur||'#1B3A6B'}">${l.icone||'📋'}</div>
             <div style="flex:1;min-width:0;">
-              <div class="ld-card-nom">${escH(l.nom)} ${l.mode==='dynamique'?'<span style="font-size:.68rem;background:#dbeafe;color:#1e3a8a;padding:1px 6px;border-radius:99px;font-weight:700;">🔄 Dynamique</span>':'<span style="font-size:.68rem;background:#f1f5f9;color:#475569;padding:1px 6px;border-radius:99px;font-weight:700;">📌 Figée</span>'}</div>
+              <div class="ld-card-nom">${escH(l.nom)} ${l.mode==='dynamique'?'<span style="font-size:.68rem;background:#dbeafe;color:#1e3a8a;padding:1px 6px;border-radius:99px;font-weight:700;">Dynamique</span>':'<span style="font-size:.68rem;background:#f1f5f9;color:#475569;padding:1px 6px;border-radius:99px;font-weight:700;">Figée</span>'}</div>
               ${l.description?`<p class="ld-card-desc">${escH(l.description)}</p>`:''}
             </div>
           </div>
-          ${l.notes?`<div style="font-size:.76rem;color:#92400e;background:#fef9c3;padding:5px 8px;border-radius:6px;margin-bottom:6px;">📝 ${escH(l.notes)}</div>`:''}
+          ${l.notes?`<div style="font-size:.76rem;color:#92400e;background:#fef9c3;padding:5px 8px;border-radius:6px;margin-bottom:6px;">${escH(l.notes)}</div>`:''}
           <div class="ld-card-meta">
-            <span>👥 ${l.nb_contacts||0} contact(s)</span>
+            <span>${l.nb_contacts||0} contact(s)</span>
             <span>Mise à jour ${new Date(l.updated_at).toLocaleDateString('fr-FR')}</span>
           </div>
           ${!modeFusion?`<div class="ld-card-actions" onclick="event.stopPropagation()">
-            <button class="ld-btn" style="background:#1B3A6B;color:#fff;border-color:#1B3A6B;" onclick="ouvrirEcrireListe(${l.id})">✉️ Écrire à la liste</button>
-            <button class="ld-btn" onclick="editerListe(${l.id})">✏️ Modifier</button>
-            ${l.mode==='dynamique'?`<button class="ld-btn" onclick="actualiserListeDynamique(${l.id})">🔄 Actualiser</button>`:''}
-            <button class="ld-btn" onclick="dupliquerListe(${l.id})">📑 Dupliquer</button>
-            <button class="ld-btn" onclick="exporterListe(${l.id})">⬇️ CSV</button>
-            <button class="ld-btn" onclick="toggleArchive(${l.id},${!vueListesArchivees})">${vueListesArchivees?'♻️ Désarchiver':'🗄️ Archiver'}</button>
-            <button class="ld-btn danger" onclick="supprimerListe(${l.id},'${escH(l.nom)}')">🗑️</button>
+            <button class="ld-btn" style="background:#1B3A6B;color:#fff;border-color:#1B3A6B;" onclick="ouvrirEcrireListe(${l.id})">Écrire à la liste</button>
+            <button class="ld-btn" onclick="editerListe(${l.id})">Modifier</button>
+            ${l.mode==='dynamique'?`<button class="ld-btn" onclick="actualiserListeDynamique(${l.id})">Actualiser</button>`:''}
+            <button class="ld-btn" onclick="dupliquerListe(${l.id})">Dupliquer</button>
+            <button class="ld-btn" onclick="exporterListe(${l.id})">CSV</button>
+            <button class="ld-btn" onclick="toggleArchive(${l.id},${!vueListesArchivees})">${vueListesArchivees?'Désarchiver':'Archiver'}</button>
+            <button class="ld-btn danger" onclick="supprimerListe(${l.id},'${escH(l.nom)}')">Supprimer</button>
           </div>`:''}
         </div>`).join('')}
     </div>`;
@@ -1487,13 +1572,13 @@ async function previsualiserFiltres(){
   el.textContent='Recherche en cours…';
   try{
     const r=await apiCall('POST','/listes-diffusion/generer',{filtres:lireFiltresForm()});
-    el.innerHTML=`✅ <strong>${r.total}</strong> membre(s) correspondent à ces critères.`;
+    el.innerHTML=`<strong>${r.total}</strong> membre(s) correspondent à ces critères.`;
   }catch(e){el.textContent='Erreur : '+e.message;}
 }
 
 function ouvrirCreerListe(callback){
   editingListeId=null;
-  document.getElementById('modal-liste-titre').textContent='📋 Nouvelle liste';
+  document.getElementById('modal-liste-titre').textContent='Nouvelle liste';
   document.getElementById('btn-save-liste-r').textContent='Créer';
   ['lf-nom','lf-desc','lf-notes','lf-f-domaine','lf-f-pays','lf-f-pays-origine','lf-f-ville','lf-f-region','lf-f-profession','lf-f-competence'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('lf-f-verifie').checked=false;
@@ -1510,7 +1595,7 @@ function ouvrirCreerListe(callback){
 function editerListe(id){
   const l=mesListes.find(x=>x.id===id); if(!l) return;
   editingListeId=id;
-  document.getElementById('modal-liste-titre').textContent='✏️ Modifier la liste';
+  document.getElementById('modal-liste-titre').textContent='Modifier la liste';
   document.getElementById('btn-save-liste-r').textContent='Enregistrer';
   document.getElementById('lf-nom').value=l.nom||'';
   document.getElementById('lf-desc').value=l.description||'';
@@ -1543,7 +1628,7 @@ async function saveListe(){
     data.mode=document.getElementById('lf-dynamique').checked?'dynamique':'figee';
   }
   const btn=document.getElementById('btn-save-liste-r');
-  btn.disabled=true; btn.textContent='⏳';
+  btn.disabled=true; btn.textContent='';
   try{
     let newId;
     if(editingListeId){
@@ -1670,7 +1755,7 @@ async function loadDossiersTab(){
   const el=document.getElementById('dossiers-content');
   if(!el) return;
   if(!ME){
-    el.innerHTML='<div class="rnet-empty"><div class="e-icon">🔒</div><div class="e-title">Connexion requise</div><div class="e-sub">Connectez-vous pour retrouver les participants de vos événements.</div></div>';
+    el.innerHTML='<div class="rnet-empty"><div class="e-icon"></div><div class="e-title">Connexion requise</div><div class="e-sub">Connectez-vous pour retrouver les participants de vos événements.</div></div>';
     return;
   }
   el.innerHTML='<div style="padding:30px;text-align:center;color:var(--muted);">Chargement…</div>';
@@ -1690,10 +1775,10 @@ function renderDossiers(){
   const el=document.getElementById('dossiers-content');
   if(!el) return;
   if(dossierOuvert){ renderDossierOuvert(el); return; }
-  const entete='<div class="ld-header"><div><h2 style="margin:0;font-size:1.1rem;">📁 Fiches par événement</h2>'
+  const entete='<div class="ld-header"><div><h2 style="margin:0;font-size:1.1rem;">Fiches par événement</h2>'
     +'<p style="margin:4px 0 0;font-size:.83rem;color:var(--muted);">Les listes de participants sont créées automatiquement avec chaque événement et conservées, même si la fiche d\'inscription ou l\'événement est supprimé.</p></div></div>';
   if(!dossiersCache.length){
-    el.innerHTML=entete+'<div class="rnet-empty"><div class="e-icon">📁</div><div class="e-title">Aucun événement pour l\'instant</div><div class="e-sub">Dès que vous créez un événement, son dossier apparaît ici avec ses listes (inscrits, présents, liste d\'attente).</div></div>';
+    el.innerHTML=entete+'<div class="rnet-empty"><div class="e-icon"></div><div class="e-title">Aucun événement pour l\'instant</div><div class="e-sub">Dès que vous créez un événement, son dossier apparaît ici avec ses listes (inscrits, présents, liste d\'attente).</div></div>';
     return;
   }
   const aujourdhui=new Date().toISOString().slice(0,10);
@@ -1704,10 +1789,10 @@ function renderDossiers(){
       :(passe?'<span style="font-size:.68rem;background:#f1f5f9;color:#475569;padding:1px 6px;border-radius:99px;font-weight:700;">Terminé</span>':'<span style="font-size:.68rem;background:#dcfce7;color:#166534;padding:1px 6px;border-radius:99px;font-weight:700;">À venir</span>');
     const lieu=[e.lieu,e.ville,e.pays].filter(Boolean).join(', ');
     return '<div class="ld-card" onclick="ouvrirDossier('+d.evenement_id+')">'
-      +'<div class="ld-card-top"><div class="ld-icon" style="background:#1B3A6B22;color:#1B3A6B">📁</div>'
+      +'<div class="ld-card-top"><div class="ld-icon" style="background:#1B3A6B22;color:#1B3A6B"><svg class="ic" aria-hidden="true"><use href="#ic-folder"/></svg></div>'
       +'<div style="flex:1;min-width:0;"><div class="ld-card-nom">'+escH(e.titre||'Événement')+' '+etiquette+'</div>'
       +'<p class="ld-card-desc">'+escH([dateCourteFr(e.date_evt),lieu].filter(Boolean).join(' · '))+'</p></div></div>'
-      +'<div class="ld-card-meta"><span>👥 '+(d.nb_contacts||0)+' inscrit(s)</span><span>'+d.listes.length+' liste(s)</span></div></div>';
+      +'<div class="ld-card-meta"><span>'+(d.nb_contacts||0)+' inscrit(s)</span><span>'+d.listes.length+' liste(s)</span></div></div>';
   }).join('')+'</div>';
 }
 
@@ -1720,7 +1805,7 @@ function renderDossierOuvert(el){
   const e=d.evenement||{};
   const lieu=[e.lieu,e.ville,e.pays].filter(Boolean).join(', ');
   el.innerHTML='<div style="margin-bottom:14px;"><button class="btn btn-sm btn-outline" onclick="fermerDossier()">← Tous les événements</button></div>'
-    +'<div class="ld-header"><div><h2 style="margin:0;font-size:1.1rem;">📁 '+escH(e.titre||'Événement')+'</h2>'
+    +'<div class="ld-header"><div><h2 style="margin:0;font-size:1.1rem;">'+escH(e.titre||'Événement')+'</h2>'
     +'<p style="margin:4px 0 0;font-size:.83rem;color:var(--muted);">'+escH([dateCourteFr(e.date_evt),e.heure_debut,lieu].filter(Boolean).join(' · '))
     +(d.supprime?' — <strong style="color:#991b1b;">événement supprimé, participants conservés</strong>':'')+'</p></div></div>'
     +'<div class="ld-grid">'+d.listes.map(l=>
@@ -1728,10 +1813,10 @@ function renderDossierOuvert(el){
       +'<div class="ld-card-top"><div class="ld-icon" style="background:#e0760a22;color:#e0760a">'+(l.icone||'📋')+'</div>'
       +'<div style="flex:1;min-width:0;"><div class="ld-card-nom">'+escH(LIBELLES_TYPE_LISTE[l.type_liste]||l.nom)+'</div>'
       +'<p class="ld-card-desc">'+escH(l.nom)+'</p></div></div>'
-      +'<div class="ld-card-meta"><span>👥 '+(l.nb_contacts||0)+' personne(s)</span></div>'
+      +'<div class="ld-card-meta"><span>'+(l.nb_contacts||0)+' personne(s)</span></div>'
       +'<div class="ld-card-actions" onclick="event.stopPropagation()">'
-      +'<button class="ld-btn" style="background:#1B3A6B;color:#fff;border-color:#1B3A6B;" onclick="ouvrirEcrireListe('+l.id+')">✉️ Écrire à la liste</button>'
-      +'<button class="ld-btn" onclick="exporterListe('+l.id+')">⬇️ CSV</button></div></div>').join('')+'</div>';
+      +'<button class="ld-btn" style="background:#1B3A6B;color:#fff;border-color:#1B3A6B;" onclick="ouvrirEcrireListe('+l.id+')">Écrire à la liste</button>'
+      +'<button class="ld-btn" onclick="exporterListe('+l.id+')">CSV</button></div></div>').join('')+'</div>';
 }
 
 /* ---- Niveau « contenu d'une liste » : tableau complet ---- */
@@ -1781,10 +1866,10 @@ function mclRendre(){
   }
   const entete='<tr>'+mclColonnes.map(c=>'<th onclick="mclTrier(\''+escH(c.cle).replace(/'/g,"\\'")+'\')" style="position:sticky;top:0;background:#f8fafc;text-align:left;padding:8px 10px;font-size:.74rem;white-space:nowrap;cursor:pointer;border-bottom:1px solid var(--border);">'
     +escH(c.label)+(mclTriCle===c.cle?(mclTriSens>0?' ▲':' ▼'):'')+'</th>').join('')
-    +'<th style="position:sticky;top:0;background:#f8fafc;padding:8px 10px;font-size:.74rem;border-bottom:1px solid var(--border);">💬</th></tr>';
+    +'<th style="position:sticky;top:0;background:#f8fafc;padding:8px 10px;font-size:.74rem;border-bottom:1px solid var(--border);" title="Joignable sur Diaspo\'Actif">Msg</th></tr>';
   const corps=lignes.map(p=>'<tr onclick="ouvrirFicheContact('+p.id+')" style="cursor:pointer;" onmouseover="this.style.background=\'#f1f5f9\'" onmouseout="this.style.background=\'\'">'
     +mclColonnes.map(c=>'<td style="padding:7px 10px;font-size:.8rem;border-bottom:1px solid var(--border);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="'+escH(mclValeur(p,c.cle))+'">'+escH(mclValeur(p,c.cle))+'</td>').join('')
-    +'<td style="padding:7px 10px;font-size:.8rem;border-bottom:1px solid var(--border);" title="'+(p.joignable_diaspoactif?"Joignable sur Diaspo'Actif":'E-mail seulement')+'">'+(p.joignable_diaspoactif?'✅':'✉️')+'</td></tr>').join('');
+    +'<td style="padding:7px 10px;font-size:.8rem;border-bottom:1px solid var(--border);" title="'+(p.joignable_diaspoactif?"Joignable sur Diaspo'Actif":'E-mail seulement')+'">'+(p.joignable_diaspoactif?'Oui':'—')+'</td></tr>').join('');
   document.getElementById('mcl-tableau').innerHTML='<table style="border-collapse:collapse;width:100%;min-width:640px;"><thead>'+entete+'</thead><tbody>'+corps+'</tbody></table>';
 }
 
@@ -1824,8 +1909,8 @@ async function ouvrirFicheContact(cid){
       +memes.map(m=>'<button class="ld-btn" onclick="document.getElementById(\'modal-fiche-contact\').classList.remove(\'open\');ouvrirContenuListe('+m.id+')">'+escH(m.nom)+'</button>').join('')+'</div>';
     document.getElementById('mfc-corps').innerHTML=html||'<div class="ld-empty">Aucune information.</div>';
     const actions=[];
-    if(c.user_id) actions.push('<a class="btn btn-primary" style="background:#1B3A6B;border-color:#1B3A6B;text-decoration:none;" href="messagerie.html?with='+c.user_id+'">💬 Écrire sur Diaspo\'Actif</a>');
-    if(c.email) actions.push('<a class="btn btn-outline" style="text-decoration:none;" href="mailto:'+escH(c.email)+'">✉️ Écrire par e-mail</a>');
+    if(c.user_id) actions.push('<a class="btn btn-primary" style="background:#1B3A6B;border-color:#1B3A6B;text-decoration:none;" href="messagerie.html?with='+c.user_id+'">Écrire sur Diaspo\'Actif</a>');
+    if(c.email) actions.push('<a class="btn btn-outline" style="text-decoration:none;" href="mailto:'+escH(c.email)+'">Écrire par e-mail</a>');
     document.getElementById('mfc-actions').innerHTML=actions.join('');
   }catch(e){
     document.getElementById('mfc-nom').textContent='Fiche indisponible';
@@ -1846,7 +1931,7 @@ async function voirDetailListe(id){
   document.getElementById('mdl-meta').textContent=`${l.nb_contacts||0} contact(s) · Mise à jour ${new Date(l.updated_at).toLocaleDateString('fr-FR')}`;
   const desc=document.getElementById('mdl-desc'); desc.textContent=l.description||'';
   const notes=document.getElementById('mdl-notes');
-  if(l.notes){notes.style.display=''; notes.textContent='📝 '+l.notes;}else{notes.style.display='none';}
+  if(l.notes){notes.style.display=''; notes.textContent=''+l.notes;}else{notes.style.display='none';}
   document.getElementById('mdl-recherche').value='';
   mdlSwitchTab('contacts');
   document.getElementById('mdl-contacts-list').innerHTML='<div style="padding:20px;text-align:center;color:var(--muted);">Chargement…</div>';
@@ -1893,7 +1978,7 @@ function mdlFiltrerContacts(){
         <div class="ld-contact-sub">${escH(email)}${c.pays?` · ${escH(c.pays)}`:''}${c.role?` · ${escH(c.role)}`:''}</div>
       </div>
       <div style="display:flex;gap:4px;flex-shrink:0;" onclick="event.stopPropagation()">
-        ${c.user_id?`<button class="ld-btn" title="Déplacer / copier vers une autre liste" onclick="ouvrirDeplacerContact(${c.id})">↔️</button>`:''}
+        ${c.user_id?`<button class="ld-btn" title="Déplacer / copier vers une autre liste" onclick="ouvrirDeplacerContact(${c.id})">Déplacer</button>`:''}
         <button class="ld-btn danger" onclick="retirerContact(${currentListeId},${c.id},'${escH(nom)}')">✕</button>
       </div>
     </div>`;
@@ -1917,11 +2002,11 @@ async function mdlChargerStats(){
     };
     el.innerHTML=`
       <div style="font-size:1.4rem;font-weight:800;margin-bottom:14px;">${stats.total} membre(s) au total</div>
-      ${bloc('🌍 Répartition par pays',stats.par_pays)}
-      ${bloc('🏷️ Répartition par type de compte',stats.par_type_compte)}
-      ${bloc('🏭 Répartition par secteur',stats.par_secteur)}
-      ${bloc('💼 Répartition par profession',stats.par_profession)}
-      ${stats.evolution.length?`<div><strong style="font-size:.82rem;display:block;margin-bottom:6px;">📈 Évolution dans le temps</strong>
+      ${bloc('Répartition par pays',stats.par_pays)}
+      ${bloc('Répartition par type de compte',stats.par_type_compte)}
+      ${bloc('Répartition par secteur',stats.par_secteur)}
+      ${bloc('Répartition par profession',stats.par_profession)}
+      ${stats.evolution.length?`<div><strong style="font-size:.82rem;display:block;margin-bottom:6px;">Évolution dans le temps</strong>
         ${stats.evolution.map(e=>`<div style="display:flex;justify-content:space-between;font-size:.8rem;padding:4px 0;border-bottom:1px solid var(--border);"><span>${e.mois}</span><span style="font-weight:700;">+${e.n}</span></div>`).join('')}
       </div>`:''}
     `;
@@ -1940,8 +2025,8 @@ async function ouvrirDeplacerContact(contactId){
       <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);">
         <span style="font-size:1.1rem;">${l.icone||'📋'}</span>
         <div style="flex:1;font-size:.87rem;font-weight:700;">${escH(l.nom)}</div>
-        <button class="btn btn-sm btn-outline" style="font-size:.75rem;padding:4px 10px;" onclick="deplacerContactVers(${l.id})">↪️ Déplacer</button>
-        <button class="btn btn-sm btn-outline" style="font-size:.75rem;padding:4px 10px;" onclick="copierContactVers(${l.id})">📑 Copier</button>
+        <button class="btn btn-sm btn-outline" style="font-size:.75rem;padding:4px 10px;" onclick="deplacerContactVers(${l.id})">Déplacer</button>
+        <button class="btn btn-sm btn-outline" style="font-size:.75rem;padding:4px 10px;" onclick="copierContactVers(${l.id})">Copier</button>
       </div>`).join('');
   }
   document.getElementById('modal-deplacer-contact').classList.add('open');
@@ -1978,7 +2063,7 @@ async function retirerContact(listeId,contactId,nom){
 async function ajouterAListe(userId,nomUser){
   if(!ME){DA.toast('Connectez-vous pour gérer vos listes.',{type:'warning'});return;}
   pendingAddUserId=userId; pendingAddUserNom=nomUser;
-  document.getElementById('modal-ajouter-target').textContent=`👤 ${nomUser}`;
+  document.getElementById('modal-ajouter-target').textContent=`${nomUser}`;
   const listesEl=document.getElementById('modal-ajouter-listes');
   listesEl.innerHTML='<div style="padding:10px;color:var(--muted);">Chargement…</div>';
   document.getElementById('modal-ajouter-liste').classList.add('open');
