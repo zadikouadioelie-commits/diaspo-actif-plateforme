@@ -241,7 +241,7 @@
       <p class="rp-eyebrow">Espace entreprises &amp; organisations</p>
       <h1>Réseau professionnel</h1>
       <p class="rp-sub">Connectez votre organisation aux acteurs de la diaspora mondiale.</p>
-      <p class="rp-desc">Un écosystème professionnel interconnecté, dédié aux entreprises, associations, institutions et organisations immatriculées.</p>
+      <p class="rp-cdesc">Un écosystème professionnel interconnecté, dédié aux entreprises, associations, institutions et organisations immatriculées.</p>
     </div>
     <svg class="rp-hero-art" viewBox="0 0 420 170" aria-hidden="true" focusable="false">
       <defs><pattern id="rp-pts" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#DFBF76" opacity=".28"/></pattern>
@@ -289,13 +289,36 @@
     <!-- TAB: ANNUAIRE -->
     <div class="rtab-pane active" id="tab-annuaire">
       <div class="rp-recherche" id="rp-recherche">
-        <input id="s-q" placeholder="Rechercher une organisation, un secteur ou un mot-clé..." onkeydown="if(event.key==='Enter')doSearch()">
-        <select id="s-secteur"><option value="">Tous les secteurs</option></select>
-        <select id="s-type"><option value="">Tous les types</option></select>
-        <select id="s-pays"><option value="">Tous les pays</option></select>
-        <input id="s-ville" placeholder="Ville…" onkeydown="if(event.key==='Enter')doSearch()">
-        <button class="btn-search" onclick="doSearch()">Rechercher</button>
-        <button class="btn-reset" onclick="resetSearch()">Réinitialiser</button>
+        <div class="rp-rech-ligne">
+          <label class="rp-champ"><svg class="ic" aria-hidden="true"><use href="#ic-search"/></svg><input id="s-q" type="search" autocomplete="off" aria-label="Rechercher une organisation" placeholder="Rechercher une organisation, un secteur ou un mot-clé..." onkeydown="if(event.key==='Enter')doSearch()"></label>
+          <button type="button" class="btn-search" onclick="doSearch()">Rechercher</button>
+          <button type="button" class="rp-btn-filtres" id="rp-filtres-btn" aria-expanded="false" aria-controls="rp-filtres"><svg class="ic" aria-hidden="true"><use href="#ic-filters"/></svg><span>Filtres</span><span class="rp-filtres-nb" id="rp-filtres-nb" hidden></span></button>
+          <button type="button" class="btn-reset" onclick="resetSearch()"><svg class="ic" aria-hidden="true"><use href="#ic-reset"/></svg><span>Réinitialiser</span></button>
+        </div>
+        <div class="rp-filtres" id="rp-filtres">
+          <label>Type d'organisation<select id="s-type"><option value="">Tous les types</option></select></label>
+          <label>Secteur d'activité<select id="s-secteur"><option value="">Tous les secteurs</option></select></label>
+          <label>Pays<select id="s-pays"><option value="">Tous les pays</option></select></label>
+          <label>Ville<select id="s-ville"><option value="">Toutes les villes</option></select></label>
+          <label class="rp-case"><input type="checkbox" id="s-verifiees"><span>Organisations vérifiées</span></label>
+          <label class="rp-case"><input type="checkbox" id="s-partenaires"><span>Partenaires officiels</span></label>
+        </div>
+      </div>
+      <div class="rp-barre-res">
+        <div class="rp-compte" id="rp-compte" aria-live="polite">&nbsp;</div>
+        <label class="rp-tri">Trier par
+          <select id="s-tri">
+            <option value="pertinence">Pertinence</option>
+            <option value="recentes">Plus récentes</option>
+            <option value="alpha">Ordre alphabétique</option>
+            <option value="suivies">Plus suivies</option>
+            <option value="recommandees">Plus recommandées</option>
+          </select>
+        </label>
+        <div class="rp-modes" role="group" aria-label="Mode d'affichage">
+          <button type="button" class="rp-mode" data-mode="grille" aria-label="Affichage en grille" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="#ic-grid"/></svg></button>
+          <button type="button" class="rp-mode" data-mode="liste" aria-label="Affichage en liste" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#ic-rows"/></svg></button>
+        </div>
       </div>
       <div id="annuaire-result"><div class="notice">Chargement…</div></div>
     </div>
@@ -722,6 +745,7 @@ async function init(){
   await Promise.all([loadAnnuaire(), loadHeroStats()]);
   if(ME){
     await loadMyState();
+    renderAnnuaire();
     loadDemandesTab();
   }
   /* Lien direct depuis un autre module (CRM, 2026-09-10, demande explicite) : reseau.html?tab=abonnes
@@ -743,16 +767,9 @@ async function ouvrirListeKoffi(id){
   if(mesListes.some(l=>l.id===id)) voirDetailListe(id);
 }
 
-function populateFilters(){
-  const sSect=document.getElementById('s-secteur');
-  SECTEURS.forEach(s=>{const o=document.createElement('option');o.value=s;o.textContent=s;sSect.appendChild(o);});
-  const sType=document.getElementById('s-type');
-  TYPES_ORG.forEach(t=>{const o=document.createElement('option');o.value=t;o.textContent=t;sType.appendChild(o);});
-}
-
 async function loadHeroStats(){
   try{
-    const{initiatives}=await apiCall('GET','/reseau?limit=200');
+    const{initiatives}=await apiCall('GET','/reseau?limit=500');
     document.getElementById('hero-total').textContent=initiatives.length;
     document.getElementById('hero-pays').textContent=new Set(initiatives.map(i=>i.pays).filter(Boolean)).size;
     const totalAffil=initiatives.reduce((s,i)=>s+(Number(i.nb_affiliations)||0),0);
@@ -774,89 +791,196 @@ async function loadMyState(){
 }
 
 /* ── ANNUAIRE ── */
+/* ═══ ANNUAIRE — refonte Réseau professionnel (lot 2) ═══
+   Les organisations sont chargées une fois (loadAnnuaire) ; recherche, filtres, tri et modes d'affichage
+   s'appliquent ensuite côté navigateur (renderAnnuaire), sans rechargement ni donnée inventée. */
+RP.toutes=[]; RP.erreur=''; RP.visibles=24;
+RP.mode=(function(){try{return localStorage.getItem('rp-mode')==='liste'?'liste':'grille';}catch(e){return 'grille';}})();
+const RP_PAGE=24;
+const RP_TRI_VUE={tous:'pertinence',recommandees:'recommandees',nouvelles:'recentes',partenaires:'pertinence'};
+
+function vrai(v){return v===true||v===1||v==='1'||v==='t'||v==='true';}
+function estVerifiee(i){return vrai(i.organisation_verifiee);}
+function estPartenaire(i){return vrai(i.partenaire_officiel);}
+function normTxt(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
+function icone(nom){return `<svg class="ic" aria-hidden="true"><use href="#ic-${nom}"/></svg>`;}
+
+function chargerFiltresDynamiques(){
+  const remplir=(id,vide,valeurs)=>{
+    const el=document.getElementById(id); const cur=el.value;
+    el.innerHTML=`<option value="">${vide}</option>`+valeurs.map(v=>`<option value="${escH(v)}">${escH(v)}</option>`).join('');
+    if(valeurs.includes(cur)) el.value=cur;
+  };
+  const uniques=k=>[...new Set(RP.toutes.map(i=>String(i[k]||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
+  remplir('s-type','Tous les types',uniques('type'));
+  remplir('s-secteur','Tous les secteurs',uniques('domaine'));
+  remplir('s-pays','Tous les pays',uniques('pays'));
+  remplir('s-ville','Toutes les villes',uniques('ville'));
+}
+
 async function loadAnnuaire(){
-  const q=document.getElementById('s-q').value.trim();
-  const secteur=document.getElementById('s-secteur').value;
-  const type=document.getElementById('s-type').value;
-  const pays=document.getElementById('s-pays').value;
-  const ville=document.getElementById('s-ville').value.trim();
-  let url='/reseau?';
-  if(q) url+=`q=${encodeURIComponent(q)}&`;
-  if(secteur) url+=`secteur=${encodeURIComponent(secteur)}&`;
-  if(type) url+=`type=${encodeURIComponent(type)}&`;
-  if(pays) url+=`pays=${encodeURIComponent(pays)}&`;
-  if(ville) url+=`ville=${encodeURIComponent(ville)}&`;
   const el=document.getElementById('annuaire-result');
-  el.innerHTML='<div class="notice">Recherche en cours…</div>';
+  if(!RP.toutes.length){
+    el.innerHTML=`<div class="rp-grille" aria-busy="true" aria-label="Chargement des organisations">${'<div class="rp-card rp-squelette"></div>'.repeat(6)}</div>`;
+  }
   try{
-    const{initiatives:toutes}=await apiCall('GET',url);
-    let initiatives=toutes.slice();
-    if(RP.vue==='partenaires') initiatives=initiatives.filter(estPartenaire);
-    else if(RP.vue==='recommandees') initiatives.sort((a,b)=>(b.nb_recommandations||0)-(a.nb_recommandations||0)||(Number(b.nb_affiliations)||0)-(Number(a.nb_affiliations)||0));
-    else if(RP.vue==='nouvelles') initiatives.sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||'')));
-    // Peupler filtre pays dynamiquement
-    const allPays=[...new Set(initiatives.map(i=>i.pays).filter(Boolean))].sort();
-    const pEl=document.getElementById('s-pays');
-    if(pEl.children.length<=1){
-      allPays.forEach(p=>{const o=document.createElement('option');o.value=p;o.textContent=p;pEl.appendChild(o);});
-    }
-    if(!initiatives.length){
-      el.innerHTML=RP.vue==='partenaires'
-        ? `<div class="rnet-empty"><div class="e-title">Aucun partenaire officiel pour le moment</div><div class="e-sub">Les organisations reconnues partenaires officiels de Diaspo'Actif apparaîtront ici.</div></div>`
-        : `<div class="rnet-empty"><div class="e-title">Aucune initiative trouvée</div><div class="e-sub">Modifiez vos critères de recherche.</div></div>`;
-      return;
-    }
-    el.innerHTML=`<div style="font-size:.82rem;color:var(--muted);margin-bottom:16px;">${initiatives.length} initiative(s) trouvée(s)</div>
-      <div class="init-net-grid">${initiatives.map(i=>initCardHTML(i)).join('')}</div>`;
-  }catch(e){el.innerHTML=`<div class="notice" style="color:#D33;">Erreur : ${escH(e.message)}</div>`;}
+    const{initiatives}=await apiCall('GET','/reseau?limit=500');
+    RP.toutes=initiatives||[]; RP.erreur='';
+    chargerFiltresDynamiques();
+  }catch(e){RP.erreur=e.message||'Erreur de chargement';}
+  renderAnnuaire();
 }
-function doSearch(){loadAnnuaire();}
+
+function filtresActifs(){
+  const v=id=>document.getElementById(id).value;
+  return {
+    q:document.getElementById('s-q').value.trim(), type:v('s-type'), secteur:v('s-secteur'), pays:v('s-pays'), ville:v('s-ville'),
+    verifiees:document.getElementById('s-verifiees').checked, partenaires:document.getElementById('s-partenaires').checked||RP.vue==='partenaires'
+  };
+}
+
+function scorePertinence(i,mots){
+  if(!mots.length) return 0;
+  const nom=normTxt(i.nom), dom=normTxt(i.domaine), desc=normTxt(stripRichTags(i.description||'')), serv=normTxt(safeParse(i.services,[]).join(' '));
+  return mots.reduce((s,m)=>s+(nom.includes(m)?4:0)+(dom.includes(m)?3:0)+(serv.includes(m)?2:0)+(desc.includes(m)?1:0),0);
+}
+
+function organisationsAffichees(){
+  const f=filtresActifs();
+  const mots=normTxt(f.q).split(/\s+/).filter(Boolean);
+  let liste=RP.toutes.filter(i=>{
+    if(f.type&&i.type!==f.type) return false;
+    if(f.secteur&&i.domaine!==f.secteur) return false;
+    if(f.pays&&i.pays!==f.pays) return false;
+    if(f.ville&&i.ville!==f.ville) return false;
+    if(f.verifiees&&!estVerifiee(i)) return false;
+    if(f.partenaires&&!estPartenaire(i)) return false;
+    if(mots.length){
+      const botte=normTxt([i.nom,stripRichTags(i.description||''),i.domaine,i.type,i.ville,i.pays,safeParse(i.services,[]).join(' ')].join(' '));
+      if(!mots.every(m=>botte.includes(m))) return false;
+    }
+    return true;
+  });
+  const tri=document.getElementById('s-tri').value;
+  const date=i=>String(i.created_at||'');
+  const comp={
+    recentes:(a,b)=>date(b).localeCompare(date(a)),
+    alpha:(a,b)=>String(a.nom||'').localeCompare(String(b.nom||''),'fr'),
+    suivies:(a,b)=>(b.nb_abonnes||0)-(a.nb_abonnes||0)||(Number(b.nb_affiliations)||0)-(Number(a.nb_affiliations)||0),
+    recommandees:(a,b)=>(b.nb_recommandations||0)-(a.nb_recommandations||0)||(Number(b.nb_affiliations)||0)-(Number(a.nb_affiliations)||0),
+    pertinence:(a,b)=>scorePertinence(b,mots)-scorePertinence(a,mots)
+  }[tri]||null;
+  if(comp) liste=liste.slice().sort(comp); /* tri stable : à égalité, l'ordre du serveur (plus consultées d'abord) est conservé */
+  return {liste,filtres:f};
+}
+
+function carteHTML(i){
+  const isMembre=MY_AFFIL_IDS.has(i.id), hasSent=MY_SENT_IDS.has(i.id), isMe=MY_INIT?.id===i.id;
+  const nomJs=escH(String(i.nom||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'"));
+  const lieu=[i.ville,i.pays].filter(Boolean).join(', ');
+  const desc=stripRichTags(i.description||'').trim();
+  const enregistrable=ME&&!isMe&&i.owner_user_id;
+  const rejoindre=ME&&!isMe?(isMembre?`<button type="button" class="rp-btn rp-btn-ghost membre" disabled>${icone('check')}Membre</button>`
+    :hasSent?`<button type="button" class="rp-btn rp-btn-ghost envoye" disabled>Demande envoyée</button>`
+    :`<button type="button" class="rp-btn rp-btn-ghost" onclick="demanderAffil(${i.id},'${nomJs}')">${icone('plus')}Rejoindre</button>`):'';
+  const menu=(enregistrable||(ME&&!isMe&&i.owner_user_id))?`<div class="rp-plus"><button type="button" class="rp-btn-icone" aria-label="Plus d'actions pour ${escH(i.nom||'')}" aria-haspopup="true" aria-expanded="false" onclick="rpMenu(this,event)">${icone('more')}</button>
+      <div class="rp-menu" role="menu" hidden>
+        <button type="button" role="menuitem" onclick="contacter(${i.owner_user_id},'${nomJs}')">Contacter l'organisation</button>
+        <button type="button" role="menuitem" onclick="ajouterAListe(${i.owner_user_id},'${nomJs}')">Enregistrer dans une liste</button>
+      </div></div>`:'';
+  return `<article class="rp-card">
+    <div class="rp-cover${i.vitrine_banniere_url?'':' sans-image'}">
+      ${i.vitrine_banniere_url?`<img src="${escH(i.vitrine_banniere_url)}" alt="" loading="lazy" onerror="this.remove()">`:''}
+      ${estPartenaire(i)?`<span class="rp-partenaire">${icone('badge')}Partenaire officiel</span>`:''}
+      ${enregistrable?`<button type="button" class="rp-enreg" aria-label="Enregistrer ${escH(i.nom||'')} dans une liste" title="Enregistrer dans une liste" onclick="ajouterAListe(${i.owner_user_id},'${nomJs}')">${icone('bookmark')}</button>`:''}
+      <div class="rp-logo">${i.logo_url?`<img src="${escH(i.logo_url)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${escH((i.nom||'?')[0].toUpperCase())}'))">`:escH((i.nom||'?')[0].toUpperCase())}</div>
+    </div>
+    <div class="rp-corps">
+      <h3 class="rp-nom" title="${escH(i.nom||'')}"><span>${escH(i.nom||'')}</span>${estVerifiee(i)?`<span class="rp-verif" title="Organisation vérifiée" aria-label="Organisation vérifiée">${icone('usercheck')}</span>`:''}</h3>
+      <div class="rp-type">${escH(i.type||'Organisation')}</div>
+      <div class="rp-lieu">${icone('pin')}<span>${escH(lieu||'Localisation non renseignée')}</span></div>
+      ${i.domaine?`<div class="rp-secteur"><span class="init-tag secteur">${escH(i.domaine)}</span></div>`:'<div class="rp-secteur"></div>'}
+      <p class="rp-cdesc">${desc?escH(desc):'<em>Aucune description renseignée.</em>'}</p>
+    </div>
+    <div class="rp-pied">
+      <div class="rp-chiffres"><span title="Recommandations">${icone('thumb')}${Number(i.nb_recommandations)||0}</span><span title="Membres du réseau">${icone('users')}${Number(i.nb_affiliations)||0} membre${(Number(i.nb_affiliations)||0)>1?'s':''}</span></div>
+      <div class="rp-actions">
+        <button type="button" class="rp-btn rp-btn-or" onclick="voirFiche(${i.id})">Voir le profil</button>
+        ${rejoindre}${menu}
+      </div>
+    </div>
+  </article>`;
+}
+
+function renderAnnuaire(){
+  const el=document.getElementById('annuaire-result');
+  const compte=document.getElementById('rp-compte');
+  /* mode d'affichage */
+  document.querySelectorAll('.rp-mode').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===RP.mode)));
+  if(RP.erreur&&!RP.toutes.length){
+    compte.innerHTML='&nbsp;';
+    el.innerHTML=`<div class="rnet-empty"><div class="e-title">Le Réseau professionnel n'a pas pu être chargé</div><div class="e-sub">${escH(RP.erreur)}</div><button type="button" class="rp-btn rp-btn-or" onclick="loadAnnuaire()">Réessayer</button></div>`;
+    return;
+  }
+  const{liste,filtres}=organisationsAffichees();
+  /* pastille : nombre de filtres avancés actifs */
+  const nbF=['type','secteur','pays','ville'].filter(k=>filtres[k]).length+(filtres.verifiees?1:0)+(document.getElementById('s-partenaires').checked?1:0);
+  const nbEl=document.getElementById('rp-filtres-nb'); nbEl.hidden=!nbF; nbEl.textContent=nbF;
+  compte.innerHTML=`<strong>${liste.length}</strong> organisation${liste.length>1?'s':''} trouvée${liste.length>1?'s':''}`;
+  if(!liste.length){
+    const filtre=!!(filtres.q||nbF||RP.vue==='partenaires');
+    el.innerHTML=RP.vue==='partenaires'&&!RP.toutes.some(estPartenaire)
+      ? `<div class="rnet-empty"><div class="e-title">Aucun partenaire officiel pour le moment</div><div class="e-sub">Les organisations reconnues partenaires officiels de Diaspo'Actif apparaîtront ici.</div></div>`
+      : filtre
+        ? `<div class="rnet-empty"><div class="e-title">Aucune organisation ne correspond</div><div class="e-sub">Modifiez votre recherche ou retirez des filtres.</div><button type="button" class="rp-btn rp-btn-ghost" onclick="resetSearch()">Réinitialiser les filtres</button></div>`
+        : `<div class="rnet-empty"><div class="e-title">Aucune organisation référencée pour le moment</div><div class="e-sub">Les organisations immatriculées apparaîtront ici.</div></div>`;
+    return;
+  }
+  const affichees=liste.slice(0,RP.visibles);
+  const reste=liste.length-affichees.length;
+  el.innerHTML=`<div class="rp-${RP.mode==='liste'?'liste':'grille'}">${affichees.map(carteHTML).join('')}</div>`
+    +(reste>0?`<div class="rp-plus-wrap"><button type="button" class="rp-btn rp-btn-ghost" onclick="RP.visibles+=RP_PAGE;renderAnnuaire()">Afficher plus (${reste} restante${reste>1?'s':''})</button></div>`:'');
+}
+
+function rechercheChangee(){RP.visibles=RP_PAGE;renderAnnuaire();}
+function doSearch(){rechercheChangee();}
 function resetSearch(){
-  ['s-q','s-ville'].forEach(id=>document.getElementById(id).value='');
-  ['s-secteur','s-type','s-pays'].forEach(id=>document.getElementById(id).value='');
-  loadAnnuaire();
+  document.getElementById('s-q').value='';
+  ['s-secteur','s-type','s-pays','s-ville'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('s-verifiees').checked=false; document.getElementById('s-partenaires').checked=false;
+  document.getElementById('s-tri').value=RP_TRI_VUE[RP.vue]||'pertinence';
+  rechercheChangee();
+}
+function appliquerVue(){
+  document.getElementById('s-tri').value=RP_TRI_VUE[RP.vue]||'pertinence';
+  RP.visibles=RP_PAGE; renderAnnuaire();
 }
 
-/* Statuts affichés uniquement s'ils existent réellement dans les accréditations de l'initiative (jamais supposés). */
-function accredsDe(i){ return safeParse(i.accreditations||'[]',[]); }
-function estVerifiee(i){ const a=accredsDe(i); return a.includes('verifie')||a.includes('initiative_verifiee'); }
-function estPartenaire(i){ const a=accredsDe(i); return a.includes('partenaire')||a.includes('partenaire_officiel'); }
+/* menu « ⋯ » d'une carte : un seul ouvert à la fois, se ferme au clic ailleurs ou sur Échap */
+function rpMenu(btn,ev){
+  ev.stopPropagation();
+  const menu=btn.nextElementSibling; const ouvrir=menu.hidden;
+  rpFermerMenus();
+  if(ouvrir){menu.hidden=false;btn.setAttribute('aria-expanded','true');}
+}
+function rpFermerMenus(){
+  document.querySelectorAll('.rp-menu').forEach(m=>{m.hidden=true;const b=m.previousElementSibling;if(b)b.setAttribute('aria-expanded','false');});
+}
+document.addEventListener('click',rpFermerMenus);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')rpFermerMenus();});
 
-function initCardHTML(i){
-  const isMembre=MY_AFFIL_IDS.has(i.id);
-  const hasSent=MY_SENT_IDS.has(i.id);
-  const isMe=MY_INIT?.id===i.id;
-  const services=safeParse(i.services,[]).slice(0,3);
-  const accreds=safeParse(i.accreditations||'[]',[]);
-  return `<div class="init-net-card">
-    <div class="init-card-head">
-      <div class="init-logo-box">${i.logo_url?`<img src="${escH(i.logo_url)}" alt="">`:(i.nom||'?')[0].toUpperCase()}</div>
-      <div class="init-card-meta">
-        <div class="init-card-nom">${escH(i.nom)}</div>
-        <div class="init-card-type">${escH(i.type||'—')}</div>
-        <div class="init-card-loc">${escH([i.ville,i.pays].filter(Boolean).join(', ')||'—')}</div>
-      </div>
-    </div>
-    ${i.description?`<div class="init-card-desc">${escH(stripRichTags(i.description))}</div>`:''}
-    <div class="init-card-tags">
-      ${i.domaine?`<span class="init-tag secteur">${escH(i.domaine)}</span>`:''}
-      ${services.map(s=>`<span class="init-tag">${escH(s)}</span>`).join('')}
-      ${accreds.includes('verifie')||accreds.includes('initiative_verifiee')?'<span class="init-tag badge-verif">✓ Vérifiée</span>':''}
-      ${accreds.includes('partenaire')||accreds.includes('partenaire_officiel')?'<span class="init-tag badge-partner">Partenaire</span>':''}
-    </div>
-    <div class="init-card-footer">
-      <div class="init-card-stat">
-        <span>${i.nb_recommandations||0}</span>
-        <span style="margin-left:8px;">${i.nb_affiliations||0} membres</span>
-      </div>
-      <div class="init-card-actions">
-        <button class="btn-contact" onclick="voirFiche(${i.id})">Voir</button>
-        ${ME&&!isMe?`<button class="btn-affil${isMembre?' membre':hasSent?' sent':''}" onclick="${!isMembre&&!hasSent?`demanderAffil(${i.id},'${escH(i.nom||'')}')`:''}">
-          ${isMembre?'✓ Membre':hasSent?'Envoyé':'+ Rejoindre'}</button>`:''}
-        ${ME&&!isMe&&i.owner_user_id?`<button class="btn-affil" style="border-color:#8b5cf6;color:#8b5cf6;" onclick="ajouterAListe(${i.owner_user_id},'${escH(i.nom||'')}')"></button>`:''}
-      </div>
-    </div>
-  </div>`;
+function populateFilters(){
+  let t; const differe=()=>{clearTimeout(t);t=setTimeout(rechercheChangee,180);};
+  document.getElementById('s-q').addEventListener('input',differe);
+  ['s-type','s-secteur','s-pays','s-ville','s-verifiees','s-partenaires','s-tri'].forEach(id=>document.getElementById(id).addEventListener('change',rechercheChangee));
+  document.querySelectorAll('.rp-mode').forEach(b=>b.addEventListener('click',()=>{
+    RP.mode=b.dataset.mode; try{localStorage.setItem('rp-mode',RP.mode);}catch(e){}
+    renderAnnuaire();
+  }));
+  const panneau=document.getElementById('rp-filtres'), bouton=document.getElementById('rp-filtres-btn');
+  const ouvrir=o=>{panneau.classList.toggle('ouvert',o);bouton.setAttribute('aria-expanded',String(o));};
+  ouvrir(window.matchMedia('(min-width:901px)').matches);
+  bouton.addEventListener('click',()=>ouvrir(!panneau.classList.contains('ouvert')));
 }
 
 /* ── FICHE DÉTAIL ── */
@@ -1395,7 +1519,7 @@ document.querySelectorAll('.rtab').forEach(btn=>{
     else if(tab==='profil-reseau') loadProfilReseauTab();
     else if(tab==='listes') loadListesTab();
     else if(tab==='dossiers') loadDossiersTab();
-    else if(tab==='annuaire'){ RP.vue=btn.dataset.vue||'tous'; loadAnnuaire(); }
+    else if(tab==='annuaire'){ RP.vue=btn.dataset.vue||'tous'; appliquerVue(); }
     if(window.rpFermerMenu) window.rpFermerMenu();
     const main=document.querySelector('.rp-main'); if(main && window.innerWidth<=900) main.scrollIntoView({behavior:'smooth',block:'start'});
   });

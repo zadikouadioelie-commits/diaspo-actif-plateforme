@@ -44196,6 +44196,10 @@ ${jsonLd}
         nationalites_concernees: safeParseArray(row.nationalites_concernees),
         accreditations: await initAccreds(row.id),
         nb_recommandations: await countRecos(row.id),
+        /* Refonte Réseau Pro (lot 2) : mentions réelles, jamais déduites — « Partenaire officiel » = ligne active de partenaires_officiels
+           (statut géré par l'administration) ; abonnés = comptes qui suivent le propriétaire de la fiche. */
+        partenaire_officiel: row.owner_user_id ? !!(await db.prepare(`SELECT 1 FROM partenaires_officiels WHERE user_id=? AND statut='active'`).get(row.owner_user_id)) : false,
+        nb_abonnes: row.owner_user_id ? (Number((await db.prepare(`SELECT COUNT(*) as c FROM user_follows WHERE followed_id=?`).get(row.owner_user_id))?.c) || 0) : 0,
         nb_affiliations: Number((await db.prepare(`SELECT COUNT(*) as c FROM reseau_affiliations WHERE destinataire_id=? AND statut='accepte'`).get(row.id))?.c) || 0, // Number() : Postgres renvoie les COUNT en texte (sinon « 0 »+« 1 » s'additionnait en « 01 »)
       };
     }
