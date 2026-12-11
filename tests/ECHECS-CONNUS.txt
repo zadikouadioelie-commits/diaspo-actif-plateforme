@@ -1,0 +1,95 @@
+# Échecs de tests connus — référence de non-régression
+#
+# Établi le 2026-12-11 sur la branche chore/garde-fous (base : main).
+# Node v24.18.0 · Windows 11
+#
+# Commande de référence (le mode séquentiel est OBLIGATOIRE, voir CLAUDE.md §4) :
+#   node --test --test-concurrency=1 "tests/**/*.test.js"
+#
+# Résultat : 1540 tests · 1464 réussites · 73 échecs · 3 ignorés · 32,7 min
+#
+# USAGE — ce fichier sert à distinguer une RÉGRESSION du bruit de fond.
+#   Un test listé ici échouait DÉJÀ avant votre modification : ce n'est pas votre fait.
+#   Un échec ABSENT de cette liste est une régression : il faut la corriger.
+#   Vérification automatique :  node scripts/verifier-regressions.js <sortie.txt>
+#
+# Quand vous corrigez réellement un de ces tests, retirez sa ligne d'ici
+# dans le même commit — la liste doit se vider avec le temps, jamais grossir.
+#
+# Causes connues : colonnes manquantes côté SQLite/Postgres, fixtures obsolètes,
+# versions d'assets figées dans des tests de front, compteurs de relances.
+# ---------------------------------------------------------------------------
+
+« ma ville » : le serveur lit la ville du profil, le modèle ne la reçoit pas ; seuls les événements publics à venir de cette ville
+« Ventes et revenus » du formateur : totaux, par formation, par code, filtres, export
+accès à la lecture : un compte non inscrit et un visiteur sont refusés
+accès réel accordé après approbation
+Accréditations : parcours complet
+achat avec coupon : le serveur recalcule, la commande garde le détail, le paiement n'est validé que par le webhook
+administrateur : illimité — aucun solde, rien décompté
+API : compteur toutes voies + masquage au public, propriétaire et administrateur voient toujours
+API : pages, recherche et événements non publics exclus
+argent : promotion, coupons, commission, ventes
+au-delà de 24 h, l'inscription non payée est supprimée : plus de reprise, et le même e-mail peut recommencer
+B2 profil-app.html redirige toujours commercial, portfolio, video et accepte ecom
+brouillon volontaire : aucune session de paiement, jamais supprimé, repris plus tard
+ce que reçoit le modèle : catalogue + page actuelle, aucune donnée de compte
+cible invalide ou texte manquant : aucune tâche, note claire ; aperçu de masse sans envoi
+commission : 4 % par défaut, taux propre à un formateur fixé par l'administration, sans toucher aux ventes passées
+création + publication de la cagnotte privée
+date de fermeture dépassée : la fiche reste ouverte
+date de fin envoyée : appliquée ; vide : journée unique ; invalide : refusée ; fin avant le début : ignorée
+donnée déjà abîmée (début 21, fin 7) : la prochaine modification nettoie la fin
+droits d'accès : formation complète, modules vendus seuls, expiration, révocation
+E1 un visiteur de la clé « events » est envoyé sur la page ; l'ancien type « evenement » reste inchangé
+E5 le visiteur d'une boutique « events » est envoyé vers la page dédiée, qui existe et charge ses fichiers
+envoi en échec : le verrou est retiré, la relance repart au prochain passage
+événement de plusieurs jours déplacé : la durée est conservée
+événement lié terminé : la fiche reste ouverte
+F1 un visiteur de la clé « finance » est envoyé sur la page
+fermeture manuelle du propriétaire : la fiche reste fermée
+I1 un visiteur de la clé « impact » est envoyé sur la page ; l'ancien type « projet » reste inchangé
+invités, droits, aperçu gratuit, mode de suivi, modèle de document
+Koffi admin — parcours complet
+Koffi événements — parcours complet
+Koffi navigation — parcours complet
+L3-3 la correspondance du tableau de bord est la même que celle de la redirection des visiteurs (profil-app.html)
+le cas réel : événement déplacé du 7 au 21 novembre sans date de fin envoyée → plus de « 21 → 7 »
+le cron purge tout ce qui est expiré, hors brouillons et inscriptions payées
+le formateur peut retirer le QR code du document
+non-régression — le créateur garde accès à sa propre cagnotte privée
+P11 « Publier » et « Actualités » aussi sur le profil public (onglet Moi), identifiants uniques, rafraîchi après publication
+paiement confirmé (webhook) : accès au SEUL module, formateur crédité, et rejouer l'événement ne change rien
+Parcours 5 — re-demande après refus : une seule ligne, pas de doublon
+parcours complet "Demander l'accès" à une cagnotte privée
+périodes : aujourd'hui / demain / cette semaine, calculées par le serveur
+point 4 — aperçu : seule la leçon offerte est lisible, formation non publiée introuvable
+relance des messages non lus
+reprise par e-mail : nouveau lien de paiement, même ligne, pas de doublon
+reprise par référence (lien d'annulation Stripe)
+reprise, expiration à 24 h, brouillon
+rien trouvé : dit honnêtement ; profil sans ville : demande la ville au lieu de chercher ; plafond de 8 cartes
+route /api/attestations/mon/:code/pdf
+setup — comptes et cagnotte privée
+setup — comptes, profil avec ville, événements de toutes sortes, réserve IA
+Site : tous les scripts de la page se chargent (une erreur de syntaxe ferait disparaître tout le formulaire)
+statut-acces public reflète "pending"
+studio : sauvegarde, versions, publication, lecture
+Test 1 — demande d'accès AVEC compte connecté
+Test 10 — normalisation e-mail (majuscules/espaces)
+Test 2 — demande d'accès SANS compte Diaspo'Actif
+Test 3 — le gestionnaire approuve une demande
+Test 4 — le gestionnaire refuse une demande
+Test 5/6 — compte créé APRÈS approbation : association automatique par e-mail
+Test 7 (§12) — un e-mail approuvé n'authentifie jamais un AUTRE compte connecté
+Test 8 — anti-doublon : une 2e demande identique est refusée
+Test 9 — retrait d'un accès (revoke, historique conservé)
+thème, gratuit / payant, en ligne, pays ; ville nommée et affinage dans la conversation
+un nouvel essai après 24 h purge l'ancienne ligne au passage (sans cron)
+un paiement non terminé crée la ligne puis bloque un second essai… avec proposition de reprise
+une inscription déjà payée n'est pas reprise et garde son blocage de doublon
+une session expirée côté Stripe (echec) se reprend aussi, et repasse en attente
+version téléphone : l'écran Comptes-rendus monte le widget, le routeur ignore ?koffi=1, la bascule le conserve
+vidéo : les règles « formation » sont publiées par le serveur (1 h, 1 Go)
+visiteur anonyme : mur privé enrichi (prive:true)
+vue financière de l'administration : réservée aux administrateurs, par formateur
