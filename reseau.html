@@ -984,6 +984,30 @@ function populateFilters(){
 }
 
 /* ── FICHE DÉTAIL ── */
+/* ═══ FICHE DÉTAIL — profil professionnel enrichi (lot 4) ═══
+   N'affiche que des données réellement renseignées sur l'initiative : chaque bloc disparaît s'il est vide.
+   Aucun téléphone ni e-mail du responsable (la page le garantit) ; les liens externes sont limités à http(s). */
+function lienSur(u){
+  u=String(u||'').trim(); if(!u) return '';
+  if(/^https?:\/\//i.test(u)) return u;
+  if(/^[a-z][a-z0-9+.-]*:/i.test(u)) return '';          /* javascript:, data:, mailto:… refusés */
+  return /^[^\s/]+\.[^\s/]+/.test(u)?'https://'+u:'';
+}
+function listeTexte(v){
+  const a=Array.isArray(v)?v:safeParse(v,[]);
+  return (Array.isArray(a)?a:[]).map(x=>typeof x==='string'?x:(x&&(x.titre||x.nom||x.libelle||x.title||x.label||x.description))||'').map(s=>String(s).trim()).filter(Boolean);
+}
+function lignesLiens(i){
+  const res=[]; const rs=safeParse(i.reseaux_sociaux,{});
+  const vus=new Set();
+  const ajoute=(nom,url)=>{const l=lienSur(url); if(l&&!vus.has(l)){vus.add(l);res.push({nom,url:l});}};
+  if(rs&&typeof rs==='object'&&!Array.isArray(rs)) Object.keys(rs).forEach(k=>ajoute(k.charAt(0).toUpperCase()+k.slice(1),rs[k]));
+  ajoute('LinkedIn',i.linkedin); ajoute('X / Twitter',i.twitter); ajoute('YouTube',i.youtube);
+  return res;
+}
+function bloc(titre,corps){return corps?`<section class="rp-fb"><h4>${titre}</h4>${corps}</section>`:'';}
+function puces(arr){return arr.length?`<div class="rp-puces">${arr.map(s=>`<span class="init-tag">${escH(s)}</span>`).join('')}</div>`:'';}
+
 async function voirFiche(id){
   const modal=document.getElementById('modal-fiche');
   const content=document.getElementById('modal-fiche-content');
@@ -992,25 +1016,18 @@ async function voirFiche(id){
   try{
     const{initiative:i,recommandations,en_avant}=await apiCall('GET',`/reseau/${id}`);
     document.getElementById('modal-fiche-titre').textContent=i.nom;
-    const services=safeParse(i.services,[]);
-    const langues=safeParse(i.langues,[]);
-    const accreds=safeParse(i.accreditations||'[]',[]);
     const isMe=MY_INIT?.id===i.id;
-    content.innerHTML=`
-      <div style="display:flex;gap:14px;align-items:flex-start;margin-bottom:16px;">
-        <div class="init-logo-box" style="width:64px;height:64px;font-size:1.6rem;">${i.logo_url?`<img src="${escH(i.logo_url)}" alt="">`:(i.nom||'?')[0]}</div>
-        <div>
-          <div style="font-size:1rem;font-weight:800;">${escH(i.nom)}</div>
-          <div style="font-size:.8rem;color:var(--muted);">${escH(i.type||'—')} ${i.domaine?'· '+escH(i.domaine):''}</div>
-          <div style="font-size:.8rem;color:var(--muted);">${escH([i.ville,i.pays].filter(Boolean).join(', ')||'—')}</div>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;">
-            ${accreds.includes('verifie')||accreds.includes('initiative_verifiee')?'<span class="init-tag badge-verif">✓ Vérifiée</span>':''}
-            ${accreds.includes('partenaire')||accreds.includes('partenaire_officiel')?'<span class="init-tag badge-partner">Partenaire</span>':''}
-          </div>
-        </div>
-      </div>
-      ${i.description?`<div class="rich-content" style="font-size:.87rem;color:var(--muted);margin:0 0 14px;">${renderRichText(i.description)}</div>`:''}
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;font-size:.82rem;">
+    const nomJs=escH(String(i.nom||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'"));
+    const services=listeTexte(i.services), langues=listeTexte(i.langues);
+    const domaines=[...new Set([i.domaine,...listeTexte(i.domaines_secondaires_json)].filter(Boolean))];
+    let pays=listeTexte(i.pays_intervention); /* tableau JSON, sinon texte « France, Mali » ; jamais un « [] » brut */
+    if(!pays.length&&typeof i.pays_intervention==='string'&&!/^\s*[\[{]/.test(i.pays_intervention)) pays=i.pays_intervention.split(',').map(x=>x.trim()).filter(Boolean);
+    const besoins=listeTexte(i.besoins_json), realisations=listeTexte(i.realisations_json);
+    const liens=lignesLiens(i), site=lienSur(i.site_web);
+    const adresse=(i.adresse&&Number(i.adresse_visible)!==0)?[i.adresse,i.code_postal,i.ville,i.pays].filter(Boolean).join(', '):'';
+    const similaires=RP.toutes.filter(o=>o.id!==i.id&&((i.domaine&&o.domaine===i.domaine)||(i.type&&o.type===i.type&&i.pays&&o.pays===i.pays)))
+      .sort((a,b)=>(b.domaine===i.domaine)-(a.domaine===i.domaine)||(b.nb_abonnes||0)-(a.nb_abonnes||0)).slice(0,4);
+    const infos=`
         ${i.annee_creation?`<div><b>Fondée en :</b> ${i.annee_creation}</div>`:''}
         ${i.taille_structure?`<div><b>Taille :</b> ${escH(i.taille_structure)}</div>`:''}
         ${i.forme_juridique?`<div><b>Type de structure :</b> ${escH(i.forme_juridique)}</div>`:''}
@@ -1018,23 +1035,46 @@ async function voirFiche(id){
         ${(i.identification_publique?.numeros||[]).map(n=>`<div><b>${escH(n.libelle)} :</b> ${escH(n.numero)} <span style="color:var(--muted);font-size:.75rem;">${escH(n.statut_libelle||(n.confirme?'✓ confirmé':'déclaré'))}</span>${n.lien?` · <a href="${escH(n.lien)}" target="_blank" rel="noopener noreferrer">Vérifier ↗</a>`:''}</div>`).join('')}
         ${i.identification_publique?.pays?`<div><b>Pays où vérifier :</b> ${escH(i.identification_publique.pays)}</div>`:''}
         ${(i.identification_publique?.ou_verifier||[]).map(o=>`<div><b>Où vérifier :</b> ${escH(o.organisme)}${o.role?` (${escH(o.role)})`:''}${o.site_web?` · <a href="${escH(o.site_web)}" target="_blank" rel="noopener noreferrer">site ↗</a>`:''}</div>`).join('')}
-        <div><b>Recommandations :</b> ${i.nb_recommandations||0}</div>
-        <div><b>Membres du réseau :</b> ${i.nb_affiliations||0}</div>
-      </div>
-      ${services.length?`<div style="margin-bottom:12px;"><b style="font-size:.8rem;">Services proposés :</b><div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">${services.map(s=>`<span class="init-tag">${escH(s)}</span>`).join('')}</div></div>`:''}
-      ${langues.length?`<div style="margin-bottom:12px;"><b style="font-size:.8rem;">Langues :</b> <span style="font-size:.82rem;">${langues.map(escH).join(', ')}</span></div>`:''}
-      ${recommandations.length?`<div style="margin-bottom:12px;">
-        <b style="font-size:.8rem;">Recommandées par :</b>
-        <div style="margin-top:6px;display:flex;flex-direction:column;gap:6px;">
-          ${recommandations.map(r=>`<div style="font-size:.8rem;background:var(--bg);padding:8px 10px;border-radius:8px;"><span style="font-weight:700;">${escH(r.nom)}</span>${r.contenu?` — "${escH(r.contenu)}"`:''}</div>`).join('')}
+    `;
+    content.innerHTML=`
+      <div class="rp-fiche-tete">
+        ${i.vitrine_banniere_url?`<img class="rp-fiche-couv" src="${escH(i.vitrine_banniere_url)}" alt="" onerror="this.remove()">`:'<div class="rp-fiche-couv sans-image"></div>'}
+        <div class="rp-fiche-id">
+          <div class="rp-logo rp-logo-fiche">${i.logo_url?`<img src="${escH(i.logo_url)}" alt="" onerror="this.replaceWith(document.createTextNode('${escH((i.nom||'?')[0].toUpperCase())}'))">`:escH((i.nom||'?')[0].toUpperCase())}</div>
+          <div class="rp-fiche-nom">
+            <div class="rp-fiche-badges">
+              ${estVerifiee(i)?`<span class="rp-badge-v">${icone('usercheck')}Organisation vérifiée</span>`:''}
+              ${estPartenaire(i)?`<span class="rp-partenaire rp-partenaire-fiche">${icone('badge')}Partenaire officiel</span>`:''}
+            </div>
+            <div class="rp-fiche-meta">${escH([i.type,i.domaine].filter(Boolean).join(' · ')||'Organisation')}</div>
+            <div class="rp-fiche-meta">${icone('pin')}${escH([i.ville,i.pays].filter(Boolean).join(', ')||'Localisation non renseignée')}</div>
+          </div>
         </div>
-      </div>`:''}
-      <div id="fiche-reseau-membres" style="margin-bottom:8px;"><div style="font-size:.78rem;color:var(--muted);">Chargement du réseau professionnel…</div></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;padding-top:14px;border-top:1px solid var(--border);">
-        ${ME&&!isMe?`<button class="btn-contact" onclick="contacter(${i.owner_user_id||0},'${escH(i.nom||'')}',document.getElementById('modal-fiche'))">Contacter</button>`:''}
-        ${ME&&!isMe&&MY_INIT?.numero_immatriculation&&!MY_AFFIL_IDS.has(i.id)&&!MY_SENT_IDS.has(i.id)?`<button class="btn-affil" onclick="demanderAffil(${i.id},'${escH(i.nom||'')}')">+ Rejoindre le réseau</button>`:''}
-        ${ME&&!isMe&&MY_INIT?.numero_immatriculation?`<button class="btn-affil" style="border-color:#f97316;color:#f97316;" onclick="recommander(${i.id},'${escH(i.nom||'')}')">Recommander</button>`:''}
-        ${ME&&!isMe&&i.owner_user_id?`<button class="btn-affil" style="border-color:#8b5cf6;color:#8b5cf6;" onclick="ajouterAListe(${i.owner_user_id},'${escH(i.nom||'')}')">Ajouter à une liste</button>`:''}
+      </div>
+      <div class="rp-fiche-chiffres">
+        <div><b>${Number(i.nb_abonnes)||0}</b><span>abonné${(Number(i.nb_abonnes)||0)>1?'s':''}</span></div>
+        <div><b>${Number(i.nb_affiliations)||0}</b><span>membre${(Number(i.nb_affiliations)||0)>1?'s':''} du réseau</span></div>
+        <div><b>${Number(i.nb_recommandations)||0}</b><span>recommandation${(Number(i.nb_recommandations)||0)>1?'s':''}</span></div>
+      </div>
+      ${bloc('Présentation',(i.description?`<div class="rich-content rp-texte">${renderRichText(i.description)}</div>`:'')+(i.mission?`<p class="rp-texte"><b>Mission :</b> ${escH(stripRichTags(i.mission))}</p>`:'')+(i.objectifs?`<p class="rp-texte"><b>Objectifs :</b> ${escH(stripRichTags(String(i.objectifs)))}</p>`:''))}
+      ${bloc("Domaines d'intervention",puces(domaines)+(pays.length?`<div class="rp-texte" style="margin-top:8px"><b>Pays d'intervention :</b> ${pays.map(escH).join(', ')}</div>`:''))}
+      ${bloc('Services proposés',puces(services))}
+      ${bloc('Partenariats recherchés',puces(besoins))}
+      ${bloc('Réalisations',realisations.length?`<ul class="rp-liste-txt">${realisations.slice(0,8).map(r=>`<li>${escH(r)}</li>`).join('')}</ul>`:'')}
+      ${bloc('Coordonnées professionnelles',
+        (site?`<div class="rp-ligne">${icone('globe')}<a href="${escH(site)}" target="_blank" rel="noopener noreferrer">${escH(site.replace(/^https?:\/\//i,'').replace(/\/$/,''))}</a></div>`:'')
+        +(adresse?`<div class="rp-ligne">${icone('pin')}<span>${escH(adresse)}</span></div>`:'')
+        +(liens.length?`<div class="rp-liens">${liens.map(l=>`<a class="rp-lien" href="${escH(l.url)}" target="_blank" rel="noopener noreferrer">${escH(l.nom)}${icone('ext')}</a>`).join('')}</div>`:''))}
+      ${bloc('Langues',langues.length?`<div class="rp-texte">${langues.map(escH).join(', ')}</div>`:'')}
+      ${bloc('Informations légales',infos.replace(/\s/g,'')?`<div class="rp-info">${infos}</div>`:'')}
+      ${bloc('Recommandée par',recommandations&&recommandations.length?`<div class="rp-recos">${recommandations.map(r=>`<div class="rp-reco"><b>${escH(r.nom)}</b>${r.contenu?` — « ${escH(r.contenu)} »`:''}</div>`).join('')}</div>`:'')}
+      <div id="fiche-reseau-membres" class="rp-fb"><div class="rp-texte" style="color:var(--rp-txt2)">Chargement du réseau professionnel…</div></div>
+      ${bloc('Organisations similaires',similaires.length?`<div class="rp-similaires">${similaires.map(o=>`<button type="button" class="rp-simil" onclick="voirFiche(${o.id})"><span class="rp-logo rp-logo-mini">${o.logo_url?`<img src="${escH(o.logo_url)}" alt="" onerror="this.remove()">`:escH((o.nom||'?')[0].toUpperCase())}</span><span class="rp-simil-txt"><b>${escH(o.nom||'')}</b><small>${escH([o.ville,o.pays].filter(Boolean).join(', '))}</small></span></button>`).join('')}</div>`:'')}
+      <div class="rp-fiche-actions">
+        ${ME&&!isMe&&i.owner_user_id?`<button type="button" class="rp-btn rp-btn-or" onclick="contacter(${i.owner_user_id},'${nomJs}',document.getElementById('modal-fiche'))">Contacter</button>`:''}
+        ${ME&&!isMe&&MY_INIT?.numero_immatriculation&&!MY_AFFIL_IDS.has(i.id)&&!MY_SENT_IDS.has(i.id)?`<button type="button" class="rp-btn rp-btn-ghost" onclick="demanderAffil(${i.id},'${nomJs}')">${icone('plus')}Rejoindre le réseau</button>`:''}
+        ${ME&&!isMe&&MY_INIT?.numero_immatriculation?`<button type="button" class="rp-btn rp-btn-ghost" onclick="recommander(${i.id},'${nomJs}')">${icone('thumb')}Recommander</button>`:''}
+        ${ME&&!isMe&&i.owner_user_id?`<button type="button" class="rp-btn rp-btn-ghost" onclick="ajouterAListe(${i.owner_user_id},'${nomJs}')">${icone('bookmark')}Ajouter à une liste</button>`:''}
       </div>`;
     chargerMembresReseau(id);
   }catch(e){content.innerHTML=`<div class="notice" style="color:#D33;">${escH(e.message)}</div>`;}

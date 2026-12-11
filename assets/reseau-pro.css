@@ -259,3 +259,60 @@ html body.rp .rp-liste .rp-enreg{display:none}
   html body.rp .rp-menu{right:0;left:auto;max-width:calc(100vw - 48px)}
 }
 @media(max-width:900px){html body.rp .rp-side .rp-reduire{display:none!important}}
+
+/* ═══ Fiche profil enrichie (lot 4) ═══ */
+html body.rp #modal-fiche .modal-box{max-width:780px!important;padding:0;overflow:hidden;max-height:92vh;display:flex;flex-direction:column}
+html body.rp #modal-fiche .modal-box>div:first-child{margin:0!important;padding:16px 22px;border-bottom:1px solid var(--rp-bord)}
+html body.rp #modal-fiche-content{padding:0 22px 22px;overflow-y:auto}
+html body.rp .rp-fiche-tete{margin:0 -22px}
+html body.rp .rp-fiche-couv{display:block;width:100%;height:132px;object-fit:cover;background:#1a2438}
+html body.rp .rp-fiche-couv.sans-image{background:radial-gradient(circle at 20% 30%,rgba(223,191,118,.16),transparent 55%),radial-gradient(circle at 85% 80%,rgba(63,123,255,.14),transparent 50%),linear-gradient(135deg,#17213a,#101828)}
+html body.rp .rp-fiche-id{display:flex;gap:16px;align-items:flex-end;padding:0 22px;margin-top:-30px;position:relative}
+html body.rp .rp-logo-fiche{position:static;flex:0 0 76px;width:76px;height:76px;font-size:30px;border-radius:14px}
+html body.rp .rp-fiche-nom{min-width:0;padding-top:34px;display:flex;flex-direction:column;gap:4px}
+html body.rp .rp-fiche-badges{display:flex;flex-wrap:wrap;gap:8px}
+html body.rp .rp-badge-v{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;background:rgba(127,214,163,.12);border:1px solid rgba(127,214,163,.4);color:#7FD6A3;font:700 11.5px var(--rp-sans)}
+html body.rp .rp-badge-v .ic{width:14px;height:14px;flex-basis:14px}
+html body.rp .rp-partenaire-fiche{position:static}
+html body.rp .rp-fiche-meta{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--rp-txt2)}
+html body.rp .rp-fiche-meta .ic{width:15px;height:15px;flex-basis:15px}
+html body.rp .rp-fiche-chiffres{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0 6px}
+html body.rp .rp-fiche-chiffres div{display:flex;flex-direction:column;gap:2px;padding:12px;border:1px solid var(--rp-bord);border-radius:12px;background:#0E1526}
+html body.rp .rp-fiche-chiffres b{font:800 20px var(--rp-sans);color:var(--rp-titre);font-variant-numeric:tabular-nums}
+html body.rp .rp-fiche-chiffres span{font-size:12px;color:var(--rp-txt2)}
+html body.rp .rp-fb{margin-top:20px}
+html body.rp .rp-fb h4{margin:0 0 8px;font:800 12px var(--rp-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--rp-or)}
+html body.rp .rp-texte{margin:0 0 6px;font-size:14px;line-height:1.6;color:#C9D1DE}
+html body.rp .rp-texte b{color:var(--rp-titre)}
+html body.rp .rp-puces{display:flex;flex-wrap:wrap;gap:6px}
+html body.rp .rp-liste-txt{margin:0;padding-left:18px;font-size:14px;line-height:1.6;color:#C9D1DE}
+html body.rp .rp-ligne{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:14px;color:#C9D1DE;min-width:0}
+html body.rp .rp-ligne a{color:var(--rp-or);overflow-wrap:anywhere}
+html body.rp .rp-liens{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+html body.rp .rp-lien{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--rp-bord);border-radius:9px;color:var(--rp-titre);font:600 13px var(--rp-sans);text-decoration:none}
+html body.rp .rp-lien:hover{border-color:var(--rp-or);color:var(--rp-or)}
+html body.rp .rp-lien .ic{width:14px;height:14px;flex-basis:14px}
+html body.rp .rp-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;font-size:13.5px;color:#C9D1DE}
+html body.rp .rp-info b{color:var(--rp-titre)}
+html body.rp .rp-info a{color:var(--rp-or)}
+html body.rp .rp-recos{display:flex;flex-direction:column;gap:8px}
+html body.rp .rp-reco{padding:10px 12px;border:1px solid var(--rp-bord);border-radius:10px;background:#0E1526;font-size:13.5px;color:#C9D1DE}
+html body.rp .rp-similaires{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+html body.rp .rp-simil{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 12px;text-align:left;background:#0E1526;border:1px solid var(--rp-bord);border-radius:12px;color:var(--rp-titre);cursor:pointer}
+html body.rp .rp-simil:hover{border-color:var(--rp-or);background:var(--rp-card-h)}
+html body.rp .rp-logo-mini{position:static;flex:0 0 40px;width:40px;height:40px;font-size:16px;border-radius:10px}
+html body.rp .rp-simil-txt{display:flex;flex-direction:column;min-width:0}
+html body.rp .rp-simil-txt b{font:700 13.5px var(--rp-sans);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body.rp .rp-simil-txt small{font-size:12px;color:var(--rp-txt2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body.rp .rp-fiche-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px;padding-top:18px;border-top:1px solid var(--rp-bord)}
+html body.rp .rp-fiche-actions .rp-btn-or{flex:0 0 auto}
+@media(max-width:700px){
+  html body.rp #modal-fiche .modal-box{max-height:100vh;border-radius:0}
+  html body.rp .rp-fiche-id{flex-direction:column;align-items:flex-start;gap:6px}
+  html body.rp .rp-fiche-nom{padding-top:0}
+  html body.rp .rp-fiche-chiffres{grid-template-columns:repeat(3,minmax(0,1fr))}
+  html body.rp .rp-info,html body.rp .rp-similaires{grid-template-columns:minmax(0,1fr)}
+  html body.rp .rp-fiche-actions .rp-btn{flex:1 1 100%}
+}
+html body.rp #modal-fiche-content{text-align:left}
+html body.rp .rp-liste-txt li::marker{color:var(--rp-or)}
