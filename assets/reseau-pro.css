@@ -238,3 +238,24 @@ html body.rp .rp-filtres .rp-case{color:var(--rp-titre)!important}
 html body.rp .rp-filtres-nb[hidden]{display:none}
 html body.rp .rp-tri{color:var(--rp-txt2)!important}
 html body.rp .rp-liste .rp-enreg{display:none}
+
+/* ═══ Mobile (lot 3) : cibles tactiles ≥ 44 px, rien ne dépasse de l'écran ═══ */
+@media(max-width:900px){
+  html body.rp .rp-mode{width:48px;height:44px}
+  html body.rp .rp-tri select,html body.rp .rp-recherche :is(input[type=search],select),html body.rp .rp-btn-filtres,html body.rp .btn-search,html body.rp .btn-reset{min-height:44px;height:44px}
+  html body.rp .rp-enreg{width:44px;height:44px}
+  html body.rp .rp-btn,html body.rp .rp-btn-icone{min-height:44px}
+  html body.rp .rp-btn-icone{width:44px}
+  html body.rp .rp-case input{width:22px;height:22px;flex-basis:22px}
+  html body.rp .rp-filtres .rp-case{min-height:44px}
+  html body.rp .rp-menu button{min-height:46px}
+  html body.rp .rp-rech-ligne .rp-champ{flex:1 1 100%}
+  html body.rp .rp-barre-res{gap:10px 14px}
+  html body.rp .rp-compte{flex:1 1 100%}
+}
+@media(max-width:560px){
+  html body.rp .rp-rech-ligne .btn-search{flex:1 1 auto;justify-content:center}
+  html body.rp .rp-actions{flex-wrap:wrap}
+  html body.rp .rp-menu{right:0;left:auto;max-width:calc(100vw - 48px)}
+}
+@media(max-width:900px){html body.rp .rp-side .rp-reduire{display:none!important}}
