@@ -544,7 +544,7 @@ function enregistrer({ route, db, getCurrentUser, sendJSON, creerNotif, SEC, get
   route("GET", "/api/cron/retours-escalade", async (req, res) => {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers["authorization"] || "";
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
     try {
       const escalade = await escalader(db, { creerNotif });
       const verification = await verifierRemboursementsEnCours(db, deps());
