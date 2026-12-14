@@ -71,9 +71,9 @@
 .mfi-q:last-child{border-bottom:0}
 .mfi-q .sp{min-width:0;flex:1}
 .mfi-q button{flex:none;min-width:44px;min-height:44px;border:1px solid var(--border);background:#fff;border-radius:12px;font-size:15px;color:var(--navy);cursor:pointer}
-.mfi-dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:14px;margin:10px 0}
-.mfi-dl dt{color:var(--muted)}
-.mfi-dl dd{margin:0;word-break:break-word;font-weight:600}
+.mfi-dl{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:6px 12px;font-size:14px;margin:10px 0}
+.mfi-dl dt{color:var(--muted);min-width:0;max-width:40vw;word-break:break-word}
+.mfi-dl dd{margin:0;min-width:0;word-break:break-word;font-weight:600}
 .mfi-search{margin:0 0 10px}
 `;
     document.head.appendChild(s);

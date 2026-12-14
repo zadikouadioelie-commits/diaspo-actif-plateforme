@@ -16138,6 +16138,12 @@ route("POST", "/api/fil", async (req, res, params, body) => {
   const post = await db.prepare("SELECT * FROM fil_posts WHERE id=?").get(id);
 
   // --- Notifications de mention ---
+  // Jamais pour un brouillon ou une publication programmée (pas encore réellement publiée) : sinon
+  // enregistrer un brouillon notifierait instantanément une personne mentionnée dans un texte que
+  // personne n'a encore vu — bug repéré le 2026-12-14 en ajoutant l'accès aux brouillons sur
+  // téléphone (jusque-là jamais déclenché : aucun écran n'envoyait encore statut:'brouillon').
+  // Une publication programmée notifie ses mentions à la mise en ligne réelle (server/fil-programmes.js).
+  if (statut === "publie") {
   // Cherche tous les tokens @[Nom](u:123) et @[Nom](i:456)
   const allText = [contenu, article_titre, article_contenu].join(" ");
   const MENTION_RE = /@\[([^\]]+)\]\(([ui]):(\d+)\)/g;
@@ -16177,6 +16183,7 @@ route("POST", "/api/fil", async (req, res, params, body) => {
         );
       }
     }
+  }
   }
 
   // --- Notifie les abonnés du profil de l'auteur qu'une nouvelle publication est en ligne ---
