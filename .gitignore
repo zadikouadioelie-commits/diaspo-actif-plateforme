@@ -11,3 +11,8 @@ backups/
 server/uploads/
 server/data.sqlite
 tools/
+
+# Sauvegardes et fichiers d'essai produits par les scripts de reprise.
+sauvegarde-exemple.json
+diaspoactif-backup-*.json
+sortie-tests.txt

@@ -36,9 +36,11 @@ services:
       -c max_wal_size=4GB
     volumes:
       - base-donnees:/var/lib/postgresql/data
-    ports:
-      # Exposé sur la boucle locale uniquement : jamais accessible de l'extérieur.
-      - "127.0.0.1:5433:5432"
+    # AUCUN port publié sur la machine hôte, volontairement : le site joint la base par le
+    # réseau interne de la pile (base:5432), et l'inspection se fait par
+    #     docker compose exec base psql -U diaspoactif -d diaspoactif
+    # Publier un port n'apporterait rien et exposerait la base — sans compter les collisions
+    # avec les plages réservées de Windows, qui font échouer le démarrage.
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U diaspoactif -d diaspoactif"]
       interval: 5s
@@ -54,7 +56,10 @@ services:
       base:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://diaspoactif:${POSTGRES_PASSWORD:-reprise-locale}@base:5432/diaspoactif
+      # sslmode=disable : le PostgreSQL de la pile ne propose pas TLS — inutile sur un réseau
+      # interne de conteneurs. Sans ce paramètre, la connexion échoue sur « The server does
+      # not support SSL connections » (voir server/db-pg.js).
+      DATABASE_URL: postgres://diaspoactif:${POSTGRES_PASSWORD:-reprise-locale}@base:5432/diaspoactif?sslmode=disable
       PORT: 3000
 
       # ── Rien ne doit sortir de cette pile ────────────────────────────────────

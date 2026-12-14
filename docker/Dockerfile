@@ -26,7 +26,10 @@ ENV NODE_ENV=production
 ENV PORT=3000
 EXPOSE 3000
 
+# Sonde de VIE : la page d'accueil. Surtout pas /api/backup-status — cet endpoint renvoie 503
+# quand la sauvegarde est en retard, ce qui est le cas NORMAL d'un environnement fraîchement
+# restauré : le conteneur resterait « unhealthy » pour toujours alors que le site répond.
 HEALTHCHECK --interval=15s --timeout=5s --start-period=40s --retries=5 \
-  CMD curl -fsS "http://localhost:${PORT}/api/backup-status" > /dev/null || exit 1
+  CMD curl -fsS "http://localhost:${PORT}/" > /dev/null || exit 1
 
 CMD ["node", "server/index.js"]

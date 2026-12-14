@@ -75,7 +75,10 @@ ok "Image construite."
 # ── 4. Schéma + restauration + recalage des compteurs ────────────────────────
 titre "4/5 — Restauration de la sauvegarde"
 echo "   $NOM_SAUVEGARDE"
-docker compose run --rm \
+# MSYS_NO_PATHCONV : sous Git Bash, « /sauvegardes/… » est un chemin DANS LE CONTENEUR, mais
+# MSYS le prend pour un chemin local et le réécrit en « C:/Program Files/Git/… ». Sans effet
+# sous Linux : le script reste identique des deux côtés.
+MSYS_NO_PATHCONV=1 docker compose run --rm \
   -v "$DOSSIER_SAUVEGARDE:/sauvegardes:ro" \
   site node scripts/restaurer-sauvegarde-json.js "/sauvegardes/$NOM_SAUVEGARDE" --vider
 ok "Restauration vérifiée par recomptage."
@@ -96,21 +99,24 @@ PORT="${PORT_SITE:-3000}"
 BASE_URL="http://localhost:${PORT}"
 echecs=0
 
+# Plusieurs codes peuvent être légitimes pour une même adresse : « 200 503 » les accepte tous
+# les deux. Voir /api/backup-status ci-dessous.
 verifier() {
-  local chemin="$1" attendu="$2" libelle="$3"
+  local chemin="$1" attendus="$2" libelle="$3"
   local code
   code="$(curl -s -o /dev/null -w '%{http_code}' "${BASE_URL}${chemin}" || echo 000)"
-  if [ "$code" = "$attendu" ]; then
-    ok "$libelle ($chemin → $code)"
-  else
-    ko "$libelle ($chemin → $code, $attendu attendu)"
-    echecs=$((echecs + 1))
-  fi
+  case " $attendus " in
+    *" $code "*) ok "$libelle ($chemin → $code)" ;;
+    *) ko "$libelle ($chemin → $code, attendu : $attendus)"; echecs=$((echecs + 1)) ;;
+  esac
 }
 
-verifier "/"                      200 "page d'accueil servie"
-verifier "/api/backup-status"     200 "état de la sauvegarde lisible"
-verifier "/connexion.html"        200 "page de connexion servie"
+verifier "/"                  "200"     "page d'accueil servie"
+verifier "/connexion.html"    "200"     "page de connexion servie"
+# 503 est la BONNE réponse ici juste après une restauration : l'endpoint signale qu'aucune
+# sauvegarde récente n'a tourné dans cet environnement, ce qui est exact. Ce qu'on vérifie,
+# c'est que la route répond et sait lire backup_journal — pas qu'elle dise « tout va bien ».
+verifier "/api/backup-status" "200 503" "état de la sauvegarde lisible"
 
 # Une table réellement peuplée : la preuve que les données sont revenues, pas
 # seulement que le serveur se lève.
