@@ -30511,8 +30511,10 @@ route("GET", "/api/admin/finances", async (req, res, params, body, query) => {
     if (dateDebut) { s += ` AND ${col} >= ?`; p.push(dateDebut); }
     if (dateFin) { s += ` AND ${col} <= ?`; p.push(`${dateFin} 23:59:59`); }
     if (!dateDebut && !dateFin) {
-      if (anneeQ) { s += ` AND strftime('%Y',${col})=?`; p.push(anneeQ); }
-      if (moisQ) { s += ` AND strftime('%m',${col})=?`; p.push(moisQ); }
+      // substr() et non strftime() : `col` peut être une expression COALESCE(...) que la
+      // traduction SQLite→PostgreSQL (server/db-pg.js) ne sait pas réécrire (colonnes *_at = TEXT).
+      if (anneeQ) { s += ` AND substr(${col},1,4)=?`; p.push(anneeQ); }
+      if (moisQ) { s += ` AND substr(${col},6,2)=?`; p.push(moisQ); }
     }
     return { s, p };
   }
@@ -30553,10 +30555,14 @@ route("GET", "/api/admin/finances", async (req, res, params, body, query) => {
   const resultatNet = caTotal - depensesTotal;
 
   const abonnesActifs = (await db.prepare("SELECT COUNT(*) n FROM user_accreditations WHERE statut='active'").get())?.n || 0;
+  // Bornes calculées ici : datetime('now','+30 days') (modificateur positif) n'est pas traduit pour PostgreSQL.
+  const _fmtTxt = d => d.toISOString().slice(0, 19).replace('T', ' ');
+  const maintenantTxt = _fmtTxt(new Date());
+  const dans30jTxt = _fmtTxt(new Date(Date.now() + 30 * 86400000));
   const enAttenteRenouvellement = (await db.prepare(`
     SELECT COUNT(*) n FROM user_accreditations
-    WHERE statut='active' AND date_expiration BETWEEN datetime('now') AND datetime('now','+30 days')
-  `).get())?.n || 0;
+    WHERE statut='active' AND date_expiration BETWEEN ? AND ?
+  `).get(maintenantTxt, dans30jTxt))?.n || 0;
   const totalUtilisateurs = (await db.prepare("SELECT COUNT(*) n FROM users WHERE role IN ('utilisateur','initiative')").get())?.n || 0;
   const tauxConversion = totalUtilisateurs > 0 ? ((abonnesActifs / totalUtilisateurs) * 100).toFixed(1) : "0.0";
   const impayesAdhesion = (await db.prepare("SELECT COUNT(*) n FROM adhesion_membres WHERE statut='non_a_jour'").get())?.n || 0;
@@ -30572,12 +30578,12 @@ route("GET", "/api/admin/finances", async (req, res, params, body, query) => {
     GROUP BY mois ORDER BY mois ASC
   `).all();
   const evoRefunds = await db.prepare(`
-    SELECT strftime('%Y-%m',COALESCE(confirme_at,created_at)) mois, COALESCE(SUM(montant),0) total
+    SELECT substr(COALESCE(confirme_at,created_at),1,7) mois, COALESCE(SUM(montant),0) total
     FROM refunds WHERE statut='confirme' AND COALESCE(confirme_at,created_at) >= datetime('now','-12 months')
     GROUP BY mois
   `).all();
   const evoCommissions = await db.prepare(`
-    SELECT strftime('%Y-%m',COALESCE(traite_at,created_at)) mois, COALESCE(SUM(montant),0) total
+    SELECT substr(COALESCE(traite_at,created_at),1,7) mois, COALESCE(SUM(montant),0) total
     FROM commission_retraits WHERE statut='traite' AND COALESCE(traite_at,created_at) >= datetime('now','-12 months')
     GROUP BY mois
   `).all();
@@ -30718,7 +30724,7 @@ route("GET", "/api/admin/finances", async (req, res, params, body, query) => {
   `).get(...pWLFull))?.total || 0;
   const commissionsParModule = await db.prepare(`
     SELECT wl.module, COALESCE(SUM(wl.commission),0) total FROM wallet_ledger wl${joinUp}
-    WHERE wl.statut='valide'${condWLFull} GROUP BY wl.module HAVING total > 0 ORDER BY total DESC
+    WHERE wl.statut='valide'${condWLFull} GROUP BY wl.module HAVING SUM(wl.commission) > 0 ORDER BY total DESC
   `).all(...pWLFull);
 
   // ── 5. Alertes automatiques (affichage uniquement, recalculées à chaque appel) ───────────
