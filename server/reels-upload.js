@@ -74,7 +74,7 @@ const SPEC_IDA_PODCAST = Object.freeze({ ...SPEC, duree_reel: null, duree_min: 6
 const specDe = usage => (usage === "evenement" ? SPEC_EVENEMENT : usage === "formation" ? SPEC_FORMATION : usage === "ida_video" ? SPEC_IDA_VIDEO : usage === "ida_podcast" ? SPEC_IDA_PODCAST : SPEC);
 const actif = () => { const c = cfg(); return !!(c.lib && c.cle && c.hote); };
 
-const secret = () => process.env.AUTH_SECRET || "diaspo-actif-2026-secret";
+const secret = () => require("./secrets").secretSigne("AUTH_SECRET", "diaspo-actif-2026-secret");
 /* Preuve qu'un compte est bien celui qui a ouvert cet envoi : évite d'avoir à stocker quoi que ce soit en base avant la publication. */
 const jetonPour = (userId, guid) => crypto.createHmac("sha256", secret()).update("reel|" + Number(userId) + "|" + guid).digest("base64url").slice(0, 32);
 const jetonValide = (userId, guid, jeton) => {

@@ -16,7 +16,13 @@ const TG = require("./transfert-gestionnaire");
 const AdminJunior = require("./admin-junior");
 const Partenariat = require("./partenariat");
 
-const TICKET_SECRET = process.env.TICKET_SECRET || "diaspoactif-qr-2026-secret";
+const { secretSigne } = require("./secrets");
+/* Les trois secrets de signature de ce fichier. En production, une variable absente fait
+   échouer le démarrage plutôt que de retomber sur la valeur de repli du dépôt — voir
+   server/secrets.js. AUTH_SECRET était jusqu'ici relu en clair à trois endroits (empreinte
+   de visiteur) : une seule constante, lue une fois. */
+const AUTH_SECRET = secretSigne("AUTH_SECRET", "diaspo-actif-2026-secret");
+const TICKET_SECRET = secretSigne("TICKET_SECRET", "diaspoactif-qr-2026-secret");
 async function signTicket(ticketId, eventId, ts) {
   return crypto.createHmac("sha256", TICKET_SECRET)
     .update(`${ticketId}:${eventId}:${ts}`).digest("hex").slice(0, 40);
@@ -1311,7 +1317,7 @@ route("GET", "/api/parrainage/invitations/:code", async (req, res, params) => {
   try {
     const ip = SEC.clientIp(req);
     const jour = new Date().toISOString().slice(0, 10);
-    const visiteur_hash = crypto.createHash("sha256").update(`${ip}|${req.headers["user-agent"] || ""}|${jour}|${process.env.AUTH_SECRET || "diaspo-actif-2026-secret"}`).digest("hex");
+    const visiteur_hash = crypto.createHash("sha256").update(`${ip}|${req.headers["user-agent"] || ""}|${jour}|${AUTH_SECRET}`).digest("hex");
     await db.prepare("INSERT INTO invitations_vues_log (invitation_id, visiteur_hash, jour) VALUES (?,?,?)").run(invitation.id, visiteur_hash, jour);
     await db.prepare("UPDATE invitations SET visit_count = visit_count + 1 WHERE id=?").run(invitation.id);
   } catch (e) { /* déjà comptée aujourd'hui pour ce visiteur — ignoré volontairement */ }
@@ -15929,7 +15935,7 @@ route("POST", "/api/analytics/vue", async (req, res, params, body) => {
      reverse-matcher à une IP réelle sans le secret serveur. Assez stable sur 24h pour compter
      des visiteurs distincts approximatifs, sans être un identifiant de suivi persistant. */
   const jour = new Date().toISOString().slice(0, 10);
-  const visiteur_hash = crypto.createHash("sha256").update(`${ip}|${req.headers["user-agent"] || ""}|${jour}|${process.env.AUTH_SECRET || "diaspo-actif-2026-secret"}`).digest("hex");
+  const visiteur_hash = crypto.createHash("sha256").update(`${ip}|${req.headers["user-agent"] || ""}|${jour}|${AUTH_SECRET}`).digest("hex");
   const referrer = body?.referrer ? String(body.referrer).slice(0, 300) : null;
   try {
     await db.prepare("INSERT INTO page_vues (page, visiteur_hash, referrer) VALUES (?,?,?)").run(page, visiteur_hash, referrer);
@@ -28363,7 +28369,7 @@ route("GET", "/api/videos-tutoriels/:id", async (req, res, params) => {
 route("POST", "/api/videos-tutoriels/:id/vue", async (req, res, params) => {
   const ip = SEC.clientIp(req);
   const jour = new Date().toISOString().slice(0, 10);
-  const visiteur_hash = crypto.createHash("sha256").update(`${ip}|${req.headers["user-agent"] || ""}|${jour}|${process.env.AUTH_SECRET || "diaspo-actif-2026-secret"}`).digest("hex");
+  const visiteur_hash = crypto.createHash("sha256").update(`${ip}|${req.headers["user-agent"] || ""}|${jour}|${AUTH_SECRET}`).digest("hex");
   try {
     await db.prepare("INSERT INTO da_videos_tutoriels_vues_log (video_id, visiteur_hash, jour) VALUES (?,?,?)").run(params.id, visiteur_hash, jour);
     await db.prepare("UPDATE da_videos_tutoriels SET vues=vues+1 WHERE id=?").run(params.id);
@@ -53333,7 +53339,7 @@ route("POST", "/api/ads/:id/resume", async (req, res, params) => {
    passes suivantes, une fois cette base validée en conditions réelles.
    ═══════════════════════════════════════════════════════════════════ */
 
-const INSC_QR_SECRET = process.env.INSC_QR_SECRET || "diaspoactif-insc-2026-secret";
+const INSC_QR_SECRET = secretSigne("INSC_QR_SECRET", "diaspoactif-insc-2026-secret");
 /* Jamais le même secret que TICKET_SECRET (Billetterie) — compartimentage volontaire :
    un QR d'inscription ne doit jamais pouvoir être confondu avec un billet payant. */
 async function signInscription(inscriptionId, evenementId, ts) {
