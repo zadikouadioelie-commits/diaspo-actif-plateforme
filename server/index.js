@@ -15937,11 +15937,67 @@ route("POST", "/api/analytics/vue", async (req, res, params, body) => {
   sendJSON(res, 200, { ok: true });
 });
 
+/* Suivi des abandons de création de compte (2026-12-14) — voir assets/inscription-suivi.js.
+   Public (la personne n'est pas encore connectée), rate-limité, aucune donnée personnelle :
+   identifiant de tentative aléatoire + type de compte + pourcentage de champs obligatoires remplis. */
+const INSC_ROLES = ["utilisateur", "initiative", "collectivite"];
+route("POST", "/api/analytics/inscription", async (req, res, params, body) => {
+  const ip = SEC.clientIp(req);
+  if (!SEC.rateLimit(`analytics:insc:${ip}`, 60, 60000).allowed) return sendJSON(res, 429, { ok: false });
+  const sid = String(body?.sid || "");
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(sid)) return sendJSON(res, 400, { error: "sid invalide" });
+  const role = INSC_ROLES.includes(body?.role) ? body.role : null;
+  const pct = Math.min(100, Math.max(0, Math.round(Number(body?.pct) || 0)));
+  const termine = body?.termine ? 1 : 0;
+  const maintenant = new Date().toISOString().slice(0, 19).replace("T", " ");
+  try {
+    const ex = await db.prepare("SELECT sid, pct, termine FROM inscription_progres WHERE sid=?").get(sid);
+    if (!ex) {
+      await db.prepare("INSERT INTO inscription_progres (sid, role, pct, termine, created_at, updated_at) VALUES (?,?,?,?,?,?)")
+        .run(sid, role, pct, termine, maintenant, maintenant);
+    } else if (!ex.termine) {
+      // le pourcentage retenu est le plus haut atteint ; le type n'est remplacé que s'il est fourni
+      await db.prepare("UPDATE inscription_progres SET role=COALESCE(?,role), pct=?, termine=?, updated_at=? WHERE sid=?")
+        .run(role, Math.max(Number(ex.pct) || 0, pct), termine, maintenant, sid);
+    }
+  } catch (e) {}
+  sendJSON(res, 200, { ok: true });
+});
+
 route("GET", "/api/admin/analytics", async (req, res, params, body, query) => {
   const user = await getCurrentUser(req);
   if (!user || user.role !== "administrateur") return sendJSON(res, 403, { error: "Réservé à l'administration." });
   const jours = Math.min(Math.max(Number(query.jours) || 14, 1), 90);
   const depuis = new Date(Date.now() - jours * 86400000).toISOString();
+  // Abandons de création de compte : une tentative sans écran de succès et inactive depuis 30 min est abandonnée.
+  const fmtTxt = d => d.toISOString().slice(0, 19).replace("T", " ");
+  const tentatives = await db.prepare("SELECT role, pct, termine, updated_at FROM inscription_progres WHERE created_at >= ?").all(fmtTxt(new Date(Date.now() - jours * 86400000)));
+  const limiteInactif = fmtTxt(new Date(Date.now() - 30 * 60000));
+  const LABELS_INSC = { utilisateur: "Utilisateur", initiative: "Initiative", collectivite: "Compte Étatique", aucun: "Type non choisi" };
+  const abandonsParType = {};
+  ["utilisateur", "initiative", "collectivite", "aucun"].forEach(k => {
+    abandonsParType[k] = { type: k, label: LABELS_INSC[k], demarres: 0, termines: 0, abandons: 0, somme_pct: 0, tranches: { "0": 0, "1-24": 0, "25-49": 0, "50-74": 0, "75-99": 0 } };
+  });
+  tentatives.forEach(t => {
+    const g = abandonsParType[t.role && abandonsParType[t.role] ? t.role : "aucun"];
+    g.demarres++;
+    if (t.termine) { g.termines++; return; }
+    if (String(t.updated_at || "") > limiteInactif) return;   // encore en train de remplir : ni abandon ni succès
+    const p = Number(t.pct) || 0;
+    g.abandons++; g.somme_pct += p;
+    g.tranches[p === 0 ? "0" : p < 25 ? "1-24" : p < 50 ? "25-49" : p < 75 ? "50-74" : "75-99"]++;
+  });
+  const parType = Object.values(abandonsParType).map(g => ({
+    type: g.type, label: g.label, demarres: g.demarres, termines: g.termines, abandons: g.abandons,
+    taux_abandon_pct: g.demarres ? Math.round(g.abandons / g.demarres * 1000) / 10 : 0,
+    pct_moyen_abandon: g.abandons ? Math.round(g.somme_pct / g.abandons) : null,
+    tranches: g.tranches,
+  }));
+  const totDem = parType.reduce((s, g) => s + g.demarres, 0), totAb = parType.reduce((s, g) => s + g.abandons, 0);
+  const abandons = {
+    demarres: totDem, termines: parType.reduce((s, g) => s + g.termines, 0), abandons: totAb,
+    taux_abandon_pct: totDem ? Math.round(totAb / totDem * 1000) / 10 : 0, par_type: parType,
+  };
   const totalPeriode = (await db.prepare("SELECT COUNT(*) n FROM page_vues WHERE created_at >= ?").get(depuis))?.n || 0;
   const total24h = (await db.prepare("SELECT COUNT(*) n FROM page_vues WHERE created_at >= datetime('now','-1 day')").get())?.n || 0;
   const total7j = (await db.prepare("SELECT COUNT(*) n FROM page_vues WHERE created_at >= datetime('now','-7 days')").get())?.n || 0;
@@ -15955,7 +16011,7 @@ route("GET", "/api/admin/analytics", async (req, res, params, body, query) => {
   const parJour = await db.prepare(`
     SELECT substr(created_at,1,10) AS jour, COUNT(*) AS vues, COUNT(DISTINCT visiteur_hash) AS visiteurs
     FROM page_vues WHERE created_at >= ? GROUP BY jour ORDER BY jour ASC`).all(depuis);
-  sendJSON(res, 200, { total24h, total7j, totalPeriode, visiteurs24h, topPages, parJour, jours });
+  sendJSON(res, 200, { total24h, total7j, totalPeriode, visiteurs24h, topPages, parJour, jours, abandons });
 });
 
 const TYPE_PAR_ROLE = { utilisateur: "Utilisateur", initiative: "Initiative", administrateur: "Compte Étatique", collectivite: "Compte Étatique" };

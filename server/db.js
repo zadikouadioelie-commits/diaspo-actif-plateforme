@@ -7559,6 +7559,20 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_page_vues_date ON page_vues(created_at);
   CREATE INDEX IF NOT EXISTS idx_page_vues_visiteur ON page_vues(visiteur_hash, created_at);
 
+  /* Abandons de création de compte (2026-12-14) : une ligne par tentative d'inscription, identifiée
+     par un identifiant tiré au hasard côté navigateur (assets/inscription-suivi.js). On ne garde
+     que le type de compte choisi et le plus haut pourcentage de champs obligatoires remplis.
+     Aucun contenu de champ, aucun e-mail, aucune IP. */
+  CREATE TABLE IF NOT EXISTS inscription_progres (
+    sid         TEXT PRIMARY KEY,
+    role        TEXT,
+    pct         INTEGER DEFAULT 0,
+    termine     INTEGER DEFAULT 0,
+    created_at  TEXT DEFAULT (datetime('now')),
+    updated_at  TEXT DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_insc_progres_date ON inscription_progres(created_at);
+
   CREATE TABLE IF NOT EXISTS audit_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     admin_id INTEGER NOT NULL,
