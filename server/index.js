@@ -3551,6 +3551,7 @@ require("./sondage-portefeuilles").register({ route, db, sendJSON, getCurrentUse
 /* Good Deal (2026-11-29) : petites annonces solidaires, ouvertes à tous les comptes et lisibles sans compte (server/good-deal.js). */
 require("./good-deal").register({ route, db, sendJSON, getCurrentUser });
 const PartageEvenement = require("./partage-evenement");
+const PartagePublication = require("./partage-publication");
 PartageEvenement.register({ route, db, sendJSON, getCurrentUser, SEC, nomCompteAffichage, getOrigin, urlImagePartageEvenement });
 
 /* ========== VITRINE COMMERCIALE + BOUTIQUE (comptes Initiative) ========== */
@@ -37650,6 +37651,7 @@ ${jsonLd}
       try {
         const base = 'https://diaspoactif.com';
         const brut = s => String(s == null ? '' : s).replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\*\*|__|`/g, '').replace(/\s+/g, ' ').trim();
+            /* 2026-12-14 (demande explicite) : « Nom de l'auteur vous invite à découvrir son actualité : titre » + début du texte — voir server/partage-publication.js. */
         if (estCR && parsed.query.evt) {
           const evt = await db.prepare("SELECT * FROM evenements WHERE id=?").get(parsed.query.evt);
           const cr = evt ? await db.prepare("SELECT titre, resume, statut FROM evenement_comptes_rendus WHERE evenement_id=?").get(evt.id) : null;
@@ -37665,13 +37667,11 @@ ${jsonLd}
           const p = await db.prepare("SELECT * FROM fil_posts WHERE id=?").get(parsed.query.post);
           if (p && !['archive', 'brouillon'].includes(p.statut) && (p.visibilite || 'public') === 'public') {
             const titrePost = brut(p.titre) || brut(p.corps != null ? p.corps : p.contenu).slice(0, 90);
-            let reste = brut(p.corps != null ? p.corps : p.contenu);
-            if (titrePost && reste.startsWith(titrePost)) reste = reste.slice(titrePost.length).trim();
             /* 2026-11-29 : une publication vidéo montre sa miniature (image de la vidéo), plus le logo — voir urlApercuPost(). */
             const image = await urlApercuPost(p, base);
             html = apercuLien(html, {
-              titre: `${(titrePost || 'Publication').slice(0, 90)} — ${p.auteur_nom || "Diaspo'Actif"}`,
-              description: reste.slice(0, 200) || "Une publication sur Diaspo'Actif, la plateforme mondiale de la diaspora engagée.",
+              titre: PartagePublication.titreApercuPublication(p.auteur_nom, titrePost || 'Publication'),
+              description: PartagePublication.descriptionApercuPublication(p.corps != null ? p.corps : p.contenu, titrePost),
               image, url: `${base}/fil-actualite.html?post=${p.id}`,
             });
           }

@@ -99,6 +99,16 @@
       .fil-filters-vertical::-webkit-scrollbar{display:none;}
       .fil-filters-vertical .posts-feed-filter{flex:0 0 auto;}
     }
+    /* Barre d'accueil des liens partagés (2026-12-14) : Accueil · Créer mon compte · Voir toutes les actualités. Au-dessus de la vue détaillée (z-index 1200). */
+    #da-barre-partage{position:fixed;left:0;right:0;bottom:0;z-index:1300;display:flex;flex-wrap:nowrap;gap:8px;justify-content:center;align-items:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:#101B33;border-top:1px solid #E3C06E;}
+    #da-barre-partage .dbp-btn{flex:0 1 auto;min-width:0;display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border:1px solid #E3C06E;border-radius:999px;background:transparent;font-family:inherit;color:#E3C06E;font-size:.88rem;font-weight:600;text-decoration:none;white-space:nowrap;cursor:pointer;}
+    @media(max-width:400px){#da-barre-partage{gap:6px;padding-left:8px;padding-right:8px;}#da-barre-partage .dbp-btn{padding:0 10px;font-size:.8rem;}}
+    #da-barre-partage .dbp-btn:hover{background:rgba(227,192,110,.14);}
+    #da-barre-partage .dbp-btn.dbp-or{background:#E3C06E;color:#0B1226;font-weight:700;}
+    #da-barre-partage .dbp-btn.dbp-or:hover{background:#EBCF8C;}
+    #da-barre-partage .dbp-btn:focus-visible{outline:2px solid #fff;outline-offset:2px;}
+    body.da-barre-partage{padding-bottom:var(--dbp-h,64px);}
+    body.da-barre-partage .posts-modal-overlay.pd-overlay{padding-bottom:calc(var(--dbp-h,64px) + 8px);}
   </style>
 </head>
 <body class="nd">
@@ -282,6 +292,30 @@ function majTopbarHeight() {
 majTopbarHeight();
 window.addEventListener('resize', majTopbarHeight);
 
+/* Barre « Accueil · Créer mon compte · Reels » (2026-12-14, demande explicite : arriver par un lien partagé ne doit pas enfermer sur ce seul
+   contenu ; trois boutons alignés les uns après les autres, « Reels » à la place de « Voir toutes les actualités » — les autres actualités
+   s'atteignent en faisant défiler vers le haut, voir chargerSequenceCompte). Montrée à la personne arrivée par un lien partagé (paramètre r)
+   ou non connectée ; « Créer mon compte » disparaît dès qu'on est connecté. Fixée en bas, au-dessus de la vue détaillée (z-index 1300 > 1200,
+   et sous la visionneuse Reels, 2147483000), dont la fenêtre laisse la place via --dbp-h. */
+function montrerBarrePartage(postId) {
+  if (document.getElementById('da-barre-partage')) return;
+  const retour = encodeURIComponent('fil-actualite.html?post=' + postId);
+  const barre = document.createElement('nav');
+  barre.id = 'da-barre-partage';
+  barre.setAttribute('aria-label', 'Découvrir Diaspo’Actif');
+  barre.innerHTML =
+    '<a class="dbp-btn" href="index.html">🏠 Accueil</a>' +
+    (currentUser ? '' : '<a class="dbp-btn dbp-or" href="inscription.html?redirect=' + retour + '">Créer mon compte</a>') +
+    '<button type="button" class="dbp-btn" id="dbp-reels">🎬 Reels</button>';
+  const bReels = barre.querySelector('#dbp-reels');
+  if (bReels) bReels.addEventListener('click', () => { if (window.Reels && window.Reels.ouvrir) window.Reels.ouvrir(); else location.href = 'fil-actualite.html'; });
+  document.body.appendChild(barre);
+  document.body.classList.add('da-barre-partage');
+  const mesurer = () => document.documentElement.style.setProperty('--dbp-h', barre.offsetHeight + 'px');
+  mesurer();
+  window.addEventListener('resize', mesurer);
+}
+
 /* ── Init ── */
 document.addEventListener('DOMContentLoaded', async () => {
   // Récupérer l'utilisateur courant
@@ -360,6 +394,7 @@ document.addEventListener('DOMContentLoaded', async () => {
      vue affichée, via Posts.renderFeed() (même fonction que loadFeed() en mode liste). */
   const postId = urlParams.get('post');
   const decouvrir = urlParams.get('decouvrir');
+  if (postId && (urlParams.get('r') || !currentUser)) montrerBarrePartage(postId);
   if (postId || decouvrir) {
     fetch(`/api/fil?mode=${feedMode}&page=1&limit=15`, { credentials: 'include' }).then(r => r.json()).then(async r => {
       const posts = r.posts || [];
@@ -400,15 +435,26 @@ async function chargerSequenceCompte(postId) {
     if (!p || !p.auteur_id) return;
     const ids = [];
     let page = 1, plus = true;
+    /* 2026-12-14 (demande explicite : « donne déjà accès aux autres actualités avec un défilement du bas vers le haut ») : quand les publications du
+       compte sont épuisées, la séquence continue sur le fil général — la personne arrivée par un lien n'est jamais bloquée sur un seul compte. */
+    let phaseFil = false, pageFil = 1;
+    const garder = x => x && x.type !== 'carte_vitrine' && x.type !== 'bio' && !ids.includes(x.id);
     const charger = async () => {
-      const r = await fetch(`/api/profil/${p.auteur_id}/publications?page=${page}`, { credentials: 'include' }).then(r => r.json());
       const avant = ids.length;
-      (r.publications || []).forEach(x => {
-        if (x.type === 'carte_vitrine' || x.type === 'bio' || ids.includes(x.id)) return;
-        ids.push(x.id);
-      });
-      page++;
-      plus = (r.publications || []).length > 0 && page <= (r.pages || 1);
+      if (!phaseFil) {
+        const r = await fetch(`/api/profil/${p.auteur_id}/publications?page=${page}`, { credentials: 'include' }).then(r => r.json());
+        (r.publications || []).forEach(x => { if (garder(x)) ids.push(x.id); });
+        page++;
+        if (!((r.publications || []).length > 0 && page <= (r.pages || 1))) phaseFil = true;
+      }
+      if (phaseFil && ids.length === avant) {
+        const g = await fetch(`/api/fil?mode=${feedMode}&page=${pageFil}&limit=15`, { credentials: 'include' }).then(r => r.json());
+        (g.posts || []).forEach(x => { if (garder(x)) ids.push(x.id); });
+        pageFil++;
+        plus = (g.posts || []).length > 0 && pageFil <= (g.pages || 1);
+      } else {
+        plus = true;
+      }
       return ids.slice(avant).map(id => ({ kind: 'post', id }));
     };
     const premiers = await charger();

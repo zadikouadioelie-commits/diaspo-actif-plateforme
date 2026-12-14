@@ -2070,7 +2070,21 @@
     const retour = encodeURIComponent('fil-actualite.html?post=' + p.id);
     const invite = S.me ? '' : '<div class="card" style="margin-top:12px"><div class="pad"><b>Rejoignez Diaspo’Actif</b><p class="small muted" style="margin:4px 0 10px">Suivez ' + esc(p.auteur_nom || 'ce compte') + ', réagissez et commentez.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm" href="inscription.html?redirect=' + retour + '">Créer un compte</a><button type="button" class="btn sm out" id="pp-login">Se connecter</button></div></div></div>';
     const autres = p.auteur_id ? '<div id="pp-autres"></div>' : '';
-    setPane('Publication', '<div style="padding-top:12px">' + postHtml(p) + '</div>' + invite + autres);
+    /* Barre du bas des liens partagés (2026-12-14, demande explicite) : trois boutons alignés — Accueil · Créer mon compte · Reels — pour la personne
+       sans compte ; elle ne reste pas enfermée sur ce seul contenu (les autres actualités suivent plus bas, au défilement). */
+    const btnPied = g => 'flex:' + g + ' 1 0;min-width:0;white-space:nowrap;padding-left:4px;padding-right:4px;font-size:13px';
+    const pied = S.me ? '' : '<a class="btn sm out" style="' + btnPied(1) + '" href="#/accueil">🏠 Accueil</a><a class="btn sm" style="' + btnPied(1.7) + '" href="inscription.html?redirect=' + retour + '">Créer mon compte</a><button type="button" class="btn sm out" style="' + btnPied(1) + '" id="pp-reels">🎬 Reels</button>';
+    setPane('Publication', '<div style="padding-top:12px">' + postHtml(p) + '</div>' + invite + autres + '<div id="pp-fil"></div>', pied);
+    const bReels = $('#pp-reels'); if (bReels) bReels.onclick = () => { if (window.MediaViewer && MediaViewer.openReels) MediaViewer.openReels(MV_OPTS); else location.hash = '#/accueil'; };
+    /* Autres actualités du fil général, sous celles du compte (2026-12-14) : on y arrive en faisant défiler vers le haut. */
+    api('/api/fil?mode=tous&page=1&limit=14').then(rf => {
+      const zf = $('#pp-fil');
+      const lf = ((rf && rf.posts) || []).filter(x => String(x.id) !== String(p.id) && String(x.auteur_id) !== String(p.auteur_id) && x.type !== 'carte_vitrine' && x.type !== 'bio').slice(0, 8);
+      if (!zf || !lf.length) return;
+      zf.innerHTML = '<div class="h2" style="margin-top:14px">AUTRES ACTUALITÉS</div><div class="lst">'
+        + lf.map(x => '<a class="li" href="#/post/' + encodeURIComponent(x.id) + '"><span class="sp"><span class="t">' + esc(strip(x.titre || x.corps || x.contenu || 'Publication').slice(0, 90)) + '</span><br><span class="d">' + esc((x.auteur_nom ? x.auteur_nom + ' · ' : '') + ago(x.created_at)) + '</span></span></a>').join('')
+        + '</div>';
+    }).catch(() => { /* facultatif : la publication reste lisible sans la suite */ });
     const bl = $('#pp-login'); if (bl) bl.onclick = () => openLogin('Connectez-vous pour réagir et commenter.');
     if (p.auteur_id) api('/api/profil/' + encodeURIComponent(p.auteur_id) + '/publications').then(rr => {
       const zone = $('#pp-autres');
