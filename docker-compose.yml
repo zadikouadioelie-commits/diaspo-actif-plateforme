@@ -61,6 +61,11 @@ services:
       # Un environnement de reprise ou de préproduction qui enverrait de vrais
       # e-mails relancerait de vrais adhérents, et les 33 tâches planifiées
       # tireraient en double sur les mêmes personnes.
+      # Le contexte est DÉCLARÉ, pas déduit. Cette pile tourne en NODE_ENV=production — c'est
+      # le même code que la production — tout en devant neutraliser paiements, e-mails et IA.
+      # Sans cette ligne, aucune lecture automatique ne peut être juste. Voir server/environnement.js.
+      ENVIRONNEMENT: preproduction
+
       RESEND_API_KEY: ""
       RESEND_KEY_PROD: ""
       DESACTIVER_EMAILS: "1"
