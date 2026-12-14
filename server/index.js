@@ -35121,7 +35121,14 @@ route("POST", "/api/chatbot/questions/fusionner", async (req, res, params, body)
    ════════════════════════════════════════════════════════════════ */
 
 /* Helper normalisation recherche */
-async function normFaq(s) {
+/* SYNCHRONE, et ce n'est pas un détail : déclarée async, elle rendait une promesse, et ses
+   11 appels — tous sans await, plusieurs dans des rappels .map() synchrones — faisaient
+   « .split() / .includes() sur une promesse ». GET /api/faq/search répondait donc 500 sur
+   TOUTE recherche non vide (page FAQ, chatbot, oz, tableau de bord administrateur), et
+   POST /api/faq/sans-reponse comparait une promesse à 0.6 — toujours faux, donc aucun
+   regroupement de questions similaires ni suggestion de catégorie.
+   Même correction que calcPriorite() ci-dessous, pour la même raison. */
+function normFaq(s) {
   return (s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
 }
 
@@ -35224,14 +35231,17 @@ route("GET", "/api/faq/search", async (req, res, _p, _b, q) => {
    FAQ — QUESTIONS SANS RÉPONSE (avant /:id pour éviter conflit de route)
    ════════════════════════════════════════════════════════════════ */
 
-async function normSR(s) {
+/* SYNCHRONE — voir normFaq ci-dessus : appelée sans await, elle rendait une promesse. */
+function normSR(s) {
   return (s || '').toLowerCase()
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9 ]/g, ' ')
     .replace(/\s+/g, ' ').trim();
 }
 
-async function similariteSR(a, b) {
+/* SYNCHRONE — voir normFaq ci-dessus. Le résultat est comparé à un seuil (>= 0.6) : rendu
+   sous forme de promesse, la comparaison était toujours fausse, en silence. */
+function similariteSR(a, b) {
   const wa = new Set(a.split(' ').filter(w => w.length > 3));
   const wb = new Set(b.split(' ').filter(w => w.length > 3));
   if (wa.size === 0 || wb.size === 0) return 0;
