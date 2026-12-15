@@ -2,20 +2,20 @@
 
 > Fichier **généré** par `node scripts/carte-des-modules.js` — ne pas le modifier à la main : modifiez `scripts/modules-config.js`, puis relancez la commande.
 
-Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `tests/`) : c'est ce qui permet au site de fonctionner. Cette carte range **chacun des 1140 fichiers** dans **un module de travail**. Pour obtenir un dossier trié par module (copie), lancer : `node scripts/carte-des-modules.js --export <dossier>`.
+Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `tests/`) : c'est ce qui permet au site de fonctionner. Cette carte range **chacun des 1033 fichiers** dans **un module de travail**. Pour obtenir un dossier trié par module (copie), lancer : `node scripts/carte-des-modules.js --export <dossier>`.
 
 ## Les modules
 
 | Module | Contenu | Fichiers |
 |---|---|---:|
-| [01-socle-technique — Socle technique : serveur, base de données, déploiement, outils](#01-socle-technique) | Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mails, sauvegarde, déploiement Vercel, scripts de migration, banc de test commun. | 56 |
-| [02-design-et-interface — Design, styles et composants communs](#02-design-et-interface) | Feuilles de style communes (thème Nuit dorée, adaptation écran), composants d'interface réutilisables, bannières, icônes, logos, animations. | 72 |
+| [01-socle-technique — Socle technique : serveur, base de données, déploiement, outils](#01-socle-technique) | Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mails, sauvegarde, déploiement Vercel, scripts de migration, banc de test commun. | 61 |
+| [02-design-et-interface — Design, styles et composants communs](#02-design-et-interface) | Feuilles de style communes (thème Nuit dorée, adaptation écran), composants d'interface réutilisables, bannières, icônes, logos, animations. | 59 |
 | [03-comptes-connexion-securite — Comptes, connexion et sécurité](#03-comptes-connexion-securite) | Inscription, connexion, mot de passe, vérification d'e-mail, multi-appareils, comptes liés, comptes administrateur junior, accréditations, sécurité informatique, accès délégué. | 40 |
-| [04-profils-annuaire-reseau — Profils, annuaire et recherche](#04-profils-annuaire-reseau) | Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneur, structures et initiatives, immatriculation, score de confiance, QR de profil, contact externe. | 42 |
+| [04-profils-annuaire-reseau — Profils, annuaire et recherche](#04-profils-annuaire-reseau) | Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneur, structures et initiatives, immatriculation, score de confiance, QR de profil, contact externe. | 44 |
 | [05-fil-publications-messagerie — Fil d'actualité, publications, reels et messagerie](#05-fil-publications-messagerie) | Fil d'actualité (ordre chronologique, grille), publications et propositions de publication, reels, messagerie et messages sécurisés, relances de messages, notifications, actualités. | 47 |
 | [06-evenements-billetterie — Événements, billetterie et agenda](#06-evenements-billetterie) | Création et page des événements (dont événement flash), inscriptions, billets, scanner, billetterie, agenda, programmation d'alertes, tracker de séances, partage WhatsApp. | 50 |
 | [07-comptes-rendus — Comptes-rendus d'événements](#07-comptes-rendus) | Rédiger, publier, partager et relancer les comptes-rendus d'événements ; cartouche de rappel ; espace public des comptes-rendus. | 11 |
-| [08-boutiques-vitrines-commerce — Boutiques, vitrines et commerce](#08-boutiques-vitrines-commerce) | Boutiques des comptes (types, rubriques, événements, finance, impact, portfolio, vidéo), exemples de boutiques, panier multi-vendeurs, devis, livraison, retours, commissions, avis. | 142 |
+| [08-boutiques-vitrines-commerce — Boutiques, vitrines et commerce](#08-boutiques-vitrines-commerce) | Boutiques des comptes (types, rubriques, événements, finance, impact, portfolio, vidéo), exemples de boutiques, panier multi-vendeurs, devis, livraison, retours, commissions, avis. | 146 |
 | [09-paiements-adhesions-cagnottes — Paiements, adhésions, cotisations et cagnottes](#09-paiements-adhesions-cagnottes) | Stripe, PayPal, Mobile Money, remboursements, centre financier, adhésions et cotisations, gestion des adhérents et cartes de membre, cagnottes, bouton Soutenir, litiges. | 41 |
 | [10-premium-abonnements — Premium et abonnements](#10-premium-abonnements) | Offre Premium (avantages, découverte, cycle de vie, renonciation), abonnement des comptes, parrainage, réductions de comptes liés, abonnements Réseau Pro. | 20 |
 | [11-formations — Formations en ligne](#11-formations) | Catalogue, studio de création, parcours, quiz, certificats PDF, documents, paiements des formations, relances, formations en boutique, FORMATION DIASPORA. | 70 |
@@ -24,21 +24,21 @@ Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `te
 | [14-koffi-assistant — Koffi — l'assistant intelligent](#14-koffi-assistant) | Koffi : guide de navigation, tuteur des formations, assistant du Business Plan, des sondages, des événements, des inscriptions, des comptes-rendus, du Réseau Pro, de l'Annuaire ; crédits et portefeuille Koffi ; administration de Koffi. | 67 |
 | [15-sondages-votes — Sondages, scrutins et votes](#15-sondages-votes) | Création et passation de sondages, portefeuilles de sondages, rapports, partage ; votes sécurisés. | 16 |
 | [16-good-deal-associe-collaborations — Good Deal, Mon Associé, collaborations, offres](#16-good-deal-associe-collaborations) | Marché solidaire Good Deal, module Mon Associé, appels à contribution, offres et opportunités, annonces officielles. | 20 |
-| [17-newsletter-communication — Newsletter, influenceurs, assistance et FAQ](#17-newsletter-communication) | Newsletter (abonnés, campagnes, administration), Influenceur Diaspo'Actif (IDA), partage de comptes, support technique, assistance, FAQ. | 24 |
-| [18-site-vitrine-partenaires — Portail d'accueil, site vitrine et partenaires](#18-site-vitrine-partenaires) | Le site de présentation de Diaspo'Actif (qui sommes-nous, nos actions, rapports, FAQ), partenaires officiels et partenariats, photos et équipe. | 67 |
-| [19-version-telephone — Version téléphone (application)](#19-version-telephone) | L'application téléphone m.html : écran de chaque module, redirection téléphone, installation (PWA), téléchargement de l'appli, invitation. | 49 |
+| [17-newsletter-communication — Newsletter, influenceurs, assistance et FAQ](#17-newsletter-communication) | Newsletter (abonnés, campagnes, administration), Influenceur Diaspo'Actif (IDA), partage de comptes, support technique, assistance, FAQ. | 25 |
+| [18-site-vitrine-partenaires — Portail d'accueil, site vitrine et partenaires](#18-site-vitrine-partenaires) | Le site de présentation de Diaspo'Actif (qui sommes-nous, nos actions, rapports, FAQ), partenaires officiels et partenariats, photos et équipe. | 66 |
+| [19-version-telephone — Version téléphone (application)](#19-version-telephone) | L'application téléphone m.html : écran de chaque module, redirection téléphone, installation (PWA), téléchargement de l'appli, invitation. | 48 |
 | [20-administration — Administration et tableaux de bord](#20-administration) | Tableaux de bord de chaque type de compte (utilisateur, initiative, collectivité, partenaire, administrateur…), panneaux d'administration, modération, statistiques, menus. | 24 |
 | [21-medias-films-tutoriels — Médias, films, musiques et tutoriels](#21-medias-films-tutoriels) | Bibliothèque de génériques, animations, musiques et sons ; films « Comment ça marche » et leurs voix ; scénarios de motion ; centre des tutoriels et vidéos tutoriels. | 90 |
 | [22-legal-conformite — Documents légaux et conformité](#22-legal-conformite) | CGU, CGV, mentions légales, politique de confidentialité et de cookies, charte, conformité interne, bandeau de cookies, pied de page légal. | 13 |
-| [23-documentation — Documentation](#23-documentation) | Notes de conception et cahiers des charges. | 3 |
-| [24-outils-de-conception-claude — Outils de conception (Claude Code, Impeccable)](#24-outils-de-conception-claude) | Compétences et réglages de l'assistant de développement (Claude Code) et du contrôle de design (Impeccable). Ne fait pas partie du site. | 104 |
+| [23-documentation — Documentation](#23-documentation) | Notes de conception et cahiers des charges. | 2 |
+| [24-outils-de-conception-claude — Outils de conception (Claude Code, Impeccable)](#24-outils-de-conception-claude) | Compétences et réglages de l'assistant de développement (Claude Code) et du contrôle de design (Impeccable). Ne fait pas partie du site. | 1 |
 
 <a id="01-socle-technique"></a>
 ## 01-socle-technique — Socle technique : serveur, base de données, déploiement, outils
 
 Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mails, sauvegarde, déploiement Vercel, scripts de migration, banc de test commun.
 
-56 fichiers.
+61 fichiers.
 
 <details><summary><b>Pages (ce que voit la personne)</b> — 1</summary>
 
@@ -46,7 +46,7 @@ Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mai
 
 </details>
 
-<details><summary><b>Serveur : routes et logique (server/, api/)</b> — 31</summary>
+<details><summary><b>Serveur : routes et logique (server/, api/)</b> — 30</summary>
 
 - `api/index.js`
 - `server/README.md`
@@ -71,7 +71,6 @@ Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mai
 - `server/pg-init.js`
 - `server/push.js`
 - `server/qr-code.js`
-- `server/routes_list.txt`
 - `server/seed-comptes.js`
 - `server/seed.js`
 - `server/test-conv.js`
@@ -82,8 +81,9 @@ Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mai
 
 </details>
 
-<details><summary><b>Tests automatiques</b> — 11</summary>
+<details><summary><b>Tests automatiques</b> — 12</summary>
 
+- `tests/ECHECS-CONNUS.txt`
 - `tests/_documents-fabrique.js`
 - `tests/_faux-connect-preload.js`
 - `tests/_faux-retours-preload.js`
@@ -98,10 +98,13 @@ Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mai
 
 </details>
 
-<details><summary><b>Configuration et outils</b> — 13</summary>
+<details><summary><b>Configuration et outils</b> — 18</summary>
 
+- `.env.example`
+- `.gitattributes`
 - `.github/workflows/claude-code-review.yml`
 - `.github/workflows/claude.yml`
+- `.github/workflows/tests.yml`
 - `.gitignore`
 - `package-lock.json`
 - `package.json`
@@ -111,6 +114,8 @@ Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mai
 - `scripts/generer-miniatures.js`
 - `scripts/inject-design.js`
 - `scripts/modules-config.js`
+- `scripts/sauvegarde-verifiee.sh`
+- `scripts/verifier-regressions.js`
 - `start-local.ps1`
 - `vercel.json`
 
@@ -121,30 +126,16 @@ Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mai
 
 Feuilles de style communes (thème Nuit dorée, adaptation écran), composants d'interface réutilisables, bannières, icônes, logos, animations.
 
-72 fichiers.
+59 fichiers.
 
-<details><summary><b>Pages (ce que voit la personne)</b> — 16</summary>
+<details><summary><b>Pages (ce que voit la personne)</b> — 2</summary>
 
-- `design-demos/Accueil Diaspo'Actif — Refonte Impeccable.html`
-- `design-demos/Promo Diaspo'Actif — Motion.html`
 - `design-system-docs.html`
 - `ds-audit.html`
-- `maquettes-design/accueil-A-prestige.html`
-- `maquettes-design/accueil-B-nuit-doree.html`
-- `maquettes-design/apercu/audit.js`
-- `maquettes-design/apercu/engine.js`
-- `maquettes-design/apercu/maintenance-texte-ordinateur.png`
-- `maquettes-design/apercu/maintenance-texte-telephone.png`
-- `maquettes-design/apercu/proxy.js`
-- `maquettes-design/apercu/theme.css`
-- `maquettes-design/apercu/vitrines-reel.png`
-- `maquettes-design/mes-produits-parametres.html`
-- `maquettes-design/verif-mes-produits.html`
-- `maquettes-design/verif-mes-videos.html`
 
 </details>
 
-<details><summary><b>Interface : scripts, styles, images (assets/)</b> — 56</summary>
+<details><summary><b>Interface : scripts, styles, images (assets/)</b> — 57</summary>
 
 - `assets/accueil-pourquoi-dispersion.png`
 - `assets/accueil-pourquoi-impact.png`
@@ -181,6 +172,7 @@ Feuilles de style communes (thème Nuit dorée, adaptation écran), composants d
 - `assets/guided-tour.js`
 - `assets/icones-uniformes.js`
 - `assets/image-cropper.js`
+- `assets/join-nuit-doree.css`
 - `assets/logo-roundel.webp`
 - `assets/logo.png`
 - `assets/logo.svg`
@@ -277,7 +269,7 @@ Inscription, connexion, mot de passe, vérification d'e-mail, multi-appareils, c
 
 Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneur, structures et initiatives, immatriculation, score de confiance, QR de profil, contact externe.
 
-42 fichiers.
+44 fichiers.
 
 <details><summary><b>Pages (ce que voit la personne)</b> — 11</summary>
 
@@ -295,7 +287,7 @@ Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneu
 
 </details>
 
-<details><summary><b>Interface : scripts, styles, images (assets/)</b> — 22</summary>
+<details><summary><b>Interface : scripts, styles, images (assets/)</b> — 23</summary>
 
 - `assets/annuaire-cards.css`
 - `assets/annuaire-nuit-doree.css`
@@ -315,6 +307,7 @@ Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneu
 - `assets/recherche-contacts.js`
 - `assets/recherche-nuit-doree.css`
 - `assets/reseau-nuit-doree.css`
+- `assets/reseau-pro-bandeau.webp`
 - `assets/reseau-pro.css`
 - `assets/reseaux-sociaux-nuit-doree.css`
 - `assets/structures-initiative.js`
@@ -334,8 +327,9 @@ Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneu
 
 </details>
 
-<details><summary><b>Tests automatiques</b> — 2</summary>
+<details><summary><b>Tests automatiques</b> — 3</summary>
 
+- `tests/invitation-apercu-lien.test.js`
 - `tests/profil-clic-boutique.test.js`
 - `tests/reseau-comptes-supprimes.test.js`
 
@@ -422,16 +416,14 @@ Création et page des événements (dont événement flash), inscriptions, bille
 
 50 fichiers.
 
-<details><summary><b>Pages (ce que voit la personne)</b> — 11</summary>
+<details><summary><b>Pages (ce que voit la personne)</b> — 9</summary>
 
 - `agenda.html`
 - `billetterie.html`
 - `evenements-app.html`
 - `inscription-publique.html`
 - `inscriptions-admin.html`
-- `maquettes-design/networking-evenement.html`
 - `mes-billets.html`
-- `mes-evenements-nouveau-design.html`
 - `mes-inscriptions-evt.html`
 - `programmation.html`
 - `scanner.html`
@@ -462,20 +454,23 @@ Création et page des événements (dont événement flash), inscriptions, bille
 
 </details>
 
-<details><summary><b>Serveur : routes et logique (server/, api/)</b> — 6</summary>
+<details><summary><b>Serveur : routes et logique (server/, api/)</b> — 7</summary>
 
+- `server/dossiers-evenements.js`
 - `server/insc-export.js`
-- `server/networking-regles.js`
 - `server/partage-evenement.js`
+- `server/partage-publication.js`
 - `server/tracker-calcul.js`
 - `server/tracker-routes.js`
 - `server/tracker-seances.js`
 
 </details>
 
-<details><summary><b>Tests automatiques</b> — 13</summary>
+<details><summary><b>Tests automatiques</b> — 15</summary>
 
+- `tests/dossiers-evenements.test.js`
 - `tests/evenement-date-fin.test.js`
+- `tests/evenement-publication-robuste.test.js`
 - `tests/insc-controle-affluence.test.js`
 - `tests/insc-export.test.js`
 - `tests/insc-jamais-fermee.test.js`
@@ -485,15 +480,9 @@ Création et page des événements (dont événement flash), inscriptions, bille
 - `tests/inscrits-evenements.test.js`
 - `tests/lien-creation-evenement-flash.test.js`
 - `tests/lien-publication-porte-entree.test.js`
-- `tests/networking-regles.test.js`
 - `tests/partage-evenement-whatsapp.test.js`
+- `tests/partage-publication-apercu.test.js`
 - `tests/partage-publication-whatsapp.test.js`
-
-</details>
-
-<details><summary><b>Documentation</b> — 1</summary>
-
-- `docs/networking-evenement-cahier-des-charges.md`
 
 </details>
 
@@ -540,9 +529,9 @@ Rédiger, publier, partager et relancer les comptes-rendus d'événements ; cart
 
 Boutiques des comptes (types, rubriques, événements, finance, impact, portfolio, vidéo), exemples de boutiques, panier multi-vendeurs, devis, livraison, retours, commissions, avis.
 
-142 fichiers.
+146 fichiers.
 
-<details><summary><b>Pages (ce que voit la personne)</b> — 50</summary>
+<details><summary><b>Pages (ce que voit la personne)</b> — 46</summary>
 
 - `apercu-profil-vitrine.html`
 - `atelier-boutiques.html`
@@ -550,7 +539,6 @@ Boutiques des comptes (types, rubriques, événements, finance, impact, portfoli
 - `boutique-evenements.html`
 - `boutique-finance.html`
 - `boutique-impact.html`
-- `boutique-nouveau-design.html`
 - `boutique-video.html`
 - `boutique.html`
 - `exemples-boutiques/boutique.html`
@@ -586,18 +574,15 @@ Boutiques des comptes (types, rubriques, événements, finance, impact, portfoli
 - `exemples-boutiques/parametres-vitrine.html`
 - `exemples-boutiques/portfolio.html`
 - `exemples-boutiques/video.html`
-- `maquettes-design/boutiques-maintenance-texte.html`
 - `mes-devis.html`
 - `panier.html`
 - `portfolio.html`
-- `preview-portfolio-artiste.html`
 - `retours.html`
-- `verification-locale.html`
 - `vitrines.html`
 
 </details>
 
-<details><summary><b>Interface : scripts, styles, images (assets/)</b> — 52</summary>
+<details><summary><b>Interface : scripts, styles, images (assets/)</b> — 56</summary>
 
 - `assets/admin-avis-panel.js`
 - `assets/atelier-demo/demo-souris.mp4`
@@ -616,13 +601,16 @@ Boutiques des comptes (types, rubriques, événements, finance, impact, portfoli
 - `assets/boutique-commerce.js`
 - `assets/boutique-couleurs.js`
 - `assets/boutique-diagrammes.js`
+- `assets/boutique-evenements-contenus.js`
 - `assets/boutique-evenements.css`
 - `assets/boutique-evenements.js`
 - `assets/boutique-events-espace.js`
 - `assets/boutique-exemple-bouton.js`
+- `assets/boutique-finance-contenus.js`
 - `assets/boutique-finance.css`
 - `assets/boutique-finance.js`
 - `assets/boutique-globe-afrique.jpg`
+- `assets/boutique-impact-contenus.js`
 - `assets/boutique-impact.css`
 - `assets/boutique-impact.js`
 - `assets/boutique-maintenance.js`
@@ -631,6 +619,7 @@ Boutiques des comptes (types, rubriques, événements, finance, impact, portfoli
 - `assets/boutique-membres.jpg`
 - `assets/boutique-options-ui.js`
 - `assets/boutique-parametres.js`
+- `assets/boutique-portfolio-contenus.js`
 - `assets/boutique-portfolio.css`
 - `assets/boutique-portfolio.js`
 - `assets/boutique-produits.css`
@@ -669,7 +658,7 @@ Boutiques des comptes (types, rubriques, événements, finance, impact, portfoli
 
 </details>
 
-<details><summary><b>Tests automatiques</b> — 30</summary>
+<details><summary><b>Tests automatiques</b> — 34</summary>
 
 - `tests/acceptation-boutiques-migration.test.js`
 - `tests/acceptation-boutiques.test.js`
@@ -685,14 +674,18 @@ Boutiques des comptes (types, rubriques, événements, finance, impact, portfoli
 - `tests/boutique-blocs-4c.test.js`
 - `tests/boutique-couleurs.test.js`
 - `tests/boutique-equipe.test.js`
+- `tests/boutique-evenements-contenus.test.js`
 - `tests/boutique-evenements-page.test.js`
 - `tests/boutique-events-espace.test.js`
 - `tests/boutique-events-ouverture.test.js`
 - `tests/boutique-events.test.js`
+- `tests/boutique-finance-contenus.test.js`
 - `tests/boutique-finance-page.test.js`
+- `tests/boutique-impact-contenus.test.js`
 - `tests/boutique-impact-page.test.js`
 - `tests/boutique-nuancier.test.js`
 - `tests/boutique-options-ecran.test.js`
+- `tests/boutique-portfolio-contenus.test.js`
 - `tests/boutique-produits-parametres.test.js`
 - `tests/boutique-reglages-publics.test.js`
 - `tests/boutique-reglages-ui.test.js`
@@ -1231,7 +1224,7 @@ Marché solidaire Good Deal, module Mon Associé, appels à contribution, offres
 
 Newsletter (abonnés, campagnes, administration), Influenceur Diaspo'Actif (IDA), partage de comptes, support technique, assistance, FAQ.
 
-24 fichiers.
+25 fichiers.
 
 <details><summary><b>Pages (ce que voit la personne)</b> — 7</summary>
 
@@ -1257,9 +1250,10 @@ Newsletter (abonnés, campagnes, administration), Influenceur Diaspo'Actif (IDA)
 
 </details>
 
-<details><summary><b>Serveur : routes et logique (server/, api/)</b> — 5</summary>
+<details><summary><b>Serveur : routes et logique (server/, api/)</b> — 6</summary>
 
 - `server/ida-contenus.js`
+- `server/ida-demandes-createur.js`
 - `server/newsletter-abonnes.js`
 - `server/newsletter-admin.js`
 - `server/newsletter-campagnes.js`
@@ -1282,11 +1276,10 @@ Newsletter (abonnés, campagnes, administration), Influenceur Diaspo'Actif (IDA)
 
 Le site de présentation de Diaspo'Actif (qui sommes-nous, nos actions, rapports, FAQ), partenaires officiels et partenariats, photos et équipe.
 
-67 fichiers.
+66 fichiers.
 
-<details><summary><b>Pages (ce que voit la personne)</b> — 17</summary>
+<details><summary><b>Pages (ce que voit la personne)</b> — 16</summary>
 
-- `demo-nuit-doree.html`
 - `demo.html`
 - `index.html`
 - `partenaires.html`
@@ -1376,12 +1369,11 @@ Le site de présentation de Diaspo'Actif (qui sommes-nous, nos actions, rapports
 
 L'application téléphone m.html : écran de chaque module, redirection téléphone, installation (PWA), téléchargement de l'appli, invitation.
 
-49 fichiers.
+48 fichiers.
 
-<details><summary><b>Pages (ce que voit la personne)</b> — 3</summary>
+<details><summary><b>Pages (ce que voit la personne)</b> — 2</summary>
 
 - `m.html`
-- `maquettes-design/apercu/m-reel.png`
 - `prototype-mobile.html`
 
 </details>
@@ -1650,12 +1642,11 @@ CGU, CGV, mentions légales, politique de confidentialité et de cookies, charte
 
 Notes de conception et cahiers des charges.
 
-3 fichiers.
+2 fichiers.
 
-<details><summary><b>Documentation</b> — 3</summary>
+<details><summary><b>Documentation</b> — 2</summary>
 
-- `DESIGN.md`
-- `PRODUCT.md`
+- `CLAUDE.md`
 - `docs/CARTE-DES-MODULES.md`
 
 </details>
@@ -1665,118 +1656,10 @@ Notes de conception et cahiers des charges.
 
 Compétences et réglages de l'assistant de développement (Claude Code) et du contrôle de design (Impeccable). Ne fait pas partie du site.
 
-104 fichiers.
+1 fichiers.
 
-<details><summary><b>Documentation</b> — 33</summary>
-
-- `.claude/skills/impeccable/SKILL.md`
-- `.claude/skills/impeccable/reference/adapt.md`
-- `.claude/skills/impeccable/reference/adapt.native.md`
-- `.claude/skills/impeccable/reference/android.md`
-- `.claude/skills/impeccable/reference/animate.md`
-- `.claude/skills/impeccable/reference/audit.md`
-- `.claude/skills/impeccable/reference/audit.native.md`
-- `.claude/skills/impeccable/reference/bolder.md`
-- `.claude/skills/impeccable/reference/brand.md`
-- `.claude/skills/impeccable/reference/clarify.md`
-- `.claude/skills/impeccable/reference/codex.md`
-- `.claude/skills/impeccable/reference/colorize.md`
-- `.claude/skills/impeccable/reference/craft.md`
-- `.claude/skills/impeccable/reference/critique.md`
-- `.claude/skills/impeccable/reference/delight.md`
-- `.claude/skills/impeccable/reference/distill.md`
-- `.claude/skills/impeccable/reference/document.md`
-- `.claude/skills/impeccable/reference/extract.md`
-- `.claude/skills/impeccable/reference/harden.md`
-- `.claude/skills/impeccable/reference/hooks.md`
-- `.claude/skills/impeccable/reference/init.md`
-- `.claude/skills/impeccable/reference/interaction-design.md`
-- `.claude/skills/impeccable/reference/ios.md`
-- `.claude/skills/impeccable/reference/layout.md`
-- `.claude/skills/impeccable/reference/live.md`
-- `.claude/skills/impeccable/reference/onboard.md`
-- `.claude/skills/impeccable/reference/optimize.md`
-- `.claude/skills/impeccable/reference/overdrive.md`
-- `.claude/skills/impeccable/reference/polish.md`
-- `.claude/skills/impeccable/reference/product.md`
-- `.claude/skills/impeccable/reference/quieter.md`
-- `.claude/skills/impeccable/reference/shape.md`
-- `.claude/skills/impeccable/reference/typeset.md`
-
-</details>
-
-<details><summary><b>Configuration et outils</b> — 71</summary>
+<details><summary><b>Configuration et outils</b> — 1</summary>
 
 - `.claude/launch.json`
-- `.claude/skills/impeccable/scripts/command-metadata.json`
-- `.claude/skills/impeccable/scripts/context-signals.mjs`
-- `.claude/skills/impeccable/scripts/context.mjs`
-- `.claude/skills/impeccable/scripts/critique-storage.mjs`
-- `.claude/skills/impeccable/scripts/detect-csp.mjs`
-- `.claude/skills/impeccable/scripts/detect.mjs`
-- `.claude/skills/impeccable/scripts/detector/browser/injected/index.mjs`
-- `.claude/skills/impeccable/scripts/detector/cli/main.mjs`
-- `.claude/skills/impeccable/scripts/detector/design-system.mjs`
-- `.claude/skills/impeccable/scripts/detector/detect-antipatterns-browser.js`
-- `.claude/skills/impeccable/scripts/detector/detect-antipatterns.mjs`
-- `.claude/skills/impeccable/scripts/detector/engines/browser/detect-url.mjs`
-- `.claude/skills/impeccable/scripts/detector/engines/regex/detect-text.mjs`
-- `.claude/skills/impeccable/scripts/detector/engines/static-html/css-cascade.mjs`
-- `.claude/skills/impeccable/scripts/detector/engines/static-html/detect-html.mjs`
-- `.claude/skills/impeccable/scripts/detector/engines/visual/screenshot-contrast.mjs`
-- `.claude/skills/impeccable/scripts/detector/findings.mjs`
-- `.claude/skills/impeccable/scripts/detector/node/file-system.mjs`
-- `.claude/skills/impeccable/scripts/detector/profile/profiler.mjs`
-- `.claude/skills/impeccable/scripts/detector/registry/antipatterns.mjs`
-- `.claude/skills/impeccable/scripts/detector/rules/checks.mjs`
-- `.claude/skills/impeccable/scripts/detector/shared/color.mjs`
-- `.claude/skills/impeccable/scripts/detector/shared/constants.mjs`
-- `.claude/skills/impeccable/scripts/detector/shared/fonts.mjs`
-- `.claude/skills/impeccable/scripts/detector/shared/inline-ignores.mjs`
-- `.claude/skills/impeccable/scripts/detector/shared/page.mjs`
-- `.claude/skills/impeccable/scripts/hook-admin.mjs`
-- `.claude/skills/impeccable/scripts/hook-before-edit.mjs`
-- `.claude/skills/impeccable/scripts/hook-lib.mjs`
-- `.claude/skills/impeccable/scripts/hook.mjs`
-- `.claude/skills/impeccable/scripts/lib/design-parser.mjs`
-- `.claude/skills/impeccable/scripts/lib/impeccable-config.mjs`
-- `.claude/skills/impeccable/scripts/lib/impeccable-paths.mjs`
-- `.claude/skills/impeccable/scripts/lib/is-generated.mjs`
-- `.claude/skills/impeccable/scripts/lib/provider.mjs`
-- `.claude/skills/impeccable/scripts/lib/target-args.mjs`
-- `.claude/skills/impeccable/scripts/live-accept.mjs`
-- `.claude/skills/impeccable/scripts/live-browser-dom.js`
-- `.claude/skills/impeccable/scripts/live-browser-session.js`
-- `.claude/skills/impeccable/scripts/live-browser.js`
-- `.claude/skills/impeccable/scripts/live-commit-manual-edits.mjs`
-- `.claude/skills/impeccable/scripts/live-complete.mjs`
-- `.claude/skills/impeccable/scripts/live-copy-edit-agent.mjs`
-- `.claude/skills/impeccable/scripts/live-discard-manual-edits.mjs`
-- `.claude/skills/impeccable/scripts/live-inject.mjs`
-- `.claude/skills/impeccable/scripts/live-insert.mjs`
-- `.claude/skills/impeccable/scripts/live-manual-edit-evidence.mjs`
-- `.claude/skills/impeccable/scripts/live-poll.mjs`
-- `.claude/skills/impeccable/scripts/live-resume.mjs`
-- `.claude/skills/impeccable/scripts/live-server.mjs`
-- `.claude/skills/impeccable/scripts/live-status.mjs`
-- `.claude/skills/impeccable/scripts/live-target.mjs`
-- `.claude/skills/impeccable/scripts/live-wrap.mjs`
-- `.claude/skills/impeccable/scripts/live.mjs`
-- `.claude/skills/impeccable/scripts/live/browser-script-parts.mjs`
-- `.claude/skills/impeccable/scripts/live/completion.mjs`
-- `.claude/skills/impeccable/scripts/live/event-validation.mjs`
-- `.claude/skills/impeccable/scripts/live/insert-ui.mjs`
-- `.claude/skills/impeccable/scripts/live/manual-apply.mjs`
-- `.claude/skills/impeccable/scripts/live/manual-edit-routes.mjs`
-- `.claude/skills/impeccable/scripts/live/manual-edits-buffer.mjs`
-- `.claude/skills/impeccable/scripts/live/session-store.mjs`
-- `.claude/skills/impeccable/scripts/live/svelte-component.mjs`
-- `.claude/skills/impeccable/scripts/live/sveltekit-adapter.mjs`
-- `.claude/skills/impeccable/scripts/live/ui-core.mjs`
-- `.claude/skills/impeccable/scripts/live/vocabulary.mjs`
-- `.claude/skills/impeccable/scripts/modern-screenshot.umd.js`
-- `.claude/skills/impeccable/scripts/palette.mjs`
-- `.claude/skills/impeccable/scripts/pin.mjs`
-- `.impeccable/design.json`
 
 </details>
