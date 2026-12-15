@@ -17,7 +17,7 @@ const H = require('./_formation-harness');
 const MS = require('../server/message-securise');
 
 let env;
-test.before(async () => { env = await H.demarrer('msgsecur'); });
+test.before(async () => { process.env.CRON_SECRET = 'cron_test_factice'; env = await H.demarrer('msgsecur'); });
 test.after(() => { if (env) env.stop(); });
 
 const SECRET = 'SECRET-ZEBRE-8841';
@@ -135,7 +135,9 @@ test('message sécurisé : chiffrement, DS-ID, fenêtre de 2 minutes, destructio
     const id2 = r.data.message.id;
     assert.equal((await c(jarB, 'POST', `/api/messages-securises/${id2}/ouvrir`, { ds_id: DS_ID })).status, 200);
     sql(d => d.prepare("UPDATE messages_securises SET expire_le=? WHERE message_id=?").run(new Date(Date.now() - 1000).toISOString(), id2));
-    const cron = await c(null, 'GET', '/api/cron/messages-securises');
+    /* Appel authentifié, comme le vrai invocateur : sans en-tête la tâche refuse (401). */
+    const cron = await env.cron('/api/cron/messages-securises');
+    assert.equal((await fetch(env.base + '/api/cron/messages-securises')).status, 401, 'une tâche planifiée refuse un appel anonyme');
     assert.equal(cron.status, 200, JSON.stringify(cron.data));
     assert.equal(sql(d => d.prepare('SELECT chiffre FROM messages_securises WHERE message_id=?').get(id2).chiffre), null, 'purge physique par la tâche planifiée');
   });

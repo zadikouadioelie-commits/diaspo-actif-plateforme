@@ -1,0 +1,64 @@
+name: Tests
+
+# Garde-fou de non-régression.
+#
+# Le dépôt porte 73 échecs préexistants (tests/ECHECS-CONNUS.txt). Faire échouer
+# la CI sur « il y a des échecs » la rendrait rouge en permanence, donc ignorée.
+# Elle échoue donc uniquement sur un échec ABSENT de cette référence — une vraie
+# régression introduite par la PR.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+# Une nouvelle poussée sur la même PR annule le run précédent : la suite dure
+# ~35 min, inutile d'en empiler plusieurs (et de consommer les minutes Actions).
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      # Les tests tournent sur SQLite. DATABASE_URL doit rester ABSENTE : sa
+      # présence basculerait la couche base sur PostgreSQL (voir CLAUDE.md §5.3)
+      # et ferait tourner pg-init.js, qui applique le schéma. Ne jamais la
+      # définir ici.
+      - name: Initialiser la base de test
+        run: npm run seed
+
+      # --test-concurrency=1 est OBLIGATOIRE : en parallèle, les fichiers se
+      # disputent la même base SQLite et produisent des « database is locked »
+      # qui n'ont aucun rapport avec le code (voir CLAUDE.md §4).
+      - name: Suite de tests (séquentielle)
+        run: |
+          set +e
+          node --test --test-concurrency=1 "tests/**/*.test.js" > sortie-tests.txt 2>&1
+          echo "node --test a terminé avec le code $?"
+          tail -40 sortie-tests.txt
+          exit 0
+
+      - name: Comparer à la référence des échecs connus
+        run: node scripts/verifier-regressions.js sortie-tests.txt
+
+      - name: Conserver la sortie complète
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sortie-tests
+          path: sortie-tests.txt
+          retention-days: 14
