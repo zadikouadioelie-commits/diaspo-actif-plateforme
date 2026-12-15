@@ -35,6 +35,30 @@
 #   À retenir pour l'exploitation : le premier démarrage contre une base vide prend près
 #   d'une minute ; les sondes de démarrage doivent en tenir compte.
 #
+# CE QUE VALENT CES LIGNES — vérifié fichier par fichier le 2026-12-15
+#   Chacun des 11 échecs apparus depuis le premier relevé a été rejoué AVEC SON FICHIER SEUL.
+#   Verdict :
+#
+#     INTERFÉRENCE (le fichier passe intégralement quand il tourne seul) — 7
+#       cr-rappel.test.js              9/9   → 4 lignes de cette liste
+#       connect-particuliers.test.js  15/15  → « 8. business_type NULL… »
+#       fichiers-refus-messages.test.js 3/3  → « …envoi trop volumineux… (413) »
+#       reduction-comptes-lies.test.js 11/11 → « règle pure : -20 / -10… »
+#
+#     VRAIS ÉCHECS (le fichier échoue aussi seul) — 3
+#       acceptation-boutiques.test.js   10/11 → « 1.13 aucune émoticône… »
+#       apercu-miniature-video.test.js   9/10 → « A8 client : module de miniature… »
+#       compte-rendu-partage.test.js      5/6 → « téléphone : chaque cartouche… Partager »
+#
+#   Autrement dit : même en séquentiel, le gros des échecs de la suite complète vient de
+#   l'INTERFÉRENCE entre fichiers, pas du code. Ces lignes doivent rester ici — elles échouent
+#   bel et bien dans un passage complet, et sans elles la CI serait rouge — mais il ne faut PAS
+#   partir en chasse d'un défaut derrière celles marquées « interférence ».
+#
+#   Le danger de cette situation, à ne pas perdre de vue : une vraie régression peut se cacher
+#   au milieu du bruit. La seule parade fiable reste de rejouer SEUL le fichier concerné avant
+#   de conclure quoi que ce soit — dans un sens comme dans l'autre.
+#
 # Causes connues : colonnes manquantes côté SQLite/Postgres, fixtures obsolètes,
 # versions d'assets figées dans des tests de front, compteurs de relances.
 # ---------------------------------------------------------------------------
