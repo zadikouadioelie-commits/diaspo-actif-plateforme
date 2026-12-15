@@ -41025,7 +41025,14 @@ ${jsonLd}
       if (!ticket) return logRejection('Billet introuvable ou mauvais événement');
       if (ticket.qr_token === null) return logRejection('Billet archivé — accès expiré');
       if (ticket.organisateur_id !== me.id && !['administrateur','collectivite'].includes(me.role)) return sendJSON(res, 403, { error: 'Non autorisé pour cet événement.' });
-      const expectedSig = await signTicket(tid, eid, ticket.created_at);
+      /* Référence : la signature STOCKÉE à l'émission (tickets.qr_token), pas une signature
+         recalculée. Recalculer faisait dépendre la validité d'un billet déjà distribué de la
+         valeur courante de TICKET_SECRET : toute rotation du secret aurait rejeté à l'entrée
+         l'intégralité des billets en circulation, au motif « billet falsifié ». La colonne
+         contient déjà exactement la valeur présente dans le QR (écrite au paiement confirmé),
+         et la comparaison est tout aussi forte — même HMAC de 160 bits, simplement lu au lieu
+         d'être refait. Le recalcul reste le recours des lignes sans jeton stocké. */
+      const expectedSig = ticket.qr_token || await signTicket(tid, eid, ticket.created_at);
       if (sig !== expectedSig) return logRejection('Signature QR invalide — billet falsifié');
       if (ticket.payment_status !== 'paid') return logRejection('Paiement non confirmé');
       if (ticket.statut === 'cancelled') return logRejection('Billet annulé');
@@ -56686,7 +56693,10 @@ route("POST", "/api/controle/:token/scanner", async (req, res, params, body) => 
 
   const insc = await db.prepare("SELECT * FROM insc_inscriptions WHERE id=?").get(iid);
   if (!insc) return inscritInvente("QR Code invalide — inscription introuvable.");
-  const expectedSig = await signInscription(insc.id, insc.evenement_id, insc.created_at);
+  /* Même principe que pour les billets payants (voir /api/scanner/validate) : la référence est
+     le jeton stocké à la confirmation, pour qu'une rotation d'INSC_QR_SECRET n'invalide pas
+     les QR codes déjà envoyés aux inscrits. Recalcul en recours si le jeton est absent. */
+  const expectedSig = insc.qr_token || await signInscription(insc.id, insc.evenement_id, insc.created_at);
   if (sig !== expectedSig) return inscritInvente("QR Code invalide — signature incorrecte.");
   if (insc.fiche_id !== lien.fiche_id || (lien.evenement_id && insc.evenement_id !== lien.evenement_id)) {
     return inscrit("Cette inscription ne correspond pas à cet événement.");
