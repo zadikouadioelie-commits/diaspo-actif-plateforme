@@ -30825,10 +30825,13 @@ route("GET", "/api/admin/finances", async (req, res, params, body, query) => {
   // ── 2. Analyse financière ────────────────────────────────────────────────────────────────
   // Évolution 12 mois (revenus + dépenses), toujours sur les 12 derniers mois glissants —
   // indépendant des filtres période ci-dessus, qui portent sur les autres blocs.
+  // Alias `ym` et non `mois` : la table wallet_ledger de PRODUCTION possède une colonne résiduelle `mois`
+  // (entier) ; PostgreSQL résout alors GROUP BY mois vers la colonne et non vers l'alias → erreur 500
+  // « created_at must appear in the GROUP BY ». SQLite local n'a pas cette colonne, d'où le test local vert.
   const evoRevenus = await db.prepare(`
-    SELECT strftime('%Y-%m',created_at) mois, COALESCE(SUM(montant_brut),0) revenus
+    SELECT strftime('%Y-%m',created_at) ym, COALESCE(SUM(montant_brut),0) revenus
     FROM wallet_ledger WHERE statut='valide' AND created_at >= datetime('now','-12 months')
-    GROUP BY mois ORDER BY mois ASC
+    GROUP BY ym ORDER BY ym ASC
   `).all();
   const evoRefunds = await db.prepare(`
     SELECT substr(COALESCE(confirme_at,created_at),1,7) mois, COALESCE(SUM(montant),0) total
@@ -30844,7 +30847,7 @@ route("GET", "/api/admin/finances", async (req, res, params, body, query) => {
   evoRefunds.forEach(r => { depensesParMois[r.mois] = (depensesParMois[r.mois] || 0) + r.total; });
   evoCommissions.forEach(r => { depensesParMois[r.mois] = (depensesParMois[r.mois] || 0) + r.total; });
   const evolution12mois = evoRevenus.map(r => ({
-    mois: r.mois, revenus: C(r.revenus), depenses: C(depensesParMois[r.mois] || 0),
+    mois: r.ym, revenus: C(r.revenus), depenses: C(depensesParMois[r.ym] || 0),
   }));
 
   const parModule = await db.prepare(`
