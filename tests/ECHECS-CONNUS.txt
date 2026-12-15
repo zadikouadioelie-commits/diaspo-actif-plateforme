@@ -9,6 +9,7 @@
 #   node --test --test-concurrency=1 "tests/**/*.test.js"
 #
 # Résultat : 1617 tests · 1536 réussites · 78 échecs · 3 ignorés · 36,2 min
+#   (dont un échec de délai depuis corrigé, voir plus bas : la liste en compte donc 76)
 #
 # USAGE — ce fichier sert à distinguer une RÉGRESSION du bruit de fond.
 #   Un test listé ici échouait DÉJÀ avant votre modification : ce n'est pas votre fait.
@@ -27,10 +28,12 @@
 #     commit même (un fichier de main et trois de cette branche n'étaient rangés dans aucun
 #     module de scripts/modules-config.js), donc absent de la liste.
 #
-# À INSTRUIRE EN PRIORITÉ — repéré au dépouillement, pas encore élucidé :
-#   « server/index.js démarre sans erreur contre une base SQLite entièrement neuve » échoue
-#   sur « Timeout démarrage » à 20 s. Créer tout le schéma sur une base neuve peut dépasser ce
-#   délai sur un poste lent : à confirmer sur la machine de CI avant d'en conclure à un défaut.
+# INSTRUIT ET CORRIGÉ : « server/index.js démarre sans erreur contre une base SQLite
+#   entièrement neuve » échouait sur un DÉLAI, pas sur un défaut. Mesure : 45,8 s puis 63,1 s
+#   pour créer tout le schéma sur une base neuve, contre 6,4 s sur une base existante — alors
+#   que le test n'accordait que 20 s. Délai porté à 150 s, ligne retirée de cette liste.
+#   À retenir pour l'exploitation : le premier démarrage contre une base vide prend près
+#   d'une minute ; les sondes de démarrage doivent en tenir compte.
 #
 # Causes connues : colonnes manquantes côté SQLite/Postgres, fixtures obsolètes,
 # versions d'assets figées dans des tests de front, compteurs de relances.
@@ -87,7 +90,6 @@ reprise par e-mail : nouveau lien de paiement, même ligne, pas de doublon
 reprise par référence (lien d'annulation Stripe)
 reprise, expiration à 24 h, brouillon
 rien trouvé : dit honnêtement ; profil sans ville : demande la ville au lieu de chercher ; plafond de 8 cartes
-server/index.js démarre sans erreur contre une base SQLite entièrement neuve
 Serveur : un envoi trop volumineux reçoit une réponse claire (413), pas une connexion coupée
 setup — comptes et cagnotte privée
 setup — comptes, profil avec ville, événements de toutes sortes, réserve IA
