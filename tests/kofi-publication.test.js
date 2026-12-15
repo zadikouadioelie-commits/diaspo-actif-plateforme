@@ -23,6 +23,7 @@ test.before(async () => {
   process.env.KOFI_IA_FAUSSE = '1';
   process.env.KOFI_FAUX_LOG = journalIA;
   process.env.PREMIUM_FIN_GRATUITE_COMMUNE = '2020-01-01T00:00:00.000Z';
+  process.env.CRON_SECRET = 'cron_test_factice';
   env = await H.demarrer('kofi-publication');
 });
 test.after(() => { if (env) env.stop(); try { fs.unlinkSync(journalIA); } catch (e) { /* absent */ } });
@@ -161,13 +162,13 @@ test('Koffi publication — parcours complet', async (t) => {
 
   await t.test('l\'heure venue, elle est mise en ligne (tâche quotidienne), une seule fois', async () => {
     const id = posts(T1)[0].id;
-    let r = await call(jar.Autre, 'GET', '/api/cron/fil-programmes');
+    let r = await env.cron('/api/cron/fil-programmes');
     assert.equal(r.status, 200); assert.equal(r.data.publiees, 0, 'pas encore l\'heure');
     sql("UPDATE fil_posts SET programmed_at=? WHERE id=?", new Date(Date.now() - 60000).toISOString(), id);
-    r = await call(jar.Autre, 'GET', '/api/cron/fil-programmes');
+    r = await env.cron('/api/cron/fil-programmes');
     assert.equal(r.data.publiees, 1); assert.equal(posts(T1)[0].statut, 'publie');
     assert.ok(JSON.stringify((await call(jar.Autre, 'GET', '/api/fil')).data).includes(T1), 'visible dans le fil');
-    r = await call(jar.Autre, 'GET', '/api/cron/fil-programmes'); assert.equal(r.data.publiees, 0);
+    r = await env.cron('/api/cron/fil-programmes'); assert.equal(r.data.publiees, 0);
   });
 
   await t.test('bouton Programmer : aperçu complet puis clic ; un second clic, ou le bouton d\'un autre compte, est refusé', async () => {

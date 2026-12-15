@@ -17,6 +17,15 @@ const AdminJunior = require("./admin-junior");
 const Partenariat = require("./partenariat");
 
 const TICKET_SECRET = process.env.TICKET_SECRET || "diaspoactif-qr-2026-secret";
+
+/* Les 33 tâches planifiées refusent désormais tout appel quand CRON_SECRET est absente
+   (avant, le contrôle s'effaçait purement et simplement). Conséquence à rendre visible :
+   sans cette variable, PLUS AUCUNE tâche ne s'exécute — ni relance, ni sauvegarde — et
+   l'alerte /api/cron/backup-verify, étant elle-même une tâche, serait refusée en même
+   temps. Personne ne serait prévenu. D'où cet avertissement au démarrage. */
+if (!process.env.CRON_SECRET && (process.env.VERCEL || process.env.NODE_ENV === "production")) {
+  console.error("[cron] CRON_SECRET absente : les 33 tâches planifiées refuseront tous les appels (relances, sauvegarde, purges comprises). Définissez-la.");
+}
 async function signTicket(ticketId, eventId, ts) {
   return crypto.createHmac("sha256", TICKET_SECRET)
     .update(`${ticketId}:${eventId}:${ts}`).digest("hex").slice(0, 40);
@@ -36048,7 +36057,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/backup') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
       return sendJSON(res, 401, { error: "Non autorisé." });
     }
     try {
@@ -36166,7 +36175,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/immatriculations') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
     try {
       const bilan = { verifiees: 0, introuvables: 0, etrangers: 0, indisponibles: 0, nom_different: 0, rappels: 0 };
       const aVerifier = await db.prepare(`SELECT id FROM initiatives WHERE numero_immatriculation IS NOT NULL AND TRIM(numero_immatriculation)<>'' AND COALESCE(immat_verifiee_ligne,0)=0 ORDER BY RANDOM() LIMIT 25`).all();
@@ -36219,7 +36228,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/backup-verify') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
       return sendJSON(res, 401, { error: "Non autorisé." });
     }
     try {
@@ -36250,7 +36259,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/adhesion-relances') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
       return sendJSON(res, 401, { error: "Non autorisé." });
     }
     try {
@@ -36430,7 +36439,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/origine-relances') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
       return sendJSON(res, 401, { error: "Non autorisé." });
     }
     try {
@@ -36585,7 +36594,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/messages-relances') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
       return sendJSON(res, 401, { error: "Non autorisé." });
     }
     try {
@@ -36620,7 +36629,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/finaliser-suppressions-comptes') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
       return sendJSON(res, 401, { error: "Non autorisé." });
     }
     try {
@@ -36655,7 +36664,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/vote-relances') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
       return sendJSON(res, 401, { error: "Non autorisé." });
     }
     try {
@@ -36713,7 +36722,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/insc-non-abouties') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
       return sendJSON(res, 401, { error: "Non autorisé." });
     }
     const supprimees = await inscPurgerNonAbouties(null);
@@ -36723,7 +36732,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/formation-suppressions') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
       return sendJSON(res, 401, { error: "Non autorisé." });
     }
     const RETENTION_JOURS = 60;
@@ -36808,7 +36817,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/formation-relances') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
       return sendJSON(res, 401, { error: "Non autorisé." });
     }
     try {
@@ -36888,7 +36897,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/decouverte-premium-relances') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
       return sendJSON(res, 401, { error: "Non autorisé." });
     }
     try {
@@ -36980,7 +36989,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/avancement-initiative-relances') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
       return sendJSON(res, 401, { error: "Non autorisé." });
     }
     try {
@@ -37025,7 +37034,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/da-codes-relance-expiration') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
     try {
       const borne3Mois = ajouterMoisDA(null, 3);
       const codes = await db.prepare(`
@@ -37075,7 +37084,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/evenements-compte-rendu') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
     try { return sendJSON(res, 200, await crRelancerCreateurs({ mode: 'recents', origin: getOrigin(req) })); }
     catch (e) { return sendJSON(res, 500, SEC.safeError(e, "cron-evenements-compte-rendu")); }
   }
@@ -37084,7 +37093,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/honneur') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
     try { return sendJSON(res, 200, await honneur.cronQuotidien()); }
     catch (e) { return sendJSON(res, 500, SEC.safeError(e, "cron-honneur")); }
   }
@@ -37092,7 +37101,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/partenariat-echeances') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
     try {
       let seuils = [90, 60, 30, 7];
       try {
@@ -37137,7 +37146,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/messages-securises') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
     try { return sendJSON(res, 200, { ok: true, detruits: await MessageSecurise.purger(db, true) }); }
     catch (e) { console.error("[cron messages-securises]", e.message); return sendJSON(res, 500, { error: "Échec de la purge." }); }
   }
@@ -37145,7 +37154,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/reductions-comptes-lies') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
     try {
       const { stripe } = require("./stripe-client");
       if (!stripe) return sendJSON(res, 200, { ok: true, ignore: "stripe_indisponible" });
@@ -37168,7 +37177,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/da-codes-expiration') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
     try {
       const maintenant = ajouterMoisDA(null, 0);
       const codes = await db.prepare(`
@@ -37205,7 +37214,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/parrainage-relance-expiration') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
     try {
       const borne3Mois = ajouterMoisDA(null, 3);
       const utilisations = await db.prepare(`
@@ -37242,7 +37251,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/parrainage-expiration') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
     try {
       const maintenant = ajouterMoisDA(null, 0);
       const utilisations = await db.prepare(`
@@ -37276,7 +37285,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/junior-admin-rotation') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
     try {
       const juniors = await db.prepare('SELECT user_id FROM admin_junior_meta').all();
       let regeneres = 0, echecs = 0;
@@ -37301,7 +37310,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/cagnotte-fin-proche') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
       return sendJSON(res, 401, { error: "Non autorisé." });
     }
     try {
@@ -37340,7 +37349,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/offres-relances') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
       return sendJSON(res, 401, { error: "Non autorisé." });
     }
     try {
@@ -37391,7 +37400,7 @@ async function handleRequest(req, res) {
   /* ── Publications programmées du fil (Vercel Cron, quotidien — filet de sécurité de la vérification paresseuse) ── */
   if (pathname === '/api/cron/fil-programmes') {
     const cronSecret = process.env.CRON_SECRET;
-    if (cronSecret && (req.headers['authorization'] || '') !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
+    if (!cronSecret || (req.headers['authorization'] || '') !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
     try { return sendJSON(res, 200, { ok: true, publiees: await FilProgrammes.verifier(true) }); }
     catch (e) { return sendJSON(res, 500, SEC.safeError(e, "cron fil-programmes")); }
   }
@@ -37404,7 +37413,7 @@ async function handleRequest(req, res) {
   if (pathname === '/api/cron/ads-expiration') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
       return sendJSON(res, 401, { error: "Non autorisé." });
     }
     try {
@@ -43363,7 +43372,7 @@ ${jsonLd}
     if (pathname === '/api/cron/fiabilite') {
       const cronSecret = process.env.CRON_SECRET;
       const authHeader = req.headers['authorization'] || '';
-      if (cronSecret && authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
+      if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
       try {
         const debut = Date.now();
         const lignes = await db.prepare(`SELECT id FROM users ORDER BY COALESCE(trust_computed_at,'') ASC LIMIT 600`).all();
@@ -52614,6 +52623,13 @@ route('POST', '/api/recensements/:id/annuler-suppression', async (req, res, para
    d'exister ailleurs sur la plateforme. Les déclarations qui lui sont rattachées n'ont de
    sens que dans le cadre de CETTE campagne : elles sont supprimées avec elle. */
 async function routeCronRecensementPurge(req, res) {
+  /* Cette route n'avait AUCUNE authentification : exposée en GET comme en POST, elle
+     supprimait sans rien demander. L'effet restait borné (elle ne supprime que ce qui
+     était déjà échu, donc elle ne faisait qu'avancer dans la journée un effacement déjà
+     programmé), mais une suppression réelle n'a pas à être déclenchable par n'importe qui. */
+  const cronSecret = process.env.CRON_SECRET;
+  const authHeader = req.headers['authorization'] || '';
+  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) return sendJSON(res, 401, { error: "Non autorisé." });
   const dus = await db.prepare("SELECT id FROM recensements WHERE suppression_prevue_le IS NOT NULL AND suppression_prevue_le <= datetime('now')").all();
   for (const r of dus) {
     await db.prepare('DELETE FROM recensement_declarations WHERE recensement_id=?').run(r.id);
