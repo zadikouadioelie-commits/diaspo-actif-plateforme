@@ -54,7 +54,7 @@ const MODULES = [
   {
     id: "08-boutiques-vitrines-commerce", nom: "Boutiques, vitrines et commerce",
     desc: "Boutiques des comptes (types, rubriques, événements, finance, impact, portfolio, vidéo), exemples de boutiques, panier multi-vendeurs, devis, livraison, retours, commissions, avis.",
-    regles: [/^exemples-boutiques\//, /(^|\/)boutique/, /(^|\/)atelier/, /atelier-demo/, /(^|\/)vitrines(-nuit-doree)?[.]/, /vitrines-nuit/, /apercu-profil-vitrine/, /(^|\/)panier/, /mes-devis/, /(^|\/)retours/, /commission/, /livraison/, /avis/, /acceptation-boutiques/, /hero-boutiques/, /boutiques-maintenance/, /^maquettes-design\/boutiques/, /(^|\/)portfolio[.]/, /(^|\/)affiliation/, /(^|\/)apercu-(robot|miniature)/, /partenariats-affilies/, /preview-portfolio/, /verification-locale/],
+    regles: [/^exemples-boutiques\//, /(^|\/)boutique/, /(^|\/)atelier/, /atelier-demo/, /(^|\/)vitrines(-nuit-doree)?[.]/, /vitrines-nuit/, /apercu-profil-vitrine/, /(^|\/)panier/, /mes-devis/, /(^|\/)retours/, /commission/, /livraison/, /avis/, /acceptation-boutiques/, /publication-boutique/, /hero-boutiques/, /boutiques-maintenance/, /^maquettes-design\/boutiques/, /(^|\/)portfolio[.]/, /(^|\/)affiliation/, /(^|\/)apercu-(robot|miniature)/, /partenariats-affilies/, /preview-portfolio/, /verification-locale/],
   },
   {
     id: "09-paiements-adhesions-cagnottes", nom: "Paiements, adhésions, cotisations et cagnottes",
