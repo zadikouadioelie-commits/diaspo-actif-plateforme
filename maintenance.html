@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060A14">
+<meta name="robots" content="noindex">
+<title>Diaspo'Actif — Maintenance en cours</title>
+<link rel="icon" href="assets/logo.png">
+<link rel="apple-touch-icon" href="assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,500;0,6..96,600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Charte « nuit dorée » de la plateforme (assets/theme-nuit-doree.css), reprise en autonome :
+     cette page doit s'afficher même si les feuilles de style du site ne sont pas servies. */
+  :root {
+    --nuit:#060A14; --nuit2:#0B1226; --texte:#E8ECF6; --doux:#A9B4CC; --faible:#7C88A4;
+    --or:#E3C06E; --or2:#B9893A; --or-clair:#F3DC9B; --bord:rgba(227,192,110,.24);
+    --display:"Bodoni Moda",Didot,Georgia,serif; --sans:"Manrope","Segoe UI",system-ui,sans-serif;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; min-height:100vh; background:var(--nuit); color:var(--texte);
+    font-family:var(--sans); display:grid; place-items:center;
+    padding:clamp(1.2rem,5vw,3rem); -webkit-font-smoothing:antialiased;
+  }
+  main { max-width:34rem; text-align:center; }
+  .logo { width:84px; height:auto; margin:0 auto 2rem; display:block; opacity:.95; }
+  .eyebrow {
+    font-size:.72rem; letter-spacing:.18em; text-transform:uppercase;
+    color:var(--or2); font-weight:700; margin:0 0 1rem;
+  }
+  h1 {
+    font-family:var(--display); font-weight:500; line-height:1.1;
+    font-size:clamp(2rem,6vw,3rem); margin:0 0 1.25rem; text-wrap:balance;
+  }
+  p { line-height:1.65; color:var(--doux); margin:0 0 1rem; }
+  .cadre {
+    margin:2.25rem 0 0; padding:1.25rem 1.4rem; text-align:left;
+    background:linear-gradient(135deg,rgba(227,192,110,.09),rgba(227,192,110,.02));
+    border:1px solid var(--bord); border-radius:3px;
+  }
+  .cadre p { margin:0; font-size:.95rem; }
+  .cadre strong { color:#FFF; }
+  footer {
+    margin-top:2.5rem; padding-top:1.5rem; border-top:1px solid rgba(255,255,255,.09);
+    font-size:.85rem; color:var(--faible);
+  }
+  a { color:var(--or); text-underline-offset:3px; }
+  a:focus-visible { outline:2px solid var(--or); outline-offset:3px; border-radius:2px; }
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="assets/logo.png" alt="Diaspo'Actif">
+
+  <p class="eyebrow">Maintenance en cours</p>
+  <h1>Nous déménageons la plateforme</h1>
+
+  <p>
+    Diaspo'Actif est momentanément indisponible, le temps de transférer la plateforme vers
+    son nouveau serveur. Vos données, vos adhésions, vos billets et vos inscriptions sont
+    intacts : rien n'est perdu, tout vous attend à la réouverture.
+  </p>
+
+  <div class="cadre">
+    <p>
+      <strong>Vos billets et vos QR codes restent valables.</strong> Ils ne dépendent pas de
+      cette interruption et seront acceptés normalement à l'entrée de vos événements.
+    </p>
+  </div>
+
+  <footer>
+    Une question, une urgence ?
+    <a href="mailto:contact@diaspoactif.com">contact@diaspoactif.com</a>
+  </footer>
+</main>
+</body>
+</html>
