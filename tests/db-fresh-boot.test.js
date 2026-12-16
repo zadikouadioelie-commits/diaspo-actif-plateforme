@@ -80,7 +80,12 @@ test('server/index.js démarre sans erreur contre une base SQLite entièrement n
 
     /* stderr ne doit contenir QUE l'avertissement Node connu (url.parse deprecation) — toute
        autre ligne est un signal d'un problème de démarrage à froid non traité. */
-    const lignesInattendues = stderrOut.split(/\r?\n/).filter(l => l.trim() && !/DEP0169|trace-deprecation/.test(l));
+    /* « [secrets] … absente » est attendu hors production : server/secrets.js prévient par
+       console.warn — donc sur stderr — que le repli de développement sert. C'est le
+       comportement voulu, pas un problème de démarrage à froid. */
+    const lignesInattendues = stderrOut.split(/\r?\n/).filter(l => l.trim()
+      && !/DEP0169|trace-deprecation/.test(l)
+      && !/^\[secrets\] [A-Z_]+ absente /.test(l));
     assert.deepEqual(lignesInattendues, [], `stderr contient des lignes inattendues au démarrage à froid :\n${lignesInattendues.join('\n')}`);
   } finally {
     if (serverProcess) serverProcess.kill();
