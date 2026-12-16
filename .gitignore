@@ -11,3 +11,9 @@ backups/
 server/uploads/
 server/data.sqlite
 tools/
+
+# Fichiers annexes de SQLite — créés à côté de la base, jamais à committer.
+# « *.db » ne les attrape pas : le suffixe diffère.
+*.db-journal
+*.db-wal
+*.db-shm
