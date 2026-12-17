@@ -1,0 +1,43 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# Ce que la construction de l'image NE doit pas recevoir.
+#
+# node_modules est le point critique, pas une simple optimisation : le Dockerfile
+# fait « npm ci » PUIS « COPY . . ». Sans cette exclusion, la copie écraserait les
+# dépendances installées pour Linux par celles du poste de travail — et sharp
+# embarque un binaire compilé par plateforme. L'image démarrerait avec un sharp
+# de Windows, inutilisable, et l'erreur n'apparaîtrait qu'au premier envoi d'image.
+# ═══════════════════════════════════════════════════════════════════════════
+
+node_modules/
+**/node_modules/
+
+# Historique git : inutile dans l'image, et c'est le plus gros du contexte.
+.git/
+.github/
+
+# Bases locales : jamais dans une image. La base vit dans son propre conteneur.
+*.db
+*.db-journal
+*.db-wal
+server/diaspoactif.db
+
+# Secrets et configuration de poste.
+.env
+.env.*
+!.env.example
+
+# Les tests ne servent pas à servir le site.
+tests/
+
+# Sorties de travail.
+*.log
+sortie-tests.txt
+sauvegarde-exemple.json
+diaspoactif-backup-*.json
+
+# Outils d'édition.
+.vscode/
+.idea/
+.claude/
+Thumbs.db
+desktop.ini
