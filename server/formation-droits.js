@@ -144,8 +144,13 @@ async function activerDepuisInscription(db, inscriptionId, montant) {
   await db.prepare("UPDATE formation_acces SET statut='actif', type_acces='paye', montant_paye=?, date_debut=datetime('now') WHERE inscription_id=? AND module_cle=0 AND statut='en_attente'").run(Number(montant) || 0, Number(inscriptionId));
 }
 
-/* Mode TEST (2026-10-30) : FORMATION_PAIEMENT_SIMULE=1 → « payer » ouvre l'accès tout de suite, sans Stripe. Jamais actif sur Vercel (production), quoi qu'on y configure. */
-function paiementSimule() { return process.env.FORMATION_PAIEMENT_SIMULE === "1" && !process.env.VERCEL; }
+/* Mode TEST (2026-10-30) : FORMATION_PAIEMENT_SIMULE=1 → « payer » ouvre l'accès tout de suite, sans Stripe.
+   Jamais actif en production, quoi qu'on y configure.
+   La garantie reposait sur « !process.env.VERCEL » : juste tant que l'hébergeur est Vercel, fausse partout
+   ailleurs. Sur un VPS ou en conteneur, la variable VERCEL n'existe pas — la simulation se serait donc
+   appliquée EN PRODUCTION si FORMATION_PAIEMENT_SIMULE traînait dans l'environnement, ouvrant les accès
+   sans qu'un centime soit encaissé. Voir server/environnement.js. */
+function paiementSimule() { return process.env.FORMATION_PAIEMENT_SIMULE === "1" && require("./environnement").neutralisationAutorisee(); }
 
 module.exports = {
   paiementSimule, TEXTE_NON_REMBOURSABLE, TEXTE_RETRACTATION, VERSION_CONSENTEMENT, STATUTS_ACCES, TYPES_ACCES, rattrapageSQL, rattrapageCompte, dateExpiration, prixModule, synchroniserInscription, balayerExpirations,

@@ -16,13 +16,13 @@ const fs = require("node:fs");
 const MODELE_PAR_DEFAUT = "claude-haiku-5-5";
 /* Modèles que les réglages ont le droit de désigner (liste blanche : une valeur fantaisiste ne part jamais chez le fournisseur). */
 const MODELES_AUTORISES = ["claude-haiku-5-5", "claude-sonnet-5-5"];
-const EN_PRODUCTION = !!process.env.VERCEL || process.env.NODE_ENV === "production";
+const ENV = require("./environnement");
 
 class KofiIAErreur extends Error {
   constructor(code, message) { super(message); this.name = "KofiIAErreur"; this.code = code; }
 }
 
-const fausse = () => process.env.KOFI_IA_FAUSSE === "1" && !EN_PRODUCTION;
+const fausse = () => process.env.KOFI_IA_FAUSSE === "1" && ENV.neutralisationAutorisee();
 const configure = () => fausse() || !!process.env.ANTHROPIC_API_KEY;
 
 let _client = null;

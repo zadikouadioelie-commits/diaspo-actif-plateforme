@@ -5,9 +5,15 @@
    =========================================================== */
 const { Pool } = require("pg");
 
+/* Neon exige TLS ; un PostgreSQL local — conteneur de répétition de reprise, base du VPS —
+   ne le propose pas, et « ssl » posé sans condition faisait échouer la connexion avec
+   « The server does not support SSL connections ». On respecte donc sslmode=disable quand
+   il est écrit dans l'URL. Par défaut, rien ne change : une URL Neon n'en porte pas. */
+const SANS_SSL = /[?&]sslmode=disable\b/i.test(process.env.DATABASE_URL || "");
+
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false },
+  ...(SANS_SSL ? {} : { ssl: { rejectUnauthorized: false } }),
   max: 5,
   idleTimeoutMillis: 30000,
   /* 5 s ne suffisent pas face à Neon : une base en veille met plusieurs secondes à se

@@ -54,7 +54,7 @@ const MODULES = [
   {
     id: "08-boutiques-vitrines-commerce", nom: "Boutiques, vitrines et commerce",
     desc: "Boutiques des comptes (types, rubriques, événements, finance, impact, portfolio, vidéo), exemples de boutiques, panier multi-vendeurs, devis, livraison, retours, commissions, avis.",
-    regles: [/^exemples-boutiques\//, /(^|\/)boutique/, /(^|\/)atelier/, /atelier-demo/, /(^|\/)vitrines(-nuit-doree)?[.]/, /vitrines-nuit/, /apercu-profil-vitrine/, /(^|\/)panier/, /mes-devis/, /(^|\/)retours/, /commission/, /livraison/, /avis/, /acceptation-boutiques/, /hero-boutiques/, /boutiques-maintenance/, /^maquettes-design\/boutiques/, /(^|\/)portfolio[.]/, /(^|\/)affiliation/, /(^|\/)apercu-(robot|miniature)/, /partenariats-affilies/, /preview-portfolio/, /verification-locale/],
+    regles: [/^exemples-boutiques\//, /(^|\/)boutique/, /(^|\/)atelier/, /atelier-demo/, /(^|\/)vitrines(-nuit-doree)?[.]/, /vitrines-nuit/, /apercu-profil-vitrine/, /(^|\/)panier/, /mes-devis/, /(^|\/)retours/, /commission/, /livraison/, /avis/, /acceptation-boutiques/, /publication-boutique/, /hero-boutiques/, /boutiques-maintenance/, /^maquettes-design\/boutiques/, /(^|\/)portfolio[.]/, /(^|\/)affiliation/, /(^|\/)apercu-(robot|miniature)/, /partenariats-affilies/, /preview-portfolio/, /verification-locale/],
   },
   {
     id: "09-paiements-adhesions-cagnottes", nom: "Paiements, adhésions, cotisations et cagnottes",
@@ -79,7 +79,7 @@ const MODULES = [
   {
     id: "04-profils-annuaire-reseau", nom: "Profils, annuaire et recherche",
     desc: "Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneur, structures et initiatives, immatriculation, score de confiance, QR de profil, contact externe.",
-    regles: [/(^|\/)profil/, /(^|\/)profile-/, /annuaire/, /(^|\/)recherche/, /honneur/, /structures-initiative/, /immat/, /trust-score/, /completude/, /contact-externe/, /(^|\/)initiative-app/, /(^|\/)prolonger-fiche/, /(^|\/)domaines-activite/, /(^|\/)geo\.js/, /(^|\/)carte-monde/, /relais-diaspora/, /(^|\/)join\.html/, /transfert-gestionnaire/, /(^|\/)reseau[.]/, /(^|\/)reseau-/, /(^|\/)reseaux-sociaux/],
+    regles: [/(^|\/)profil/, /(^|\/)profile-/, /annuaire/, /(^|\/)recherche/, /honneur/, /structures-initiative/, /immat/, /trust-score/, /completude/, /contact-externe/, /(^|\/)initiative-app/, /(^|\/)prolonger-fiche/, /(^|\/)domaines-activite/, /(^|\/)geo\.js/, /(^|\/)carte-monde/, /relais-diaspora/, /(^|\/)join\.html/, /(^|\/)invitation-apercu/, /transfert-gestionnaire/, /(^|\/)reseau[.]/, /(^|\/)reseau-/, /(^|\/)reseaux-sociaux/],
   },
   {
     id: "03-comptes-connexion-securite", nom: "Comptes, connexion et sécurité",
@@ -89,7 +89,7 @@ const MODULES = [
   {
     id: "17-newsletter-communication", nom: "Newsletter, influenceurs, assistance et FAQ",
     desc: "Newsletter (abonnés, campagnes, administration), Influenceur Diaspo'Actif (IDA), partage de comptes, support technique, assistance, FAQ.",
-    regles: [/newsletter/, /influenceur/, /(^|\/)ida-/, /(^|\/)partage-compte/, /(^|\/)support-/, /(^|\/)assistance/, /(^|\/)chatbot/, /(^|\/)faq[.]/],
+    regles: [/newsletter/, /influenceur/, /(^|\/)ida-/, /(^|\/)partage-compte/, /(^|\/)support-/, /(^|\/)assistance/, /(^|\/)chatbot/, /(^|\/)faq[.]/, /(^|\/)faq-/, /^tests\/faq-/],
   },
   {
     id: "18-site-vitrine-partenaires", nom: "Portail d'accueil, site vitrine et partenaires",
@@ -125,7 +125,7 @@ const MODULES = [
   {
     id: "01-socle-technique", nom: "Socle technique : serveur, base de données, déploiement, outils",
     desc: "Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mails, sauvegarde, déploiement Vercel, scripts de migration, banc de test commun.",
-    regles: [/^server\//, /^api\//, /^scripts\//, /^tools\//, /^backups\//, /^\.github\//, /^vercel\.json$/, /^package(-lock)?\.json$/, /^\.gitignore$/, /^robots\.txt$/, /^start-local\.ps1$/, /carte-des-modules/, /modules-config/, /^404\.html$/, /^tests\/_/, /^tests\/(db-|corps-|codes-|depot-|xls|xlsx)/],
+    regles: [/^server\//, /^api\//, /^scripts\//, /^tools\//, /^backups\//, /^\.github\//, /^vercel\.json$/, /^package(-lock)?\.json$/, /^\.gitignore$/, /^\.gitattributes$/, /^\.dockerignore$/, /^\.env\.example$/, /^docker-compose\.yml$/, /^docker\//, /^robots\.txt$/, /^start-local\.ps1$/, /carte-des-modules/, /modules-config/, /^404\.html$/, /^tests\/_/, /^tests\/(db-|corps-|codes-|depot-|xls|xlsx)/, /^tests\/ECHECS-CONNUS\.txt$/, /^tests\/(crons-etanches|secrets-|environnement-|copier-medias-)/],
   },
   {
     id: "24-outils-de-conception-claude", nom: "Outils de conception (Claude Code, Impeccable)",

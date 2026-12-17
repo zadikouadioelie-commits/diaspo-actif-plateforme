@@ -11,3 +11,17 @@ backups/
 server/uploads/
 server/data.sqlite
 tools/
+
+# Sauvegardes et fichiers d'essai produits par les scripts de reprise.
+sauvegarde-exemple.json
+diaspoactif-backup-*.json
+# sortie-tests.txt : ceinture et bretelles depuis la PR #15, qui écrit désormais la sortie
+# de la CI hors du dépôt ($RUNNER_TEMP). La ligne reste au cas où quelqu'un lancerait la
+# suite à la main en redirigeant à la racine.
+sortie-tests.txt
+
+# Fichiers annexes de SQLite — créés à côté de la base, jamais à committer.
+# « *.db » ne les attrape pas : le suffixe diffère.
+*.db-journal
+*.db-wal
+*.db-shm

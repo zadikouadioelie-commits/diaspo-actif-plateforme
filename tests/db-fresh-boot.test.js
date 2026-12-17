@@ -59,7 +59,19 @@ test('server/index.js démarre sans erreur contre une base SQLite entièrement n
       serverProcess.stderr.on('data', d => { stderrOut += d.toString(); });
       serverProcess.on('error', reject);
       serverProcess.once('exit', code => { if (!demarre) reject(new Error(`Le serveur s'est arrêté avant "serveur démarré" (code ${code}) :\n${out}\n${stderrOut}`)); });
-      setTimeout(() => { if (!demarre) reject(new Error(`Timeout démarrage :\n${out}\n${stderrOut}`)); }, 20000);
+      /* 150 s, et ce n'est pas de la complaisance : créer TOUT le schéma sur un fichier qui
+         n'existe pas encore est long, et le schéma n'a cessé de grandir depuis 2026-09-01.
+         Mesuré sur ce dépôt (Windows 11, Node 24, SQLite local) :
+             base neuve      45,8 s puis 63,1 s sur deux passages
+             base existante   6,4 s
+         Les 20 s d'origine faisaient donc échouer ce test sur un DÉLAI, pas sur un défaut —
+         et un échec de délai masque exactement ce que le test cherche : un plantage. Ce test
+         garde contre un CRASH au démarrage à froid, il n'a jamais eu pour objet de policer
+         la performance ; lui donner de la marge le rend à son rôle.
+         À retenir aussi pour l'exploitation : le tout premier démarrage contre une base vide
+         prend près d'une minute. Toute sonde de démarrage (systemd TimeoutStartSec, période
+         de grâce d'un conteneur, vérification de déploiement) doit en tenir compte. */
+      setTimeout(() => { if (!demarre) reject(new Error(`Timeout démarrage :\n${out}\n${stderrOut}`)); }, 150000);
     });
 
     // Laisse le temps aux erreurs non bloquantes (seeds best-effort, catch silencieux) de
@@ -68,7 +80,12 @@ test('server/index.js démarre sans erreur contre une base SQLite entièrement n
 
     /* stderr ne doit contenir QUE l'avertissement Node connu (url.parse deprecation) — toute
        autre ligne est un signal d'un problème de démarrage à froid non traité. */
-    const lignesInattendues = stderrOut.split(/\r?\n/).filter(l => l.trim() && !/DEP0169|trace-deprecation/.test(l));
+    /* « [secrets] … absente » est attendu hors production : server/secrets.js prévient par
+       console.warn — donc sur stderr — que le repli de développement sert. C'est le
+       comportement voulu, pas un problème de démarrage à froid. */
+    const lignesInattendues = stderrOut.split(/\r?\n/).filter(l => l.trim()
+      && !/DEP0169|trace-deprecation/.test(l)
+      && !/^\[secrets\] [A-Z_]+ absente /.test(l));
     assert.deepEqual(lignesInattendues, [], `stderr contient des lignes inattendues au démarrage à froid :\n${lignesInattendues.join('\n')}`);
   } finally {
     if (serverProcess) serverProcess.kill();

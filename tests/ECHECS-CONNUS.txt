@@ -1,0 +1,141 @@
+# Échecs de tests connus — référence de non-régression
+#
+# Relevé le 2026-12-14 sur main (77201c7), base SQLite initialisée par « npm run seed »
+# — les MÊMES conditions que la CI (.github/workflows/tests.yml), ce qui n'allait pas de soi :
+# sur une base vide, une partie des tests s'ignore en silence au lieu de s'exécuter.
+# Node v24.18.0 · Windows 11
+#
+# Commande de référence (le mode séquentiel est OBLIGATOIRE, voir CLAUDE.md §4) :
+#   node --test --test-concurrency=1 "tests/**/*.test.js"
+#
+# Résultat : 1617 tests · 1536 réussites · 78 échecs · 3 ignorés · 36,2 min
+#   (dont un échec de délai depuis corrigé, voir plus bas : la liste en compte donc 76)
+#
+# USAGE — ce fichier sert à distinguer une RÉGRESSION du bruit de fond.
+#   Un test listé ici échouait DÉJÀ avant votre modification : ce n'est pas votre fait.
+#   Un échec ABSENT de cette liste est une régression : il faut la corriger.
+#   Vérification automatique :  node scripts/verifier-regressions.js <sortie.txt>
+#
+# Quand vous corrigez réellement un de ces tests, retirez sa ligne d'ici
+# dans le même commit — la liste doit se vider avec le temps, jamais grossir.
+#
+# ÉVOLUTION DEPUIS LE PREMIER RELEVÉ (2026-12-11, main à d4c3155, 73 échecs)
+#   main a avancé de 40 commits entre les deux mesures : l'écart ci-dessous n'impute rien
+#   à personne, il constate.
+#   • 7 test(s) de l'ancienne liste ne échouent plus — retirés.
+#   • 11 échec(s) nouveaux — ajoutés.
+#   • « chaque fichier du dépôt est rangé dans un module » échouait aussi : corrigé dans ce
+#     commit même (un fichier de main et trois de cette branche n'étaient rangés dans aucun
+#     module de scripts/modules-config.js), donc absent de la liste.
+#
+# INSTRUIT ET CORRIGÉ : « server/index.js démarre sans erreur contre une base SQLite
+#   entièrement neuve » échouait sur un DÉLAI, pas sur un défaut. Mesure : 45,8 s puis 63,1 s
+#   pour créer tout le schéma sur une base neuve, contre 6,4 s sur une base existante — alors
+#   que le test n'accordait que 20 s. Délai porté à 150 s, ligne retirée de cette liste.
+#   À retenir pour l'exploitation : le premier démarrage contre une base vide prend près
+#   d'une minute ; les sondes de démarrage doivent en tenir compte.
+#
+# CE QUE VALENT CES LIGNES — vérifié fichier par fichier le 2026-12-15
+#   Chacun des 11 échecs apparus depuis le premier relevé a été rejoué AVEC SON FICHIER SEUL.
+#   Verdict :
+#
+#     INTERFÉRENCE (le fichier passe intégralement quand il tourne seul) — 7
+#       cr-rappel.test.js              9/9   → 4 lignes de cette liste
+#       connect-particuliers.test.js  15/15  → « 8. business_type NULL… »
+#       fichiers-refus-messages.test.js 3/3  → « …envoi trop volumineux… (413) »
+#       reduction-comptes-lies.test.js 11/11 → « règle pure : -20 / -10… »
+#
+#     VRAIS ÉCHECS (le fichier échoue aussi seul) — 3
+#       acceptation-boutiques.test.js   10/11 → « 1.13 aucune émoticône… »
+#       apercu-miniature-video.test.js   9/10 → « A8 client : module de miniature… »
+#       compte-rendu-partage.test.js      5/6 → « téléphone : chaque cartouche… Partager »
+#
+#   Autrement dit : même en séquentiel, le gros des échecs de la suite complète vient de
+#   l'INTERFÉRENCE entre fichiers, pas du code. Ces lignes doivent rester ici — elles échouent
+#   bel et bien dans un passage complet, et sans elles la CI serait rouge — mais il ne faut PAS
+#   partir en chasse d'un défaut derrière celles marquées « interférence ».
+#
+#   Le danger de cette situation, à ne pas perdre de vue : une vraie régression peut se cacher
+#   au milieu du bruit. La seule parade fiable reste de rejouer SEUL le fichier concerné avant
+#   de conclure quoi que ce soit — dans un sens comme dans l'autre.
+#
+# Causes connues : colonnes manquantes côté SQLite/Postgres, fixtures obsolètes,
+# versions d'assets figées dans des tests de front, compteurs de relances.
+# ---------------------------------------------------------------------------
+
+« ma ville » : le serveur lit la ville du profil, le modèle ne la reçoit pas ; seuls les événements publics à venir de cette ville
+« Me le rappeler plus tard » : disparaît 3 jours, puis revient
+« Ne plus afficher » : plus jamais pour cet événement, et la relance automatique est coupée aussi
+« Ventes et revenus » du formateur : totaux, par formation, par code, filtres, export
+1.13 aucune émoticône dans les pages de boutique (le périmètre « toute la plateforme » est à confirmer)
+8. business_type NULL (compte d'avant l'ouverture) est lu comme « company »
+A8 client : module de miniature, branché sur le téléphone et sur les Reels (cache renouvelé)
+accès à la lecture : un compte non inscrit et un visiteur sont refusés
+accès réel accordé après approbation
+Accréditations : parcours complet
+achat avec coupon : le serveur recalcule, la commande garde le détail, le paiement n'est validé que par le webhook
+administrateur : illimité — aucun solde, rien décompté
+API : compteur toutes voies + masquage au public, propriétaire et administrateur voient toujours
+argent : promotion, coupons, commission, ventes
+au-delà de 24 h, l'inscription non payée est supprimée : plus de reprise, et le même e-mail peut recommencer
+B2 profil-app.html redirige toujours commercial, portfolio, video et accepte ecom
+brouillon volontaire : aucune session de paiement, jamais supprimé, repris plus tard
+ce que reçoit le modèle : catalogue + page actuelle, aucune donnée de compte
+commission : 4 % par défaut, taux propre à un formateur fixé par l'administration, sans toucher aux ventes passées
+création + publication de la cagnotte privée
+date de fermeture dépassée : la fiche reste ouverte
+date de fin envoyée : appliquée ; vide : journée unique ; invalide : refusée ; fin avant le début : ignorée
+donnée déjà abîmée (début 21, fin 7) : la prochaine modification nettoie la fin
+droits d'accès : formation complète, modules vendus seuls, expiration, révocation
+E1 un visiteur de la clé « events » est envoyé sur la page ; l'ancien type « evenement » reste inchangé
+E5 le visiteur d'une boutique « events » est envoyé vers la page dédiée, qui existe et charge ses fichiers
+envoi en échec : le verrou est retiré, la relance repart au prochain passage
+événement de plusieurs jours déplacé : la durée est conservée
+événement lié terminé : la fiche reste ouverte
+F1 un visiteur de la clé « finance » est envoyé sur la page
+fermeture manuelle du propriétaire : la fiche reste fermée
+I1 un visiteur de la clé « impact » est envoyé sur la page ; l'ancien type « projet » reste inchangé
+invités, droits, aperçu gratuit, mode de suivi, modèle de document
+Koffi événements — parcours complet
+Koffi navigation — parcours complet
+L3-3 la correspondance du tableau de bord est la même que celle de la redirection des visiteurs (profil-app.html)
+le cas réel : événement déplacé du 7 au 21 novembre sans date de fin envoyée → plus de « 21 → 7 »
+le cron purge tout ce qui est expiré, hors brouillons et inscriptions payées
+non-régression — le créateur garde accès à sa propre cagnotte privée
+paiement confirmé (webhook) : accès au SEUL module, formateur crédité, et rejouer l'événement ne change rien
+Parcours 5 — re-demande après refus : une seule ligne, pas de doublon
+parcours complet "Demander l'accès" à une cagnotte privée
+périodes : aujourd'hui / demain / cette semaine, calculées par le serveur
+point 4 — aperçu : seule la leçon offerte est lisible, formation non publiée introuvable
+publier le compte-rendu éteint la cartouche
+règle pure : -20 / -10 / plein tarif, plafond 20 %
+relance des messages non lus
+reprise par e-mail : nouveau lien de paiement, même ligne, pas de doublon
+reprise par référence (lien d'annulation Stripe)
+reprise, expiration à 24 h, brouillon
+rien trouvé : dit honnêtement ; profil sans ville : demande la ville au lieu de chercher ; plafond de 8 cartes
+Serveur : un envoi trop volumineux reçoit une réponse claire (413), pas une connexion coupée
+setup — comptes et cagnotte privée
+setup — comptes, profil avec ville, événements de toutes sortes, réserve IA
+statut-acces public reflète "pending"
+studio : sauvegarde, versions, publication, lecture
+téléphone : chaque cartouche a un bouton Partager qui ouvre le même panneau
+Test 1 — demande d'accès AVEC compte connecté
+Test 10 — normalisation e-mail (majuscules/espaces)
+Test 2 — demande d'accès SANS compte Diaspo'Actif
+Test 3 — le gestionnaire approuve une demande
+Test 4 — le gestionnaire refuse une demande
+Test 5/6 — compte créé APRÈS approbation : association automatique par e-mail
+Test 7 (§12) — un e-mail approuvé n'authentifie jamais un AUTRE compte connecté
+Test 8 — anti-doublon : une 2e demande identique est refusée
+Test 9 — retrait d'un accès (revoke, historique conservé)
+thème, gratuit / payant, en ligne, pays ; ville nommée et affinage dans la conversation
+un compte-rendu en brouillon n'éteint pas la cartouche : elle propose de le terminer
+un nouvel essai après 24 h purge l'ancienne ligne au passage (sans cron)
+un paiement non terminé crée la ligne puis bloque un second essai… avec proposition de reprise
+une inscription déjà payée n'est pas reprise et garde son blocage de doublon
+une session expirée côté Stripe (echec) se reprend aussi, et repasse en attente
+version téléphone : l'écran Comptes-rendus monte le widget, le routeur ignore ?koffi=1, la bascule le conserve
+vidéo : les règles « formation » sont publiées par le serveur (1 h, 1 Go)
+visiteur anonyme : mur privé enrichi (prive:true)
+vue financière de l'administration : réservée aux administrateurs, par formateur

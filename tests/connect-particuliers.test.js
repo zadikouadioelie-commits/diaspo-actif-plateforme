@@ -87,6 +87,7 @@ test.before(async () => {
   process.env.STRIPE_SECRET_KEY = 'sk_test_factice_connect';
   process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test_factice';
   process.env.FAUX_CONNECT_LOG = journalConnect;
+  process.env.CRON_SECRET = 'cron_test_factice';
   env = await H.demarrer('connect-particuliers');
   proprio = await nouvelleBoutique('Particulier');
   initId = proprio.initId;
@@ -257,7 +258,7 @@ test('11. cron immatriculations : le particulier sans structure est épargné, l
   const eligibles = [sansNumero.initId, avecNumero.initId, structure.initId];
   sql(`update initiatives set immat_verifiee_ligne=1 where id not in (${eligibles.join(',')})`);
 
-  const r = await call(null, 'GET', '/api/cron/immatriculations');
+  const r = await env.cron('/api/cron/immatriculations');
   assert.equal(r.status, 200, JSON.stringify(r.data));
 
   const rappels = (userId) => sql("select 1 from notifications where user_id=? and type='immat_rappel'", userId).length;
