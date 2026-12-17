@@ -17,6 +17,7 @@ const TYPE_PAYANT = 6; // « VIP » 25 € de la fiche de développement
 let env;
 test.before(async () => {
   process.env.NODE_OPTIONS = '--require ' + JSON.stringify(path.join(__dirname, '_faux-stripe-preload.js')).replace(/\\\\/g, '/');
+  process.env.CRON_SECRET = 'cron_test_factice';
   env = await H.demarrer('insc-reprise');
 });
 test.after(() => { if (env) env.stop(); });
@@ -136,7 +137,7 @@ test('reprise, expiration à 24 h, brouillon', async (t) => {
     /* Le brouillon d'abord : tout nouvel envoi purge déjà la fiche, la ligne à supprimer doit être vieillie en dernier. */
     const r2 = await creer(`cron-b-${rnd}@example.com`, { brouillon: true }); vieillir(r2.data.id, 26);
     const r1 = await creer(`cron-a-${rnd}@example.com`); vieillir(r1.data.id, 26);
-    const r = await appel('GET', '/api/cron/insc-non-abouties');
+    const r = await env.cron('/api/cron/insc-non-abouties');
     assert.equal(r.status, 200, JSON.stringify(r.data));
     assert.ok(r.data.supprimees >= 1, JSON.stringify(r.data));
     assert.equal(sql('select count(*) n from insc_inscriptions where id=?', r1.data.id)[0].n, 0);

@@ -5262,6 +5262,13 @@
             <div id="analytics-top-pages"><p style="color:var(--muted);font-size:13px;">Chargement…</p></div>
           </div>
         </div>
+
+        <!-- Abandons de création de compte (2026-12-14) : alimenté par assets/inscription-suivi.js -->
+        <div class="card" style="margin-top:16px;">
+          <h3 style="margin:0 0 4px;font-size:14px;">🚪 Abandons de création de compte</h3>
+          <p style="margin:0 0 14px;font-size:12.5px;color:var(--muted);">Une tentative est abandonnée quand le formulaire a été commencé, sans écran de succès, et inactif depuis plus de 30 minutes. Le « % du formulaire » est la part des champs obligatoires remplis au moment où la personne s'est arrêtée. Période = celle choisie ci-dessus.</p>
+          <div id="analytics-abandons"><p style="color:var(--muted);font-size:13px;">Chargement…</p></div>
+        </div>
       </section>
 
       <!-- SUPPORT TECHNIQUE -->
@@ -6824,6 +6831,36 @@ async function loadAnalytics() {
           <div style="font-size:12.5px;font-weight:700;flex-shrink:0;">${p.vues}</div>
         </div>`).join('')
       : '<p style="color:var(--muted);font-size:13px;">Aucune donnée pour la période.</p>';
+
+    // Abandons de création de compte, par type de compte
+    const ab = data.abandons;
+    const boxAb = document.getElementById('analytics-abandons');
+    if (boxAb && ab) {
+      const lignes = ab.par_type.filter(g => g.demarres > 0 || g.type !== 'aucun').map(g => {
+        const tr = g.tranches;
+        const detail = g.abandons
+          ? `0 % : ${tr['0']} · 1-24 % : ${tr['1-24']} · 25-49 % : ${tr['25-49']} · 50-74 % : ${tr['50-74']} · 75-99 % : ${tr['75-99']}`
+          : 'Aucun abandon sur la période.';
+        const phrase = g.abandons
+          ? `<strong>${g.abandons}</strong> abandon${g.abandons > 1 ? 's' : ''} à <strong>${g.pct_moyen_abandon} %</strong> du formulaire en moyenne`
+          : `<strong>0</strong> abandon`;
+        return `<div style="padding:10px 0;border-bottom:1px solid var(--border);">
+          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline;">
+            <div style="font-size:13.5px;font-weight:700;">${esc(g.label)}</div>
+            <div style="font-size:12.5px;color:var(--muted);">${g.demarres} commencé${g.demarres > 1 ? 's' : ''} · ${g.termines} terminé${g.termines > 1 ? 's' : ''} · taux d'abandon <strong style="color:var(--text);">${g.taux_abandon_pct} %</strong></div>
+          </div>
+          <div style="font-size:13px;margin-top:3px;">${phrase}</div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${detail}</div>
+        </div>`;
+      }).join('');
+      boxAb.innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:8px;">
+          <div style="text-align:center;"><div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;">Commencés</div><div style="font-size:24px;font-weight:800;">${ab.demarres}</div></div>
+          <div style="text-align:center;"><div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;">Terminés</div><div style="font-size:24px;font-weight:800;">${ab.termines}</div></div>
+          <div style="text-align:center;"><div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;">Abandons</div><div style="font-size:24px;font-weight:800;">${ab.abandons}</div></div>
+          <div style="text-align:center;"><div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;">Taux d'abandon</div><div style="font-size:24px;font-weight:800;">${ab.taux_abandon_pct} %</div></div>
+        </div>${lignes}`;
+    }
   } catch (e) {
     document.getElementById('analytics-trend').innerHTML = '<p style="color:red;font-size:13px;">Erreur de chargement.</p>';
   }

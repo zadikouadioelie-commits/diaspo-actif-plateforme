@@ -50,7 +50,8 @@ function monter(role) {
   const calls = { sheet: 0, toast: [], api: [] };
   const document = {
     getElementById: (id) => (id === 'home-pubrapide' ? null : null),
-    querySelector: (s) => (s === '#sheet .sb' ? sb : null),
+    /* « #pr-brouillons » : le bouton d'accès aux brouillons, ajouté au menu le 2026-12-14 (menu() lui pose un onclick). */
+    querySelector: (s) => (s === '#sheet .sb' ? sb : s === '#pr-brouillons' ? el() : null),
     head: { appendChild() {} },
     createElement: () => el(),
   };

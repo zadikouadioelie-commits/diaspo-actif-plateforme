@@ -63,7 +63,7 @@ function parseCookies(req) {
 }
 
 /* ---------- Token signé stateless (survit aux cold starts Vercel) ---------- */
-const AUTH_SECRET = process.env.AUTH_SECRET || "diaspo-actif-2026-secret";
+const AUTH_SECRET = require("./secrets").secretSigne("AUTH_SECRET", "diaspo-actif-2026-secret");
 const TOKEN_TTL = 7 * 24 * 3600; // secondes
 
 function signAuthToken(payload) {
