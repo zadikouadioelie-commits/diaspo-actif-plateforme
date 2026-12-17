@@ -2,13 +2,13 @@
 
 > Fichier **généré** par `node scripts/carte-des-modules.js` — ne pas le modifier à la main : modifiez `scripts/modules-config.js`, puis relancez la commande.
 
-Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `tests/`) : c'est ce qui permet au site de fonctionner. Cette carte range **chacun des 1042 fichiers** dans **un module de travail**. Pour obtenir un dossier trié par module (copie), lancer : `node scripts/carte-des-modules.js --export <dossier>`.
+Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `tests/`) : c'est ce qui permet au site de fonctionner. Cette carte range **chacun des 1058 fichiers** dans **un module de travail**. Pour obtenir un dossier trié par module (copie), lancer : `node scripts/carte-des-modules.js --export <dossier>`.
 
 ## Les modules
 
 | Module | Contenu | Fichiers |
 |---|---|---:|
-| [01-socle-technique — Socle technique : serveur, base de données, déploiement, outils](#01-socle-technique) | Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mails, sauvegarde, déploiement Vercel, scripts de migration, banc de test commun. | 62 |
+| [01-socle-technique — Socle technique : serveur, base de données, déploiement, outils](#01-socle-technique) | Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mails, sauvegarde, déploiement Vercel, scripts de migration, banc de test commun. | 74 |
 | [02-design-et-interface — Design, styles et composants communs](#02-design-et-interface) | Feuilles de style communes (thème Nuit dorée, adaptation écran), composants d'interface réutilisables, bannières, icônes, logos, animations. | 59 |
 | [03-comptes-connexion-securite — Comptes, connexion et sécurité](#03-comptes-connexion-securite) | Inscription, connexion, mot de passe, vérification d'e-mail, multi-appareils, comptes liés, comptes administrateur junior, accréditations, sécurité informatique, accès délégué. | 41 |
 | [04-profils-annuaire-reseau — Profils, annuaire et recherche](#04-profils-annuaire-reseau) | Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneur, structures et initiatives, immatriculation, score de confiance, QR de profil, contact externe. | 44 |
@@ -16,7 +16,7 @@ Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `te
 | [06-evenements-billetterie — Événements, billetterie et agenda](#06-evenements-billetterie) | Création et page des événements (dont événement flash), inscriptions, billets, scanner, billetterie, agenda, programmation d'alertes, tracker de séances, partage WhatsApp. | 55 |
 | [07-comptes-rendus — Comptes-rendus d'événements](#07-comptes-rendus) | Rédiger, publier, partager et relancer les comptes-rendus d'événements ; cartouche de rappel ; espace public des comptes-rendus. | 11 |
 | [08-boutiques-vitrines-commerce — Boutiques, vitrines et commerce](#08-boutiques-vitrines-commerce) | Boutiques des comptes (types, rubriques, événements, finance, impact, portfolio, vidéo), exemples de boutiques, panier multi-vendeurs, devis, livraison, retours, commissions, avis. | 147 |
-| [09-paiements-adhesions-cagnottes — Paiements, adhésions, cotisations et cagnottes](#09-paiements-adhesions-cagnottes) | Stripe, PayPal, Mobile Money, remboursements, centre financier, adhésions et cotisations, gestion des adhérents et cartes de membre, cagnottes, bouton Soutenir, litiges. | 41 |
+| [09-paiements-adhesions-cagnottes — Paiements, adhésions, cotisations et cagnottes](#09-paiements-adhesions-cagnottes) | Stripe, PayPal, Mobile Money, remboursements, centre financier, adhésions et cotisations, gestion des adhérents et cartes de membre, cagnottes, bouton Soutenir, litiges. | 43 |
 | [10-premium-abonnements — Premium et abonnements](#10-premium-abonnements) | Offre Premium (avantages, découverte, cycle de vie, renonciation), abonnement des comptes, parrainage, réductions de comptes liés, abonnements Réseau Pro. | 20 |
 | [11-formations — Formations en ligne](#11-formations) | Catalogue, studio de création, parcours, quiz, certificats PDF, documents, paiements des formations, relances, formations en boutique, FORMATION DIASPORA. | 70 |
 | [12-business-plan — Business Plan](#12-business-plan) | Éditeur de Business Plan (canvas, prévisionnel, SWOT, marché, dossier complet, Excel), exemples, évaluation de projets. | 45 |
@@ -30,7 +30,7 @@ Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `te
 | [20-administration — Administration et tableaux de bord](#20-administration) | Tableaux de bord de chaque type de compte (utilisateur, initiative, collectivité, partenaire, administrateur…), panneaux d'administration, modération, statistiques, menus. | 24 |
 | [21-medias-films-tutoriels — Médias, films, musiques et tutoriels](#21-medias-films-tutoriels) | Bibliothèque de génériques, animations, musiques et sons ; films « Comment ça marche » et leurs voix ; scénarios de motion ; centre des tutoriels et vidéos tutoriels. | 90 |
 | [22-legal-conformite — Documents légaux et conformité](#22-legal-conformite) | CGU, CGV, mentions légales, politique de confidentialité et de cookies, charte, conformité interne, bandeau de cookies, pied de page légal. | 13 |
-| [23-documentation — Documentation](#23-documentation) | Notes de conception et cahiers des charges. | 2 |
+| [23-documentation — Documentation](#23-documentation) | Notes de conception et cahiers des charges. | 4 |
 | [24-outils-de-conception-claude — Outils de conception (Claude Code, Impeccable)](#24-outils-de-conception-claude) | Compétences et réglages de l'assistant de développement (Claude Code) et du contrôle de design (Impeccable). Ne fait pas partie du site. | 1 |
 
 <a id="01-socle-technique"></a>
@@ -38,7 +38,7 @@ Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `te
 
 Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mails, sauvegarde, déploiement Vercel, scripts de migration, banc de test commun.
 
-62 fichiers.
+74 fichiers.
 
 <details><summary><b>Pages (ce que voit la personne)</b> — 1</summary>
 
@@ -46,7 +46,7 @@ Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mai
 
 </details>
 
-<details><summary><b>Serveur : routes et logique (server/, api/)</b> — 30</summary>
+<details><summary><b>Serveur : routes et logique (server/, api/)</b> — 32</summary>
 
 - `api/index.js`
 - `server/README.md`
@@ -56,6 +56,7 @@ Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mai
 - `server/db-pg.js`
 - `server/db.js`
 - `server/depot-detourne.js`
+- `server/environnement.js`
 - `server/fix-bigint.js`
 - `server/fix-db-await.js`
 - `server/fix-neon.js`
@@ -71,6 +72,7 @@ Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mai
 - `server/pg-init.js`
 - `server/push.js`
 - `server/qr-code.js`
+- `server/secrets.js`
 - `server/seed-comptes.js`
 - `server/seed.js`
 - `server/test-conv.js`
@@ -81,7 +83,7 @@ Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mai
 
 </details>
 
-<details><summary><b>Tests automatiques</b> — 13</summary>
+<details><summary><b>Tests automatiques</b> — 15</summary>
 
 - `tests/ECHECS-CONNUS.txt`
 - `tests/_documents-fabrique.js`
@@ -94,19 +96,24 @@ Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mai
 - `tests/crons-etanches.test.js`
 - `tests/db-fresh-boot.test.js`
 - `tests/depot-detourne.test.js`
+- `tests/environnement-neutralisations.test.js`
+- `tests/secrets-sans-repli.test.js`
 - `tests/xls-lecteur.test.js`
 - `tests/xlsx-lecteur.test.js`
 
 </details>
 
-<details><summary><b>Configuration et outils</b> — 18</summary>
+<details><summary><b>Configuration et outils</b> — 26</summary>
 
+- `.dockerignore`
 - `.env.example`
 - `.gitattributes`
 - `.github/workflows/claude-code-review.yml`
 - `.github/workflows/claude.yml`
 - `.github/workflows/tests.yml`
 - `.gitignore`
+- `docker-compose.yml`
+- `docker/Dockerfile`
 - `package-lock.json`
 - `package.json`
 - `robots.txt`
@@ -115,8 +122,13 @@ Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mai
 - `scripts/generer-miniatures.js`
 - `scripts/inject-design.js`
 - `scripts/modules-config.js`
+- `scripts/reprise-sauvegarde-exemple.js`
+- `scripts/reprise.sh`
+- `scripts/restaurer-sauvegarde-json.js`
 - `scripts/sauvegarde-verifiee.sh`
 - `scripts/verifier-regressions.js`
+- `scripts/vps/crontab-depuis-vercel.js`
+- `scripts/vps/diaspoactif.service`
 - `start-local.ps1`
 - `vercel.json`
 
@@ -711,7 +723,7 @@ Boutiques des comptes (types, rubriques, événements, finance, impact, portfoli
 
 Stripe, PayPal, Mobile Money, remboursements, centre financier, adhésions et cotisations, gestion des adhérents et cartes de membre, cagnottes, bouton Soutenir, litiges.
 
-41 fichiers.
+43 fichiers.
 
 <details><summary><b>Pages (ce que voit la personne)</b> — 9</summary>
 
@@ -746,7 +758,7 @@ Stripe, PayPal, Mobile Money, remboursements, centre financier, adhésions et co
 
 </details>
 
-<details><summary><b>Serveur : routes et logique (server/, api/)</b> — 12</summary>
+<details><summary><b>Serveur : routes et logique (server/, api/)</b> — 13</summary>
 
 - `server/cagnotte-invitations.js`
 - `server/ledger-historique.js`
@@ -760,10 +772,11 @@ Stripe, PayPal, Mobile Money, remboursements, centre financier, adhésions et co
 - `server/paypal-client.js`
 - `server/paypal-partner.js`
 - `server/stripe-client.js`
+- `server/stripe-compte-bancaire.js`
 
 </details>
 
-<details><summary><b>Tests automatiques</b> — 6</summary>
+<details><summary><b>Tests automatiques</b> — 7</summary>
 
 - `tests/_faux-stripe-preload.js`
 - `tests/cagnotte-acces.test.js`
@@ -771,6 +784,7 @@ Stripe, PayPal, Mobile Money, remboursements, centre financier, adhésions et co
 - `tests/fiche-liaison-fin-assistant.test.js`
 - `tests/ledger-historique.test.js`
 - `tests/paiement-direct.test.js`
+- `tests/stripe-compte-bancaire.test.js`
 
 </details>
 
@@ -1651,12 +1665,14 @@ CGU, CGV, mentions légales, politique de confidentialité et de cookies, charte
 
 Notes de conception et cahiers des charges.
 
-2 fichiers.
+4 fichiers.
 
-<details><summary><b>Documentation</b> — 2</summary>
+<details><summary><b>Documentation</b> — 4</summary>
 
 - `CLAUDE.md`
 - `docs/CARTE-DES-MODULES.md`
+- `docs/MIGRATION-VPS.md`
+- `docs/REPRISE.md`
 
 </details>
 

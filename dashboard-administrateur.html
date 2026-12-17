@@ -118,6 +118,7 @@
       <a href="#cartographie-competences" data-section="cartographie-competences">🧭 Cartographie des compétences</a>
       <a href="#obs-recensement" data-section="obs-recensement">📋 Observatoire Recensement</a>
       <a href="#finances" data-section="finances">💰 Finances</a>
+      <a href="#comptes-reception" data-section="comptes-reception">🏦 Comptes de réception (RIB)</a>
       <a href="#ventes" data-section="ventes">🛒 Ventes & Transactions</a>
 
       <span class="sb-group-lbl">🟥 Communication</span>
@@ -1630,6 +1631,36 @@
       </section>
 
       <!-- VENTES & TRANSACTIONS -->
+      <section id="section-comptes-reception" style="display:none;">
+        <h2 style="margin:0;">🏦 Comptes de réception (RIB)</h2>
+        <p style="margin:4px 0 14px;color:var(--muted);font-size:13px;">Où en est le compte bancaire de chaque initiative. Le RIB est saisi et vérifié chez Stripe : aucune coordonnée bancaire n'est jamais affichée ni stockée ici.</p>
+        <div id="cr-compteurs" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px;"></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+          <select id="cr-etat" onchange="crPage=1;loadComptesReception()" style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;">
+            <option value="">Tous les états</option>
+            <option value="valide">RIB validé, virements actifs</option>
+            <option value="verification">En vérification chez Stripe</option>
+            <option value="inacheve">Formulaire Stripe inachevé</option>
+            <option value="non_cree">Compte non créé</option>
+          </select>
+          <input id="cr-q" type="search" placeholder="Rechercher une initiative ou un titulaire…" oninput="clearTimeout(window._crT);window._crT=setTimeout(function(){crPage=1;loadComptesReception();},300)" style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;min-width:260px;">
+          <span id="cr-resume" style="font-size:12.5px;color:var(--muted);"></span>
+        </div>
+        <div class="card" style="overflow-x:auto;">
+          <table style="width:100%;border-collapse:collapse;font-size:13px;">
+            <thead><tr style="text-align:left;color:var(--muted);font-size:11.5px;text-transform:uppercase;">
+              <th style="padding:8px;">Initiative</th><th style="padding:8px;">Titulaire</th><th style="padding:8px;">Type</th><th style="padding:8px;">État du RIB</th><th style="padding:8px;">Dernière mise à jour</th>
+            </tr></thead>
+            <tbody id="cr-corps"><tr><td colspan="5" style="padding:16px;color:var(--muted);">Chargement…</td></tr></tbody>
+          </table>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:12px;">
+          <button class="btn btn-outline" id="cr-prec" onclick="crPage=Math.max(1,crPage-1);loadComptesReception()">← Précédent</button>
+          <span id="cr-page" style="font-size:12.5px;color:var(--muted);"></span>
+          <button class="btn btn-outline" id="cr-suiv" onclick="crPage++;loadComptesReception()">Suivant →</button>
+        </div>
+      </section>
+
       <section id="section-ventes" style="display:none;">
         <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
           <div><h2 style="margin:0;">🛒 Ventes & Transactions</h2>
@@ -10060,6 +10091,7 @@ async function submitAccordDirect(){
     'cartographie-competences': apresChargement('loadCartoCompetences'),
     'obs-recensement': () => loadObsRecensement(),
     finances:    () => loadFinances(),
+    'comptes-reception': () => loadComptesReception(),
     ventes:      () => loadTransactions(),
     packages:    () => loadPackages(),
     'deals-admin':       () => loadAdminDeals(),
@@ -11965,6 +11997,44 @@ async function submitAccordDirect(){
   }
   window.finFiltrer = finFiltrer; window.finToggleDevise = finToggleDevise;
   window.finQueryString = finQueryString; window.finDefinirObjectif = finDefinirObjectif;
+
+  /* Comptes de réception (2026-12-17) : état du RIB de chaque initiative, d'après les statuts Stripe — jamais d'IBAN. */
+  let crPage = 1;
+  const CR_COULEURS = {
+    valide: ['#d1fae5', '#065f46'], verification: ['#dbeafe', '#1e40af'],
+    inacheve: ['#fef3c7', '#92400e'], non_cree: ['#e5e7eb', '#374151']
+  };
+  async function loadComptesReception() {
+    const etat = document.getElementById('cr-etat').value;
+    const q = document.getElementById('cr-q').value.trim();
+    const qs = new URLSearchParams({ page: String(crPage) });
+    if (etat) qs.set('etat', etat);
+    if (q) qs.set('q', q);
+    const r = await api('GET', '/admin/comptes-reception?' + qs.toString()).catch(() => null);
+    const corps = document.getElementById('cr-corps');
+    if (!r) { corps.innerHTML = '<tr><td colspan="5" style="padding:16px;color:#991b1b;">Chargement impossible. Réessayez.</td></tr>'; return; }
+    const e = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const cartes = [
+      ['valide', 'RIB validé, virements actifs'], ['verification', 'En vérification chez Stripe'],
+      ['inacheve', 'Formulaire Stripe inachevé'], ['non_cree', 'Compte non créé']
+    ];
+    document.getElementById('cr-compteurs').innerHTML = cartes.map(([code, lib]) =>
+      '<div class="card stat-card" style="cursor:pointer;" onclick="document.getElementById(\'cr-etat\').value=\'' + code + '\';crPage=1;loadComptesReception()">' +
+      '<div style="font-size:22px;font-weight:800;color:' + CR_COULEURS[code][1] + ';">' + (r.compteurs[code] || 0) + '</div><div class="stat-label">' + lib + '</div></div>').join('');
+    document.getElementById('cr-resume').textContent = r.total + ' initiative(s) avec un titulaire';
+    corps.innerHTML = r.initiatives.length ? r.initiatives.map((l) => {
+      const c = CR_COULEURS[l.etat] || CR_COULEURS.non_cree;
+      const maj = l.derniere_maj ? new Date(String(l.derniere_maj).replace(' ', 'T') + (String(l.derniere_maj).includes('Z') ? '' : 'Z')).toLocaleDateString('fr-FR') : '—';
+      return '<tr style="border-top:1px solid var(--border);"><td style="padding:8px;font-weight:700;">' + e(l.initiative_nom) + '</td>' +
+        '<td style="padding:8px;">' + e(l.proprietaire_nom || '—') + '</td><td style="padding:8px;">' + e(l.type || '—') + '</td>' +
+        '<td style="padding:8px;"><span style="background:' + c[0] + ';color:' + c[1] + ';font-size:11.5px;font-weight:800;padding:2px 9px;border-radius:99px;">' + e(l.etat_libelle) + '</span></td>' +
+        '<td style="padding:8px;color:var(--muted);">' + maj + '</td></tr>';
+    }).join('') : '<tr><td colspan="5" style="padding:16px;color:var(--muted);">Aucune initiative pour ce filtre.</td></tr>';
+    const pages = Math.max(1, Math.ceil((r.nb_affichees || 0) / r.limite));
+    document.getElementById('cr-page').textContent = 'Page ' + r.page + ' / ' + pages;
+    document.getElementById('cr-prec').disabled = r.page <= 1;
+    document.getElementById('cr-suiv').disabled = r.page >= pages;
+  }
 
   async function loadFinances() {
     finInitFiltres();

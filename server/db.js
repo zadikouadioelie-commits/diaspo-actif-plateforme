@@ -8887,6 +8887,19 @@ db.exec(`
     FOREIGN KEY(initiative_id) REFERENCES initiatives(id)
   );
 
+  -- Journal des demandes de modification du compte bancaire (2026-12-17) : qui a ouvert l'espace Stripe
+  -- pour changer son RIB, quand, depuis quelle adresse. Aucune coordonnée bancaire ici, jamais : seulement
+  -- la trace de la demande (changer de RIB est le geste classique d'un détournement de fonds).
+  CREATE TABLE IF NOT EXISTS connect_rib_journal (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    initiative_id INTEGER NOT NULL,
+    user_id INTEGER,
+    action TEXT NOT NULL,
+    ip TEXT,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_connect_rib_journal_init ON connect_rib_journal(initiative_id, created_at);
+
   -- Comptes vendeurs PayPal (Partner Referrals), même rôle que stripe_connect_accounts ci-dessus
   -- (2026-11-02) : scaffolding posé en attendant l'agrément Partenaire PayPal de Diaspo'Actif —
   -- voir server/paypal-partner.js, inerte tant que PAYPAL_PARTNER_ID n'est pas configuré.

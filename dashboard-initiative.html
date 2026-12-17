@@ -8274,16 +8274,80 @@ async function renderPaiementMarketplace(){
             <div style="font-size:12px;color:#166534;">Votre boutique peut recevoir de vrais paiements et virements.</div>
           </div>
         </div>
-        ${r.organisation_verifiee ? `<p style="font-size:12px;color:var(--muted);margin:0;">🏢 Organisation testée avec Stripe le ${new Date(r.organisation_verifiee_le).toLocaleDateString('fr-FR')}, valable jusqu'au ${new Date(r.organisation_expire_le).toLocaleDateString('fr-FR')}.</p>` : ''}`;
+        ${r.organisation_verifiee ? `<p style="font-size:12px;color:var(--muted);margin:0 0 10px;">🏢 Organisation testée avec Stripe le ${new Date(r.organisation_verifiee_le).toLocaleDateString('fr-FR')}, valable jusqu'au ${new Date(r.organisation_expire_le).toLocaleDateString('fr-FR')}.</p>` : ''}
+        <div id="connect-rib-zone" style="border-top:1px solid var(--border);padding-top:12px;font-size:13px;"></div>`;
+      chargerRibInitiative(initId);
     } else {
       body.innerHTML = `
         <p style="font-size:13px;color:var(--muted);margin:0 0 12px;">Configuration en cours — Stripe vérifie encore ${r.business_type === 'individual' ? 'votre pièce d\'identité' : 'vos informations d\'entreprise'}.
         ${r.details_submitted ? ' Documents envoyés, vérification en cours.' : ' Merci de compléter les informations manquantes.'}</p>
         <button class="btn btn-orange" id="connect-start-btn" onclick="startConnectOnboarding()">${r.details_submitted ? '↺ Vérifier / actualiser' : '📝 Compléter la configuration'}</button>
-        <p id="connect-err" style="color:#dc2626;font-size:12px;margin:8px 0 0;display:none;"></p>`;
+        <p id="connect-err" style="color:#dc2626;font-size:12px;margin:8px 0 0;display:none;"></p>
+        <div id="connect-rib-zone" style="border-top:1px solid var(--border);margin-top:14px;padding-top:12px;font-size:13px;"></div>`;
+      chargerRibInitiative(initId);
     }
   } catch(e){
     body.innerHTML = `<p style="color:#dc2626;font-size:13px;">Erreur : ${e.message||'chargement impossible'}</p>`;
+  }
+}
+
+/* ── Compte bancaire (RIB) — état lu chez Stripe + modification (2026-12-17) ──
+   Même contenu que centre-financier.html (deux surfaces indépendantes). Le RIB n'est jamais saisi ni
+   conservé ici : « Modifier » ouvre l'espace sécurisé de Stripe, après confirmation du mot de passe. */
+const RIB_COULEURS = { valide: ['#d1fae5', '#065f46'], verification: ['#dbeafe', '#1e40af'], inacheve: ['#fef3c7', '#92400e'], non_cree: ['#e5e7eb', '#374151'] };
+function ribEsc(t){ return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+async function chargerRibInitiative(initId){
+  const zone = document.getElementById('connect-rib-zone');
+  if(!zone) return;
+  zone.innerHTML = '<span style="color:var(--muted);">Lecture du compte bancaire chez Stripe…</span>';
+  try{
+    const r = await api('GET', `/initiatives/${initId}/connect/compte-bancaire`);
+    const c = r.compte, e = r.rib || {};
+    const col = RIB_COULEURS[e.code] || RIB_COULEURS.non_cree;
+    const etat = `<div style="margin-bottom:6px;">Compte bancaire (RIB) : <span style="background:${col[0]};color:${col[1]};font-size:12px;font-weight:800;padding:2px 9px;border-radius:99px;">${ribEsc(e.libelle)}</span></div>
+      <div style="color:var(--muted);font-size:12px;margin-bottom:6px;">${ribEsc(e.detail)}</div>`;
+    let ligne;
+    if(c && c.rib_present) ligne = `🏦 <strong>${ribEsc(c.banque || 'Compte bancaire')}</strong> · •••• ${ribEsc(c.quatre_derniers || '????')}${c.pays ? ' · ' + ribEsc(c.pays) : ''}${c.devise ? ' · ' + ribEsc(c.devise) : ''}`;
+    else if(c) ligne = '🏦 Aucun compte bancaire n\'est encore enregistré chez Stripe.';
+    else ligne = '🏦 Le détail du compte bancaire n\'est pas disponible pour le moment.';
+    const attente = c && c.pieces_demandees > 0 ? `<div style="margin-top:6px;color:#92400e;">⏳ Stripe attend encore ${c.pieces_demandees} information(s) : utilisez « Compléter la configuration ».</div>` : '';
+    const blocage = r.blocage ? `<div style="margin-top:6px;color:#991b1b;">⚠️ ${ribEsc(r.blocage)}</div>` : '';
+    const bouton = r.modifiable
+      ? `<button type="button" class="btn btn-outline" style="margin-top:10px;" onclick="ouvrirModifRib()">✏️ Modifier mon compte bancaire</button>`
+      : `<div style="margin-top:8px;color:var(--muted);">Terminez d'abord le formulaire Stripe : vous pourrez ensuite modifier votre compte bancaire ici.</div>`;
+    zone.innerHTML = etat + `<div>${ligne}</div>` + attente + blocage + bouton + `<div id="connect-rib-form"></div>
+      <p style="font-size:11.5px;color:var(--muted);margin:10px 0 0;">Votre RIB est saisi et conservé uniquement par Stripe : Diaspo'Actif ne le voit jamais.</p>`;
+  } catch(err){
+    zone.innerHTML = '<span style="color:#991b1b;">Impossible de lire l\'état du compte bancaire pour le moment.</span>';
+  }
+}
+function ouvrirModifRib(){
+  const f = document.getElementById('connect-rib-form');
+  if(!f) return;
+  f.innerHTML = `<div style="margin-top:10px;padding:12px;border:1px solid var(--border);border-radius:10px;">
+    <p style="margin:0 0 8px;font-size:12.5px;">Pour votre sécurité, confirmez votre mot de passe. Vous serez ensuite redirigé vers l'espace sécurisé de Stripe, et un e-mail d'alerte vous sera envoyé.</p>
+    <input type="password" id="connect-rib-mdp" autocomplete="current-password" placeholder="Votre mot de passe" style="padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-family:inherit;width:240px;max-width:100%;">
+    <button type="button" class="btn btn-orange" id="connect-rib-go" onclick="modifierRibInitiative()">Ouvrir mon espace Stripe</button>
+    <button type="button" class="btn btn-outline" onclick="document.getElementById('connect-rib-form').innerHTML=''">Annuler</button>
+    <p id="connect-rib-err" style="color:#dc2626;font-size:12px;margin:8px 0 0;display:none;"></p>
+  </div>`;
+  const champ = document.getElementById('connect-rib-mdp');
+  if(champ){ champ.focus(); champ.addEventListener('keydown', (ev) => { if(ev.key === 'Enter') modifierRibInitiative(); }); }
+}
+async function modifierRibInitiative(){
+  const initId = window.__vitrineInitId;
+  const champ = document.getElementById('connect-rib-mdp');
+  const btn = document.getElementById('connect-rib-go');
+  const err = document.getElementById('connect-rib-err');
+  if(!champ || !champ.value){ if(err){ err.textContent = 'Saisissez votre mot de passe.'; err.style.display = 'block'; } return; }
+  if(btn) btn.disabled = true;
+  try{
+    const r = await api('POST', `/initiatives/${initId}/connect/modifier-compte-bancaire`, { mot_de_passe: champ.value });
+    champ.value = '';
+    if(r.url) window.location.href = r.url;
+  } catch(e){
+    if(err){ err.textContent = e.message || 'Impossible d\'ouvrir l\'espace Stripe.'; err.style.display = 'block'; }
+    if(btn) btn.disabled = false;
   }
 }
 

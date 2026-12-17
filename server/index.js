@@ -23580,6 +23580,119 @@ route("GET", "/api/initiatives/:id/connect/status", async (req, res, params) => 
     organisation_verifiee: !!init.organisation_verifiee,
     organisation_verifiee_le: init.organisation_verifiee_le || null,
     organisation_expire_le: init.organisation_expire_le || null,
+    rib: require("./stripe-compte-bancaire").etatRib(account),
+  });
+});
+
+/* ── État du RIB et modification du compte bancaire (2026-12-17) ──────────────────────────────
+   Les comptes de réception sont des comptes Stripe « Express » : le RIB est saisi, vérifié et
+   modifié CHEZ STRIPE, jamais chez nous. Ces routes ne font que (1) dire où en est le RIB, (2) ouvrir
+   au propriétaire son espace Stripe sécurisé pour qu'il change lui-même son compte bancaire. */
+
+/* GET /api/initiatives/:id/connect/compte-bancaire — owner only : état + résumé lu en direct chez Stripe
+   (banque, 4 derniers chiffres). Rien n'est enregistré chez nous ; si Stripe ne répond pas, l'état seul est renvoyé. */
+route("GET", "/api/initiatives/:id/connect/compte-bancaire", async (req, res, params) => {
+  const user = await getCurrentUser(req);
+  if (!user) return sendJSON(res, 401, { error: "Connexion requise." });
+  const init = await db.prepare("SELECT id, owner_user_id FROM initiatives WHERE id=?").get(params.id);
+  if (!init) return sendJSON(res, 404, { error: "Initiative introuvable." });
+  if (Number(init.owner_user_id) !== Number(user.id)) return sendJSON(res, 403, { error: "Réservé au propriétaire de cette initiative." });
+
+  const CB = require("./stripe-compte-bancaire");
+  const account = await db.prepare("SELECT * FROM stripe_connect_accounts WHERE initiative_id=?").get(init.id);
+  const reponse = { rib: CB.etatRib(account), compte: null, blocage: null, modifiable: !!(account && Number(account.details_submitted) === 1) };
+  if (account) {
+    try {
+      const { stripe } = require("./stripe-client");
+      if (stripe) {
+        const resume = CB.resumeCompteBancaire(await stripe.accounts.retrieve(account.stripe_account_id));
+        reponse.compte = resume;
+        reponse.blocage = resume ? CB.libelleBlocage(resume.raison_blocage) : null;
+      }
+    } catch (e) { logError(e, "connect-compte-bancaire-lecture", req); }
+  }
+  sendJSON(res, 200, reponse);
+});
+
+/* POST /api/initiatives/:id/connect/modifier-compte-bancaire — owner only. Ouvre l'espace Stripe où le
+   propriétaire change lui-même son compte bancaire. Garde-fous : mot de passe redemandé, 3 essais par
+   15 minutes, trace dans connect_rib_journal, e-mail d'alerte au titulaire. */
+route("POST", "/api/initiatives/:id/connect/modifier-compte-bancaire", async (req, res, params, body) => {
+  const user = await getCurrentUser(req);
+  if (!user) return sendJSON(res, 401, { error: "Connexion requise." });
+  const init = await db.prepare("SELECT id, nom, owner_user_id FROM initiatives WHERE id=?").get(params.id);
+  if (!init) return sendJSON(res, 404, { error: "Initiative introuvable." });
+  if (Number(init.owner_user_id) !== Number(user.id)) return sendJSON(res, 403, { error: "Réservé au propriétaire de cette initiative." });
+
+  const lim = SEC.rateLimit(`rib-modif:${user.id}`, 3, 15 * 60 * 1000);
+  if (!lim.allowed) return sendJSON(res, 429, { error: `Trop de tentatives. Réessayez dans ${lim.retryAfter}s.` });
+
+  const row = await db.prepare("SELECT email, prenom, nom, password_hash, password_salt FROM users WHERE id=?").get(user.id);
+  if (!row) return sendJSON(res, 404, { error: "Compte introuvable." });
+  if (!body || !body.mot_de_passe || !verifyPassword(String(body.mot_de_passe), row.password_salt, row.password_hash)) {
+    SEC.logSecurity("rib_modif_mdp_incorrect", { uid: Number(user.id), initiative_id: Number(init.id) });
+    return sendJSON(res, 403, { error: "Mot de passe incorrect." });
+  }
+
+  const account = await db.prepare("SELECT * FROM stripe_connect_accounts WHERE initiative_id=?").get(init.id);
+  if (!account) return sendJSON(res, 409, { error: "Aucun compte de réception n'est encore ouvert : activez d'abord les paiements." });
+  if (Number(account.details_submitted) !== 1) {
+    return sendJSON(res, 409, { error: "Le formulaire Stripe n'est pas terminé : complétez-le d'abord (bouton « Gérer / Compléter »), vous pourrez ensuite modifier votre compte bancaire." });
+  }
+
+  const { stripe } = require("./stripe-client");
+  if (!stripe) return sendJSON(res, 503, { error: "Paiements momentanément indisponibles." });
+  try {
+    const lien = await stripe.accounts.createLoginLink(account.stripe_account_id);
+    await db.prepare("INSERT INTO connect_rib_journal (initiative_id, user_id, action, ip) VALUES (?,?,?,?)")
+      .run(init.id, user.id, "ouverture_espace_stripe", SEC.clientIp(req));
+    SEC.logSecurity("rib_modif_ouverte", { uid: Number(user.id), initiative_id: Number(init.id) });
+    try {
+      const { emailChangementCompteBancaire } = require("./mailer");
+      if (row.email) await emailChangementCompteBancaire({ email: row.email, prenom: row.prenom || row.nom, initiative: init.nom, quand: new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris" }) });
+    } catch (e) { logError(e, "connect-rib-email", req); }
+    sendJSON(res, 200, { url: lien.url });
+  } catch (e) {
+    sendJSON(res, 500, SEC.safeError(e, "connect-modifier-compte-bancaire"));
+  }
+});
+
+/* GET /api/admin/comptes-reception — administrateur : où en est le RIB de chaque initiative.
+   Filtres : ?etat=non_cree|inacheve|verification|valide, ?q=nom, ?page=. Aucune coordonnée bancaire. */
+route("GET", "/api/admin/comptes-reception", async (req, res, params, body, query) => {
+  const user = await getCurrentUser(req);
+  if (!user || user.role !== "administrateur") return sendJSON(res, 403, { error: "Réservé." });
+  const CB = require("./stripe-compte-bancaire");
+
+  const etat = CB.ETATS_RIB[String(query?.etat || "")] ? String(query.etat) : null;
+  const q = String(query?.q || "").trim().slice(0, 80).toLowerCase();
+  const page = Math.max(1, parseInt(query?.page) || 1);
+  const limite = 50;
+
+  const base = `FROM initiatives i LEFT JOIN stripe_connect_accounts a ON a.initiative_id=i.id LEFT JOIN users u ON u.id=i.owner_user_id WHERE i.owner_user_id IS NOT NULL`;
+  const filtreNom = q ? ` AND (LOWER(i.nom) LIKE ? OR LOWER(u.nom) LIKE ?)` : "";
+  const argsNom = q ? [`%${q}%`, `%${q}%`] : [];
+
+  const lignesCompteurs = await db.prepare(`SELECT ${CB.SQL_ETAT_RIB} AS etat, COUNT(*) AS n ${base}${filtreNom} GROUP BY ${CB.SQL_ETAT_RIB}`).all(...argsNom);
+  const compteurs = { non_cree: 0, inacheve: 0, verification: 0, valide: 0 };
+  for (const l of lignesCompteurs) if (l.etat in compteurs) compteurs[l.etat] = Number(l.n) || 0;
+  const total = Object.values(compteurs).reduce((a, b) => a + b, 0);
+
+  const filtreEtat = etat ? ` AND ${CB.SQL_ETAT_RIB} = ?` : "";
+  const argsListe = [...argsNom, ...(etat ? [etat] : [])];
+  const lignes = await db.prepare(`SELECT i.id AS initiative_id, i.nom AS initiative_nom, u.nom AS proprietaire_nom, ${CB.SQL_ETAT_RIB} AS etat,
+      a.statut AS statut_compte, a.business_type, a.updated_at AS maj
+    ${base}${filtreNom}${filtreEtat} ORDER BY i.nom ASC LIMIT ? OFFSET ?`).all(...argsListe, limite, (page - 1) * limite);
+
+  sendJSON(res, 200, {
+    total, compteurs, page, limite,
+    nb_affichees: etat ? compteurs[etat] : total,
+    initiatives: lignes.map((l) => ({
+      initiative_id: l.initiative_id, initiative_nom: l.initiative_nom, proprietaire_nom: l.proprietaire_nom || null,
+      etat: l.etat, etat_libelle: CB.ETATS_RIB[l.etat] ? CB.ETATS_RIB[l.etat].libelle : l.etat,
+      type: l.etat === "non_cree" ? null : (l.business_type === "individual" ? "particulier" : "structure"),
+      derniere_maj: l.maj || null,
+    })),
   });
 });
 
@@ -41145,7 +41258,7 @@ ${jsonLd}
       let connect = null, paypalConnect = null, paysRecommandation = null;
       if (initiative) {
         const acc = await db.prepare(`SELECT statut, charges_enabled, payouts_enabled, details_submitted FROM stripe_connect_accounts WHERE initiative_id=?`).get(initiative.id);
-        connect = { initiative_id: initiative.id, initiative_nom: initiative.nom, connecte: !!acc, statut: acc?.statut || 'non_demarre', payouts_enabled: !!acc?.payouts_enabled };
+        connect = { initiative_id: initiative.id, initiative_nom: initiative.nom, connecte: !!acc, statut: acc?.statut || 'non_demarre', payouts_enabled: !!acc?.payouts_enabled, details_submitted: !!acc?.details_submitted, rib: require('./stripe-compte-bancaire').etatRib(acc) };
 
         const accPaypal = await db.prepare(`SELECT statut, merchant_id_paypal, payments_receivable FROM paypal_connect_accounts WHERE initiative_id=?`).get(initiative.id);
         const PaypalPartner = require("./paypal-partner");

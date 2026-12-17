@@ -1312,3 +1312,39 @@ function emailRemerciementSondage({ email, prenom, titre, lienInscription }) {
 }
 module.exports.emailInvitationSondage = emailInvitationSondage;
 module.exports.emailRemerciementSondage = emailRemerciementSondage;
+
+/* Alerte après l'ouverture de l'espace Stripe pour modifier le compte bancaire (2026-12-17). Changer de RIB est le geste
+   classique d'un détournement : le propriétaire est prévenu à chaque demande, à l'adresse du compte. */
+function emailChangementCompteBancaire({ email, prenom, initiative, quand }) {
+  const esc = (t) => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return sendEmail({
+    to: email,
+    subject: "Modification de votre compte bancaire demandée — Diaspo'Actif",
+    html: `
+<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#F0F4FF;font-family:Inter,Arial,sans-serif;">
+  <div style="max-width:560px;margin:40px auto;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 8px 32px rgba(37,99,235,.1);">
+    <div style="background:linear-gradient(135deg,#0D1B2A,#1B3A6B);padding:32px;text-align:center;">
+      <div style="font-size:28px;font-weight:900;color:#fff;letter-spacing:-.02em;">DIASPO'ACTIF</div>
+    </div>
+    <div style="padding:36px 32px;">
+      <h1 style="margin:0 0 12px;font-size:22px;font-weight:900;color:#0D1B2A;">${prenom ? `Bonjour ${esc(prenom)},` : 'Bonjour,'}<br>modification de votre compte bancaire</h1>
+      <p style="color:#475569;line-height:1.7;margin:0 0 16px;">
+        Le ${esc(quand)}, l'accès à la modification du compte bancaire de <strong>${esc(initiative)}</strong> (compte de réception des paiements) a été ouvert depuis votre compte Diaspo'Actif.
+      </p>
+      <p style="color:#475569;line-height:1.7;margin:0 0 16px;">C'est bien vous ? Il n'y a rien à faire. Diaspo'Actif ne voit et ne conserve jamais votre RIB : il est saisi directement chez Stripe.</p>
+      <p style="color:#B91C1C;line-height:1.7;margin:0;font-weight:700;">
+        Ce n'est pas vous ? Changez immédiatement votre mot de passe depuis « Paramètres du compte », puis écrivez-nous sans attendre à contact@diaspoactif.com.
+      </p>
+    </div>
+    <div style="background:#F8FAFF;padding:16px 32px;text-align:center;border-top:1px solid #E8EFFE;">
+      <p style="margin:0;font-size:11px;color:#94A3B8;">Diaspo'Actif · contact@diaspoactif.com</p>
+    </div>
+  </div>
+</body>
+</html>`
+  });
+}
+module.exports.emailChangementCompteBancaire = emailChangementCompteBancaire;
