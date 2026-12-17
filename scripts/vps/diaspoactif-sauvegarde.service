@@ -1,0 +1,52 @@
+# Sauvegarde quotidienne vérifiée — déclenchée par diaspoactif-sauvegarde.timer.
+#
+#   install   :  sudo install -m 755 scripts/vps/sauvegarde-vps.sh \n#                    /usr/local/sbin/diaspoactif-sauvegarde
+#   à la main :  sudo systemctl start diaspoactif-sauvegarde.service
+#   le verdict:  journalctl -u diaspoactif-sauvegarde -n 60
+#   l'état    :  systemctl status diaspoactif-sauvegarde   (« failed » = sauvegarde en défaut)
+#
+# Type=oneshot : systemd attend la fin et retient le code de sortie. Le script sort en
+# 1 dès qu'un recomptage ne concorde pas, donc une sauvegarde douteuse laisse une
+# unité en échec — visible, au lieu d'un fichier auquel on croit.
+
+[Unit]
+Description=Diaspo'Actif — sauvegarde quotidienne vérifiée
+Documentation=https://github.com/zadikouadioelie-commits/diaspo-actif-plateforme
+After=postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+# postgres, et non root : c'est le compte le moins privilegie qui sache faire le
+# travail. L'authentification « peer » lui ouvre la base sans mot de passe, et le
+# script n'a donc aucun sudo — ce qui le rend compatible avec NoNewPrivileges,
+# lequel interdit tout binaire setuid (premiere tentative du 17/12/2026 :
+# « the "no new privileges" flag is set, which prevents sudo from running as root »).
+User=postgres
+# /var/sauvegardes, et surtout PAS /opt/diaspoactif : le compte postgres n'a pas le
+# droit d'y entrer (750, groupe diaspoactif), et c'est tant mieux. La sauvegarde ne
+# doit dependre en rien du repertoire de l'application — un deploiement a moitie
+# fait ou un npm ci interrompu ne doit pas empecher la copie de la nuit.
+WorkingDirectory=/var/sauvegardes
+
+# Pour BACKUP_BUNNY_KEY / _ZONE / _REGION, qui commandent la copie hors-site.
+# `-` : le fichier peut manquer sans empêcher la sauvegarde locale de tourner.
+EnvironmentFile=-/etc/diaspoactif/env
+
+ExecStart=/usr/local/sbin/diaspoactif-sauvegarde
+
+# La restauration de vérification recrée 536 tables : large, mais borné.
+TimeoutStartSec=1800
+
+# ── Durcissement ────────────────────────────────────────────────────────────
+# Volontairement plus léger que pour le service web : ce script a besoin de
+# pg_dump, de psql et d'écrire les copies. ProtectSystem=full laisse /var ouvert.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/sauvegardes
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=diaspoactif-sauvegarde

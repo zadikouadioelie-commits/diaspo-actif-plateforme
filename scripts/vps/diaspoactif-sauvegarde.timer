@@ -1,0 +1,26 @@
+# Déclencheur de la sauvegarde quotidienne.
+#
+#   install :  sudo cp scripts/vps/diaspoactif-sauvegarde.{service,timer} /etc/systemd/system/
+#              sudo systemctl daemon-reload
+#              sudo systemctl enable --now diaspoactif-sauvegarde.timer
+#   contrôle:  systemctl list-timers diaspoactif-sauvegarde
+
+[Unit]
+Description=Déclenche la sauvegarde vérifiée de Diaspo'Actif
+
+[Timer]
+# 03:15 UTC : après le cron de sauvegarde historique de 03:00, pour qu'une période
+# de recouvrement entre les deux hébergeurs ne fasse pas tourner les deux en même
+# temps sur la même base.
+OnCalendar=*-*-* 03:15:00 UTC
+
+# Si la machine était éteinte à l'heure dite, la sauvegarde est rattrapée au
+# démarrage. Sans cela, un redémarrage de nuit coûte une journée de sauvegarde.
+Persistent=true
+
+# Décalage aléatoire : évite de tomber à la seconde près en même temps que les
+# autres tâches planifiées de la machine.
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target
