@@ -1921,6 +1921,8 @@ let dossiersCache=[];
 let dossierOuvert=null;
 let mclListeId=null, mclListe=null, mclPlats=[], mclColonnes=[], mclTriCle=null, mclTriSens=1;
 
+// La liste « Présents » n'est pas affichée dans le Réseau pro (seulement les inscrits, et la liste d'attente si elle existe).
+const listesVisibles=d=>(d.listes||[]).filter(l=>l.type_liste!=='presents');
 const LIBELLES_TYPE_LISTE={inscrits:'Inscrits',presents:'Présents',attente:"Liste d'attente",billets:'Billets achetés',fiche:"Fiche d'inscription"};
 
 function dateCourteFr(d){
@@ -1970,7 +1972,7 @@ function renderDossiers(){
       +'<div class="ld-card-top"><div class="ld-icon" style="background:#1B3A6B22;color:#1B3A6B"><svg class="ic" aria-hidden="true"><use href="#ic-folder"/></svg></div>'
       +'<div style="flex:1;min-width:0;"><div class="ld-card-nom">'+escH(e.titre||'Événement')+' '+etiquette+'</div>'
       +'<p class="ld-card-desc">'+escH([dateCourteFr(e.date_evt),lieu].filter(Boolean).join(' · '))+'</p></div></div>'
-      +'<div class="ld-card-meta"><span>'+(d.nb_contacts||0)+' inscrit(s)</span><span>'+d.listes.length+' liste(s)</span></div></div>';
+      +'<div class="ld-card-meta"><span>'+(d.nb_contacts||0)+' inscrit(s)</span><span>'+listesVisibles(d).length+' liste(s)</span></div></div>';
   }).join('')+'</div>';
 }
 
@@ -1986,7 +1988,7 @@ function renderDossierOuvert(el){
     +'<div class="ld-header"><div><h2 style="margin:0;font-size:1.1rem;">'+escH(e.titre||'Événement')+'</h2>'
     +'<p style="margin:4px 0 0;font-size:.83rem;color:var(--muted);">'+escH([dateCourteFr(e.date_evt),e.heure_debut,lieu].filter(Boolean).join(' · '))
     +(d.supprime?' — <strong style="color:#991b1b;">événement supprimé, participants conservés</strong>':'')+'</p></div></div>'
-    +'<div class="ld-grid">'+d.listes.map(l=>
+    +'<div class="ld-grid">'+listesVisibles(d).map(l=>
       '<div class="ld-card" onclick="ouvrirContenuListe('+l.id+')">'
       +'<div class="ld-card-top"><div class="ld-icon" style="background:#e0760a22;color:#e0760a">'+(l.icone||'📋')+'</div>'
       +'<div style="flex:1;min-width:0;"><div class="ld-card-nom">'+escH(LIBELLES_TYPE_LISTE[l.type_liste]||l.nom)+'</div>'
