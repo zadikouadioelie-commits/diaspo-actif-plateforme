@@ -1,0 +1,81 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# Diaspo'Actif — PRÉPRODUCTION (dev.diaspoactif.com), port 3001
+#
+#   install :  sudo cp scripts/vps/diaspoactif-dev.service /etc/systemd/system/
+#              sudo systemctl daemon-reload && sudo systemctl enable --now diaspoactif-dev
+#   journal :  journalctl -u diaspoactif-dev -f
+#   déployer:  ./scripts/vps/deployer.sh dev
+#
+# Jumeau de diaspoactif.service, avec quatre différences qui sont tout l'intérêt de
+# la chose. Chacune ferme un piège précis, documenté dans CLAUDE.md :
+#
+#   1. Un COMPTE SYSTÈME distinct (diaspoactif-dev). C'est ici qu'on déploie du code
+#      non éprouvé : il ne doit pas pouvoir lire /etc/diaspoactif/env, qui contient
+#      la clé Stripe live et l'accès à la base de production.
+#
+#   2. Une BASE distincte, et PUBLIC n'a plus le droit CONNECT sur aucune des deux.
+#      Vérifiable :
+#        SELECT has_database_privilege('diaspoactif_dev','diaspoactif','CONNECT');  -- f
+#      C'est le garde-fou contre server/pg-init.js, qui applique au démarrage le
+#      schéma de la branche en cours et contient un DROP TABLE … CASCADE. Sans ce
+#      cloisonnement, essayer une branche ici migrerait la base de production.
+#
+#   3. ENVIRONNEMENT=preproduction, qui autorise les neutralisations (paiements
+#      simulés, Koffi sans appel d'API). server/environnement.js les refuse en
+#      production quoi qu'on configure.
+#
+#   4. AUCUNE tâche planifiée. Les 33 crons ne tournent QUE du côté production.
+#      Deux environnements tirant les mêmes crons sur des données réelles, ce sont
+#      des relances d'adhésion envoyées deux fois à de vrais adhérents.
+#
+# Et une absence volontaire : RESEND_API_KEY. La base de préproduction est une copie
+# de la production — elle contient de VRAIES adresses. Sans clé, server/mailer.js
+# journalise et n'envoie rien (mailer.js:10).
+# ═══════════════════════════════════════════════════════════════════════════
+
+[Unit]
+Description=Diaspo'Actif — préproduction (branche dev)
+Documentation=https://github.com/zadikouadioelie-commits/diaspo-actif-plateforme
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=diaspoactif-dev
+Group=diaspoactif-dev
+WorkingDirectory=/opt/diaspoactif-dev
+
+EnvironmentFile=/etc/diaspoactif-dev/env
+
+ExecStart=/usr/bin/node server/index.js
+
+TimeoutStartSec=180
+
+# always, et non on-failure — voir diaspoactif.service pour le détail : une exception
+# au démarrage sort en code 0 et on-failure ne relancerait rien.
+Restart=always
+RestartSec=5s
+
+# ── Durcissement ────────────────────────────────────────────────────────────
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+ReadWritePaths=/var/log/diaspoactif-dev
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=diaspoactif-dev
+
+[Install]
+WantedBy=multi-user.target

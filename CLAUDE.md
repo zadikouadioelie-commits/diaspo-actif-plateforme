@@ -53,24 +53,70 @@ git switch -c <type>/<sujet>   →   implémenter   →   tester   →   PR   �
   `feat(scope): …`, `fix(scope): …`, `chore(scope): …`.
 - Demander confirmation avant toute fusion dans `main`.
 
-### Préproduction : `dev` doit avoir SA PROPRE BASE
+### Préproduction : `dev.diaspoactif.com`
 
-Le flux visé ajoute une étape de relecture visuelle :
+En place depuis le 17/12/2026, sur le VPS. Deux instances, cloisonnées.
 
 ```
-main              production — toute fusion déclenche le live
-dev               intégration — déployée sur l'URL de test
+main              production      diaspoactif.com       port 3000   diaspoactif
+dev               préproduction   dev.diaspoactif.com   port 3001   diaspoactif-dev
 <type>/<sujet>    une branche par tâche → PR vers dev → on regarde → PR dev → main
 ```
 
-> ⚠️ **Condition non négociable : une base de données séparée pour `dev`.**
-> `pg-init.js` applique le schéma au démarrage en relisant `db.js` au runtime (§5.2). Une
-> URL de test branchée sur la base de production la migrerait au schéma de la branche en
-> cours d'essai — et pg-init contient un `DROP TABLE … CASCADE`. **Sans base séparée, ce
-> flux n'est pas un garde-fou : c'est un levier de panne.**
+Déploiement — le script revient tout seul à la version précédente si la nouvelle ne
+répond pas :
+
+```bash
+./scripts/vps/deployer.sh dev      # sans confirmation : c'est le rôle de la préproduction
+./scripts/vps/deployer.sh prod     # demande « oui » en toutes lettres
+```
+
+La préproduction est protégée par mot de passe et sert un en-tête
+`X-Robots-Tag: noindex` : elle expose les mêmes contenus que le site réel et créerait
+sinon du contenu dupliqué sous une seconde adresse.
+
+#### Ce qui est cloisonné, et comment le vérifier
+
+Trois barrières, posées parce que la préproduction est l'endroit où tourne du code non
+éprouvé. Aucune ne repose sur une convention : toutes se vérifient.
+
+| Ce qui est séparé | Vérification |
+|---|---|
+| Les bases | `SELECT has_database_privilege('diaspoactif_dev','diaspoactif','CONNECT');` → `f` |
+| Les secrets | `sudo -u diaspoactif-dev cat /etc/diaspoactif/env` → refusé |
+| Les comptes système | `diaspoactif` et `diaspoactif-dev`, sans shell ni répertoire personnel |
+
+> ⚠️ **La séparation des bases n'est pas du confort.** `pg-init.js` applique le schéma au
+> démarrage en relisant `db.js` au runtime (§5.2), et contient un `DROP TABLE … CASCADE`.
+> Une URL de test branchée sur la base de production la migrerait au schéma de la branche
+> en cours d'essai. `REVOKE CONNECT … FROM PUBLIC` sur les deux bases rend l'erreur
+> impossible, et pas seulement déconseillée.
 
 La règle qui en découle, et qui vaut pour toute machine : **une seule machine au monde
 connaît l'adresse de la base de production, et c'est celle qui sert le site.**
+
+#### Ce qui est volontairement absent de la préproduction
+
+La base de préproduction est une **copie de la production** : elle contient de vraies
+personnes, de vraies adresses, de vraies commandes. D'où quatre absences délibérées dans
+`/etc/diaspoactif-dev/env` — ne les comblez pas « pour tester » :
+
+| Absente | Sinon |
+|---|---|
+| `RESEND_API_KEY` | des relances d'adhésion partent à 159 adresses réelles |
+| `STRIPE_SECRET_KEY` | un encaissement réel depuis une branche en essai |
+| `BUNNY_API_KEY` | des écritures dans le stockage de **production** |
+| *(aucune crontab)* | les 33 tâches tournent deux fois — tout en double |
+
+`BUNNY_CDN_URL` reste posée : les images déjà en ligne s'affichent, en lecture seule.
+Conséquence à connaître : **l'envoi d'images échoue sur la préproduction**
+(`server/upload.js:57` lève `BUNNY_API_KEY manquant`). C'est un échec franc et visible,
+préféré à une écriture silencieuse dans le stockage réel. Pour éprouver un parcours
+d'envoi d'images, il faut une zone Bunny dédiée à la préproduction.
+
+Et une présence, elle aussi délibérée : `ENVIRONNEMENT=preproduction`, qui autorise les
+neutralisations (`FORMATION_PAIEMENT_SIMULE`, `KOFI_IA_FAUSSE`, `KOFI_UPLOAD_FAUX`).
+`server/environnement.js` les refuse en production quoi qu'on configure (§5.7).
 
 ---
 
