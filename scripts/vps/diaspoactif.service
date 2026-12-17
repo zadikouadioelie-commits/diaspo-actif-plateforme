@@ -15,6 +15,11 @@ After=network-online.target postgresql.service
 Wants=network-online.target
 Requires=postgresql.service
 
+# Un secret manquant fait echouer le demarrage a chaque tentative : sans cette limite,
+# systemd boucherait le journal indefiniment au lieu de s'arreter sur un etat visible.
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
 [Service]
 Type=simple
 User=diaspoactif
@@ -35,12 +40,14 @@ ExecStart=/usr/bin/node server/index.js
 # une panne le jour de la bascule, alors que le serveur travaille.
 TimeoutStartSec=180
 
-Restart=on-failure
+# always, et non on-failure. server/index.js:191 intercepte uncaughtException et se
+# contente de la journaliser : une exception levee AU DEMARRAGE laisse la boucle
+# d'evenements se vider et le processus sort en code 0 — un « succes » aux yeux de
+# systemd, que on-failure ne relance donc PAS. Constate le 17/12/2026 : une cle VAPID
+# invalide a arrete le service 30 s apres son lancement, sans aucune tentative de
+# reprise. Un serveur ne doit jamais s'arreter de lui-meme : toute sortie est un defaut.
+Restart=always
 RestartSec=5s
-# Un secret manquant fait échouer le démarrage à chaque tentative : sans cette limite,
-# systemd boucherait le journal indéfiniment au lieu de s'arrêter sur un état visible.
-StartLimitIntervalSec=300
-StartLimitBurst=5
 
 # ── Durcissement ────────────────────────────────────────────────────────────
 NoNewPrivileges=true
