@@ -61,7 +61,16 @@ async function demarrer(tag) {
     let data = null; try { data = await res.json(); } catch (e) {}
     return { status: res.status, ok: res.ok, data };
   }
-  return { call, dbPath, base, stop() { try { proc.kill(); } catch (e) {} try { fs.unlinkSync(dbPath); } catch (e) {} } };
+  /* Appel d'une tâche planifiée. Elles refusent désormais tout appel non authentifié :
+     le contrôle échoue fermé quand CRON_SECRET est absente, au lieu de s'effacer. Le secret
+     doit être posé dans process.env AVANT demarrer() — le serveur est un processus enfant qui
+     hérite d'un instantané de l'environnement. */
+  async function cron(urlPath, method = 'GET') {
+    const res = await fetch(base + urlPath, { method, headers: { Authorization: `Bearer ${process.env.CRON_SECRET || ''}` } });
+    let data = null; try { data = await res.json(); } catch (e) {}
+    return { status: res.status, ok: res.ok, data };
+  }
+  return { call, cron, dbPath, base, stop() { try { proc.kill(); } catch (e) {} try { fs.unlinkSync(dbPath); } catch (e) {} } };
 }
 
 /* Corps d'inscription valide (les champs obligatoires évoluent : tout est centralisé ici). */

@@ -1,0 +1,19 @@
+# Normalisation des fins de ligne.
+#
+# core.autocrlf=true convertit la copie de travail en CRLF sous Windows. Pour un
+# script shell, c'est fatal : exécuté sous Linux (le VPS) ou sous Git Bash, il
+# rend « bash: $'\r': command not found ». Ces fichiers restent donc en LF
+# partout, quel que soit le poste.
+*.sh        text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf
+
+# Les binaires ne doivent jamais être convertis.
+*.png       binary
+*.jpg       binary
+*.jpeg      binary
+*.webp      binary
+*.mp3       binary
+*.mp4       binary
+*.db        binary
+*.dump      binary

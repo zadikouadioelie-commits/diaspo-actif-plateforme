@@ -240,7 +240,7 @@ function systemePour(f, dossier) {
 
 /* ── Application d'une mission ───────────────────────────────────────────────────────────────────── */
 async function uploaderImage(buffer, nom) {
-  if (process.env.KOFI_UPLOAD_FAUX === "1" && !(process.env.VERCEL || process.env.NODE_ENV === "production")) return `https://diaspoactif-media.b-cdn.net/documents/test-${nom}`;
+  if (process.env.KOFI_UPLOAD_FAUX === "1" && require("./environnement").neutralisationAutorisee()) return `https://diaspoactif-media.b-cdn.net/documents/test-${nom}`;
   const { uploadToBunny } = require("./upload");
   return uploadToBunny(buffer, nom, "documents");
 }

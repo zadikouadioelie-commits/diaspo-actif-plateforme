@@ -33,7 +33,7 @@ const maintenant = () => new Date().toISOString();
 const dans = (ms) => new Date(Date.now() + ms).toISOString();
 const versMs = (iso) => (iso ? Date.parse(iso instanceof Date ? iso.toISOString() : String(iso)) : NaN);
 
-function secret() { return process.env.ACCRED_CODE_SECRET || process.env.AUTH_SECRET || 'diaspoactif-accreditation-simple-local'; }
+function secret() { return process.env.ACCRED_CODE_SECRET || require('./secrets').secretSigne('AUTH_SECRET', 'diaspoactif-accreditation-simple-local'); }
 const normaliserCode = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 function genererCode() {
   const o = crypto.randomBytes(8); let c = '';

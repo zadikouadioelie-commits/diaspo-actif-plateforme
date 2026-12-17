@@ -31,6 +31,14 @@ const VERROU_MS = 5 * 60 * 1000;
 const PURGE_INTERVALLE_MS = 20 * 1000;
 const MARQUEUR = '🔒 Message sécurisé';
 
+const GRAINE_LOCALE = 'diaspoactif-messages-securises-local';
+
+/* Une seule dérivation pour tout le monde : une clé d'hier ne retrouverait pas celle qui a
+   servi au chiffrement si l'appelant dérivait autrement. */
+const deriver = (graine) => Buffer.from(
+  crypto.hkdfSync('sha256', Buffer.from(String(graine)), Buffer.from('diaspoactif'), Buffer.from('messages-securises-v1'), 32)
+);
+
 let _cle = null;
 function cle() {
   if (_cle) return _cle;
@@ -38,12 +46,44 @@ function cle() {
   if (brut && /^[0-9a-f]{64}$/i.test(brut)) {
     _cle = Buffer.from(brut, 'hex');
   } else {
-    const graine = brut || process.env.AUTH_SECRET || 'diaspoactif-messages-securises-local';
+    const graine = brut || process.env.AUTH_SECRET || GRAINE_LOCALE;
     if (!process.env.MESSAGES_SECURISES_CLE && (process.env.VERCEL || process.env.NODE_ENV === 'production'))
       console.warn('[message-securise] MESSAGES_SECURISES_CLE absente : clé dérivée de AUTH_SECRET. Définissez MESSAGES_SECURISES_CLE (64 hex).');
-    _cle = Buffer.from(crypto.hkdfSync('sha256', Buffer.from(String(graine)), Buffer.from('diaspoactif'), Buffer.from('messages-securises-v1'), 32));
+    _cle = deriver(graine);
   }
   return _cle;
+}
+
+/* ── Les clés d'hier ──────────────────────────────────────────────────────────────────
+   Un message reste chiffré avec la clé en vigueur au moment de son envoi. Deux changements
+   parfaitement légitimes faisaient donc perdre les messages encore fermés :
+
+     • poser MESSAGES_SECURISES_CLE pour la première fois — ce qui est précisément ce que
+       demande l'avertissement ci-dessus : la clé cesse d'être dérivée d'AUTH_SECRET ;
+     • faire tourner AUTH_SECRET quand la clé en est dérivée, faute de la variable dédiée.
+
+   Les voici retrouvées, en LECTURE SEULE et seulement après échec de la clé courante. Rien
+   n'est affaibli : chaque essai reste un déchiffrement AES-256-GCM authentifié, données
+   associées comprises. Une ligne recopiée sur un autre message ne s'ouvre pas davantage,
+   et un texte réellement corrompu échoue toujours.
+
+   ANCIEN_AUTH_SECRET n'a de raison d'exister que le temps d'une rotation : une fois les
+   messages encore fermés expirés (30 jours), la variable peut être retirée. */
+let _clesHeritees = null;
+function clesHeritees() {
+  if (_clesHeritees) return _clesHeritees;
+  const courante = cle();
+  const candidates = [];
+  const ajouter = (graine) => {
+    if (!graine) return;
+    const k = deriver(graine);
+    if (!k.equals(courante) && !candidates.some((c) => c.equals(k))) candidates.push(k);
+  };
+  ajouter(process.env.ANCIEN_AUTH_SECRET);   // une rotation d'AUTH_SECRET est en cours
+  ajouter(process.env.AUTH_SECRET);          // MESSAGES_SECURISES_CLE vient d'être posée
+  ajouter(GRAINE_LOCALE);                    // ni l'une ni l'autre n'était définie à l'époque
+  _clesHeritees = candidates;
+  return _clesHeritees;
 }
 
 /* Le texte chiffré est lié au message ET à son destinataire (données associées authentifiées) : copié sur une autre ligne, il ne se déchiffre plus. */
@@ -56,11 +96,21 @@ function chiffrer(texte, donneesAssociees) {
   const chiffre = Buffer.concat([c.update(String(texte), 'utf8'), c.final()]);
   return { iv: iv.toString('base64'), tag: c.getAuthTag().toString('base64'), chiffre: chiffre.toString('base64') };
 }
-function dechiffrer(ligne, donneesAssociees) {
-  const d = crypto.createDecipheriv('aes-256-gcm', cle(), Buffer.from(ligne.iv, 'base64'));
+function dechiffrerAvec(clef, ligne, donneesAssociees) {
+  const d = crypto.createDecipheriv('aes-256-gcm', clef, Buffer.from(ligne.iv, 'base64'));
   d.setAAD(donneesAssociees);
   d.setAuthTag(Buffer.from(ligne.tag, 'base64'));
   return Buffer.concat([d.update(Buffer.from(ligne.chiffre, 'base64')), d.final()]).toString('utf8');
+}
+function dechiffrer(ligne, donneesAssociees) {
+  try {
+    return dechiffrerAvec(cle(), ligne, donneesAssociees);
+  } catch (echecCourant) {
+    for (const ancienne of clesHeritees()) {
+      try { return dechiffrerAvec(ancienne, ligne, donneesAssociees); } catch (_) { /* clé suivante */ }
+    }
+    throw echecCourant;   // réellement illisible : on relance l'échec d'origine
+  }
 }
 
 const maintenant = () => new Date().toISOString();

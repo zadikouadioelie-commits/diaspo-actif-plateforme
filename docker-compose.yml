@@ -1,0 +1,94 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# Diaspo'Actif — plateforme complète, montée de zéro
+#
+# Deux usages :
+#
+#   1. RÉPÉTITION DE REPRISE — remonter la plateforme à partir d'une sauvegarde,
+#      sur un poste où il n'y a rien. C'est l'objet de scripts/reprise.sh.
+#
+#   2. PRÉPRODUCTION — la même pile, avec sa propre base, pour regarder une
+#      modification avant de la publier.
+#
+# ⚠ Ne JAMAIS donner à ce fichier le DATABASE_URL de production. server/pg-init.js
+#   applique le schéma au démarrage en lisant db.js au runtime : il migrerait la
+#   base de production au schéma de la branche en cours, et peut y supprimer une
+#   table. La base vit ici, dans le conteneur, et nulle part ailleurs.
+# ═══════════════════════════════════════════════════════════════════════════
+
+name: diaspoactif
+
+services:
+
+  base:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: diaspoactif
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-reprise-locale}
+      POSTGRES_DB: diaspoactif
+      # Accélère nettement la restauration d'une grosse sauvegarde. Acceptable ici :
+      # cette base est jetable par construction, jamais la base de production.
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+    command: >
+      postgres
+      -c fsync=off
+      -c synchronous_commit=off
+      -c full_page_writes=off
+      -c max_wal_size=4GB
+    volumes:
+      - base-donnees:/var/lib/postgresql/data
+    # AUCUN port publié sur la machine hôte, volontairement : le site joint la base par le
+    # réseau interne de la pile (base:5432), et l'inspection se fait par
+    #     docker compose exec base psql -U diaspoactif -d diaspoactif
+    # Publier un port n'apporterait rien et exposerait la base — sans compter les collisions
+    # avec les plages réservées de Windows, qui font échouer le démarrage.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U diaspoactif -d diaspoactif"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  site:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    depends_on:
+      base:
+        condition: service_healthy
+    environment:
+      # sslmode=disable : le PostgreSQL de la pile ne propose pas TLS — inutile sur un réseau
+      # interne de conteneurs. Sans ce paramètre, la connexion échoue sur « The server does
+      # not support SSL connections » (voir server/db-pg.js).
+      DATABASE_URL: postgres://diaspoactif:${POSTGRES_PASSWORD:-reprise-locale}@base:5432/diaspoactif?sslmode=disable
+      PORT: 3000
+
+      # ── Rien ne doit sortir de cette pile ────────────────────────────────────
+      # Un environnement de reprise ou de préproduction qui enverrait de vrais
+      # e-mails relancerait de vrais adhérents, et les 33 tâches planifiées
+      # tireraient en double sur les mêmes personnes.
+      # Le contexte est DÉCLARÉ, pas déduit. Cette pile tourne en NODE_ENV=production — c'est
+      # le même code que la production — tout en devant neutraliser paiements, e-mails et IA.
+      # Sans cette ligne, aucune lecture automatique ne peut être juste. Voir server/environnement.js.
+      ENVIRONNEMENT: preproduction
+
+      RESEND_API_KEY: ""
+      RESEND_KEY_PROD: ""
+      DESACTIVER_EMAILS: "1"
+      FORMATION_PAIEMENT_SIMULE: "1"
+      KOFI_UPLOAD_FAUX: "1"
+
+      # ── Secrets de cette pile seulement ─────────────────────────────────────
+      # Définis pour que le code n'utilise JAMAIS ses valeurs de repli en clair,
+      # même ici. Ce ne sont pas les secrets de production et ils ne doivent
+      # jamais l'être.
+      AUTH_SECRET: ${AUTH_SECRET:-reprise-auth-a-remplacer}
+      TICKET_SECRET: ${TICKET_SECRET:-reprise-ticket-a-remplacer}
+      INSC_QR_SECRET: ${INSC_QR_SECRET:-reprise-insc-a-remplacer}
+      MESSAGES_SECURISES_CLE: ${MESSAGES_SECURISES_CLE:-}
+      CRON_SECRET: ${CRON_SECRET:-reprise-cron-a-remplacer}
+    ports:
+      - "127.0.0.1:${PORT_SITE:-3000}:3000"
+    restart: unless-stopped
+
+volumes:
+  base-donnees:
