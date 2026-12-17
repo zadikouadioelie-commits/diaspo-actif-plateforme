@@ -56813,13 +56813,33 @@ module.exports = handleRequest;
 
 /* Démarrage serveur HTTP en local uniquement */
 if (require.main === module) {
-  const server = http.createServer(handleRequest);
-  server.listen(PORT, () => {
-    console.log(`Diaspo'Actif — serveur démarré sur http://localhost:${PORT}`);
-    /* Reprise de l'historique des paiements dans le registre universel (server/ledger-historique.js) :
-       idempotente (marqueur dans parametres_plateforme), jamais bloquante. En production Vercel, c'est api/index.js qui la lance. */
-    setTimeout(() => { require("./ledger-historique").rattraperHistorique(db).catch(() => {}); }, 5000);
-  });
+  const demarrer = () => {
+    const server = http.createServer(handleRequest);
+    server.listen(PORT, () => {
+      console.log(`Diaspo'Actif — serveur démarré sur http://localhost:${PORT}`);
+      /* Reprise de l'historique des paiements dans le registre universel (server/ledger-historique.js) :
+         idempotente (marqueur dans parametres_plateforme), jamais bloquante. En production Vercel, c'est api/index.js qui la lance. */
+      setTimeout(() => { require("./ledger-historique").rattraperHistorique(db).catch(() => {}); }, 5000);
+    });
+  };
+
+  /* Hors Vercel — Docker, VPS, répétition de reprise — aucun api/index.js ne tourne, et
+     c'était lui qui appelait pgInit(). Sans cet appel, le serveur démarrerait sur une base
+     PostgreSQL vide et chaque requête échouerait sur une table inexistante.
+     En SQLite, server/db.js a déjà créé le schéma au require : rien à faire ici.
+     Même parti pris qu'api/index.js : un échec d'initialisation ne condamne pas le démarrage.
+     Le schéma est presque toujours déjà en place, et une route qui manquerait vraiment de sa
+     table échouera seule — plutôt qu'un service qui refuse de se lever. */
+  if (process.env.DATABASE_URL) {
+    require("./pg-init")()
+      .then(demarrer)
+      .catch((e) => {
+        console.error("[démarrage] schéma PostgreSQL non appliqué :", e.stack || e.message);
+        demarrer();
+      });
+  } else {
+    demarrer();
+  }
 }
 
 

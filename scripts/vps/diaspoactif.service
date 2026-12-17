@@ -1,0 +1,66 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# Diaspo'Actif — service systemd
+#
+#   install :  sudo cp scripts/vps/diaspoactif.service /etc/systemd/system/
+#              sudo systemctl daemon-reload && sudo systemctl enable --now diaspoactif
+#   journal :  journalctl -u diaspoactif -f
+#
+# Voir docs/MIGRATION-VPS.md pour la mise en place complète.
+# ═══════════════════════════════════════════════════════════════════════════
+
+[Unit]
+Description=Diaspo'Actif — plateforme de la diaspora africaine
+Documentation=https://github.com/zadikouadioelie-commits/diaspo-actif-plateforme
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=diaspoactif
+Group=diaspoactif
+WorkingDirectory=/opt/diaspoactif
+
+# Les secrets vivent ICI, hors du dépôt, lisibles du seul utilisateur du service.
+# Sans AUTH_SECRET, TICKET_SECRET et INSC_QR_SECRET, le service REFUSE de démarrer
+# (server/secrets.js) — c'est voulu, et cela a déjà coupé la production une fois :
+# posez-les avant le premier démarrage.
+EnvironmentFile=/etc/diaspoactif/env
+
+ExecStart=/usr/bin/node server/index.js
+
+# 180 s, et ce n'est pas de la marge gratuite : le TOUT PREMIER démarrage contre une base
+# vide crée l'intégralité du schéma. Mesuré sur ce dépôt : 45,8 s puis 63,1 s sur deux
+# passages, contre 6,4 s sur une base déjà peuplée. Un délai plus court ferait conclure à
+# une panne le jour de la bascule, alors que le serveur travaille.
+TimeoutStartSec=180
+
+Restart=on-failure
+RestartSec=5s
+# Un secret manquant fait échouer le démarrage à chaque tentative : sans cette limite,
+# systemd boucherait le journal indéfiniment au lieu de s'arrêter sur un état visible.
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+# ── Durcissement ────────────────────────────────────────────────────────────
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+# ProtectSystem=strict rend tout le système en lecture seule : il faut rouvrir ce que le
+# service écrit réellement. Le dépôt lui-même n'a PAS besoin d'être accessible en écriture.
+ReadWritePaths=/var/log/diaspoactif
+
+# Journalisation vers journald : pas de fichier à faire tourner côté application.
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=diaspoactif
+
+[Install]
+WantedBy=multi-user.target
