@@ -2,13 +2,13 @@
 
 > Fichier **généré** par `node scripts/carte-des-modules.js` — ne pas le modifier à la main : modifiez `scripts/modules-config.js`, puis relancez la commande.
 
-Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `tests/`) : c'est ce qui permet au site de fonctionner. Cette carte range **chacun des 1042 fichiers** dans **un module de travail**. Pour obtenir un dossier trié par module (copie), lancer : `node scripts/carte-des-modules.js --export <dossier>`.
+Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `tests/`) : c'est ce qui permet au site de fonctionner. Cette carte range **chacun des 1047 fichiers** dans **un module de travail**. Pour obtenir un dossier trié par module (copie), lancer : `node scripts/carte-des-modules.js --export <dossier>`.
 
 ## Les modules
 
 | Module | Contenu | Fichiers |
 |---|---|---:|
-| [01-socle-technique — Socle technique : serveur, base de données, déploiement, outils](#01-socle-technique) | Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mails, sauvegarde, déploiement Vercel, scripts de migration, banc de test commun. | 62 |
+| [01-socle-technique — Socle technique : serveur, base de données, déploiement, outils](#01-socle-technique) | Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mails, sauvegarde, déploiement Vercel, scripts de migration, banc de test commun. | 67 |
 | [02-design-et-interface — Design, styles et composants communs](#02-design-et-interface) | Feuilles de style communes (thème Nuit dorée, adaptation écran), composants d'interface réutilisables, bannières, icônes, logos, animations. | 59 |
 | [03-comptes-connexion-securite — Comptes, connexion et sécurité](#03-comptes-connexion-securite) | Inscription, connexion, mot de passe, vérification d'e-mail, multi-appareils, comptes liés, comptes administrateur junior, accréditations, sécurité informatique, accès délégué. | 41 |
 | [04-profils-annuaire-reseau — Profils, annuaire et recherche](#04-profils-annuaire-reseau) | Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneur, structures et initiatives, immatriculation, score de confiance, QR de profil, contact externe. | 44 |
@@ -38,15 +38,16 @@ Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `te
 
 Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mails, sauvegarde, déploiement Vercel, scripts de migration, banc de test commun.
 
-62 fichiers.
+67 fichiers.
 
-<details><summary><b>Pages (ce que voit la personne)</b> — 1</summary>
+<details><summary><b>Pages (ce que voit la personne)</b> — 2</summary>
 
 - `404.html`
+- `maintenance.html`
 
 </details>
 
-<details><summary><b>Serveur : routes et logique (server/, api/)</b> — 30</summary>
+<details><summary><b>Serveur : routes et logique (server/, api/)</b> — 32</summary>
 
 - `api/index.js`
 - `server/README.md`
@@ -62,6 +63,7 @@ Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mai
 - `server/images-cdn.js`
 - `server/index.js`
 - `server/mailer.js`
+- `server/maintenance.js`
 - `server/migrer-documents-prives.js`
 - `server/migrer-images-cdn.js`
 - `server/package-lock.json`
@@ -71,6 +73,7 @@ Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mai
 - `server/pg-init.js`
 - `server/push.js`
 - `server/qr-code.js`
+- `server/secrets.js`
 - `server/seed-comptes.js`
 - `server/seed.js`
 - `server/test-conv.js`
@@ -81,7 +84,7 @@ Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mai
 
 </details>
 
-<details><summary><b>Tests automatiques</b> — 13</summary>
+<details><summary><b>Tests automatiques</b> — 15</summary>
 
 - `tests/ECHECS-CONNUS.txt`
 - `tests/_documents-fabrique.js`
@@ -94,6 +97,8 @@ Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mai
 - `tests/crons-etanches.test.js`
 - `tests/db-fresh-boot.test.js`
 - `tests/depot-detourne.test.js`
+- `tests/maintenance-plateforme.test.js`
+- `tests/secrets-sans-repli.test.js`
 - `tests/xls-lecteur.test.js`
 - `tests/xlsx-lecteur.test.js`
 

@@ -3560,6 +3560,10 @@ Kofi.register({ route, db, sendJSON, getCurrentUser, SEC, getPremiumStatut, getO
 /* Registre universel des transactions (succès + échecs, tous modules) + reçus automatiques — server/ledger.js. */
 const Ledger = require("./ledger");
 Ledger.register({ route, db, sendJSON, getCurrentUser });
+/* Maintenance de toute la plateforme — server/maintenance.js. Le garde qui s'appuie dessus
+   vit dans le cycle de requête, plus bas (recherche de « Maintenance.cheminOuvert »). */
+const Maintenance = require("./maintenance");
+Maintenance.register({ route, db, sendJSON, getCurrentUser });
 /* Envoyer un événement par e-mail (carte complète) + texte d'aperçu du lien (date, lieu) : server/partage-evenement.js. urlImagePartageEvenement est une déclaration de fonction (hissée). */
 /* Portefeuilles de sondages (2026-11-10) : ensembles de sondages avec titre et couverture, affichés comme un sondage ; fonctions d'index.js hissées (déclarations). */
 require("./sondage-portefeuilles").register({ route, db, sendJSON, getCurrentUser, sondagePeutCreer, sondageAutoCloture, nomCompteAffichage, sondageDiffusionLue });
@@ -36055,6 +36059,18 @@ async function handleRequest(req, res) {
     SEC.logSecurity("robot_ia_refuse", { path: pathname, ua: String(req.headers['user-agent'] || '').slice(0, 80) });
     res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end("Accès refusé aux robots d'intelligence artificielle. Contact : contact@diaspoactif.com");
+  }
+
+  /* ── Plateforme en maintenance (voir server/maintenance.js) ────────────────────────────
+     Interrupteur en base, basculable sans redéploiement. Restent joignables : la bascule
+     elle-même, la connexion (pour en sortir), les 33 tâches planifiées (la sauvegarde ne
+     doit pas s'arrêter quand on touche à l'infrastructure) et l'argent DÉJÀ engagé —
+     webhook Stripe et retour PayPal, faute de quoi on encaisserait sans enregistrer.
+     Les administrateurs passent : ils doivent pouvoir travailler derrière la page.
+     Réponse 503, jamais 200 : un 200 ferait désindexer le site. */
+  if (!Maintenance.cheminOuvert(pathname) && await Maintenance.enMaintenance(db)) {
+    const connecte = await getCurrentUser(req).catch(() => null);
+    if (!connecte || connecte.role !== 'administrateur') return Maintenance.servir(req, res);
   }
 
   /* ── Sauvegarde automatique quotidienne (Vercel Cron → zone Bunny privée dédiée) ──

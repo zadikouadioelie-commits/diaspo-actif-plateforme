@@ -125,7 +125,7 @@ const MODULES = [
   {
     id: "01-socle-technique", nom: "Socle technique : serveur, base de données, déploiement, outils",
     desc: "Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mails, sauvegarde, déploiement Vercel, scripts de migration, banc de test commun.",
-    regles: [/^server\//, /^api\//, /^scripts\//, /^tools\//, /^backups\//, /^\.github\//, /^vercel\.json$/, /^package(-lock)?\.json$/, /^\.gitignore$/, /^\.gitattributes$/, /^\.dockerignore$/, /^\.env\.example$/, /^docker-compose\.yml$/, /^docker\//, /^robots\.txt$/, /^start-local\.ps1$/, /carte-des-modules/, /modules-config/, /^404\.html$/, /^tests\/_/, /^tests\/(db-|corps-|codes-|depot-|xls|xlsx)/, /^tests\/ECHECS-CONNUS\.txt$/, /^tests\/(crons-etanches|secrets-|environnement-|copier-medias-)/],
+    regles: [/^server\//, /^api\//, /^scripts\//, /^tools\//, /^backups\//, /^\.github\//, /^vercel\.json$/, /^package(-lock)?\.json$/, /^\.gitignore$/, /^\.gitattributes$/, /^\.dockerignore$/, /^\.env\.example$/, /^docker-compose\.yml$/, /^docker\//, /^robots\.txt$/, /^start-local\.ps1$/, /carte-des-modules/, /modules-config/, /^404\.html$/, /^tests\/_/, /^tests\/(db-|corps-|codes-|depot-|xls|xlsx)/, /^tests\/ECHECS-CONNUS\.txt$/, /^tests\/(crons-etanches|secrets-|environnement-|copier-medias-|maintenance-)/, /(^|\/)maintenance[.-]/],
   },
   {
     id: "24-outils-de-conception-claude", nom: "Outils de conception (Claude Code, Impeccable)",
