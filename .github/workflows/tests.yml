@@ -47,18 +47,21 @@ jobs:
       - name: Suite de tests (séquentielle)
         run: |
           set +e
-          node --test --test-concurrency=1 "tests/**/*.test.js" > sortie-tests.txt 2>&1
+          # Hors du dépôt, volontairement : tests/carte-des-modules.test.js vérifie que tout
+          # fichier présent est rangé dans un module, et il tourne PENDANT la suite. Écrire la
+          # sortie à la racine la lui faisait découvrir comme fichier non rangé.
+          node --test --test-concurrency=1 "tests/**/*.test.js" > "$RUNNER_TEMP/sortie-tests.txt" 2>&1
           echo "node --test a terminé avec le code $?"
-          tail -40 sortie-tests.txt
+          tail -40 "$RUNNER_TEMP/sortie-tests.txt"
           exit 0
 
       - name: Comparer à la référence des échecs connus
-        run: node scripts/verifier-regressions.js sortie-tests.txt
+        run: node scripts/verifier-regressions.js "$RUNNER_TEMP/sortie-tests.txt"
 
       - name: Conserver la sortie complète
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: sortie-tests
-          path: sortie-tests.txt
+          path: ${{ runner.temp }}/sortie-tests.txt
           retention-days: 14

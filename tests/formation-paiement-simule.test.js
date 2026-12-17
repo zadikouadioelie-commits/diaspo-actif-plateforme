@@ -68,6 +68,13 @@ test('paiement simulé actif : achat, module, reprise « Finaliser mon paiement 
 
 test('paiement simulé ignoré sur Vercel (production) : aucun accès sans vrai paiement', async () => {
   process.env.FORMATION_PAIEMENT_SIMULE = '1'; process.env.VERCEL = '1';
+  /* VERCEL=1 place le serveur en PRODUCTION, et depuis server/secrets.js il refuse d'y
+     démarrer si un secret de signature manque — c'est précisément le but de ce garde-fou.
+     Ce test doit donc les fournir : sans eux il mesurerait un échec de DÉMARRAGE au lieu du
+     comportement qu'il annonce (la simulation de paiement ignorée en production). */
+  process.env.AUTH_SECRET = 'auth_test_factice';
+  process.env.TICKET_SECRET = 'ticket_test_factice';
+  process.env.INSC_QR_SECRET = 'insc_test_factice';
   const env = await H.demarrer('paiementsimuleprod');
   try {
     const rnd = Math.random().toString(36).slice(2, 9);
@@ -79,5 +86,5 @@ test('paiement simulé ignoré sur Vercel (production) : aucun accès sans vrai 
     assert.notEqual(r.status, 201, JSON.stringify(r.data));
     assert.equal(r.data.paiement_simule, undefined);
     assert.equal(sql(env, "SELECT COUNT(*) n FROM formation_acces WHERE formation_id=? AND statut='actif'", f)[0].n, 0);
-  } finally { env.stop(); delete process.env.VERCEL; delete process.env.FORMATION_PAIEMENT_SIMULE; }
+  } finally { env.stop(); for (const v of ['VERCEL', 'FORMATION_PAIEMENT_SIMULE', 'AUTH_SECRET', 'TICKET_SECRET', 'INSC_QR_SECRET']) delete process.env[v]; }
 });
