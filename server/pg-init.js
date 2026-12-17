@@ -921,6 +921,9 @@ const COLONNES_MIGRATION = [
     ['listes_diffusion', 'evenement_id', "INTEGER"],
     ['listes_diffusion', 'type_liste', "TEXT"],
     ['listes_diffusion', 'evenement_json', "TEXT"],
+    // Téléphone (db.js l'ajoute par PRAGMA, donc jamais en PostgreSQL) : sans cette ligne, en production, chaque inscription échouait à
+    // se recopier dans les listes d'événement (« column telephone … does not exist ») et les listes restaient à 0 (2026-12-17).
+    ['listes_diffusion_contacts', 'telephone', "TEXT"],
     ['listes_diffusion_contacts', 'prenom', "TEXT"],
     ['listes_diffusion_contacts', 'nom_famille', "TEXT"],
     ['listes_diffusion_contacts', 'adresse', "TEXT"],

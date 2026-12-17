@@ -198,3 +198,17 @@ test("une personne inscrite est joignable sans demande de contact (message direc
   const bloque = await env.call(orga.jar, 'POST', '/api/conversations', { user_id: inscrit.id });
   assert.equal(bloque.status, 403);
 });
+
+test("chaque colonne de contact utilisée par les listes d'événement existe aussi en PostgreSQL (la production)", () => {
+  // db.js ajoute certaines colonnes par PRAGMA (SQLite seulement) : sans miroir dans pg-init.js, la production plante
+  // (« column telephone … does not exist », 2026-12-17) et les listes d'inscrits restent vides.
+  const fs = require("node:fs"), path = require("node:path");
+  const pg = fs.readFileSync(path.join(__dirname, "..", "server", "pg-init.js"), "utf8");
+  const insert = fs.readFileSync(path.join(__dirname, "..", "server", "dossiers-evenements.js"), "utf8")
+    .match(/INSERT INTO listes_diffusion_contacts \(([^)]+)\)/);
+  assert.ok(insert, "requête d'insertion introuvable");
+  const dansLeSchemaDeBase = ["id", "liste_id", "user_id", "email", "nom", "created_at"];
+  for (const col of insert[1].split(",").map((c) => c.trim()).filter((c) => !dansLeSchemaDeBase.includes(c))) {
+    assert.ok(pg.includes("['listes_diffusion_contacts', '" + col + "'"), "colonne absente de pg-init.js : " + col);
+  }
+});
