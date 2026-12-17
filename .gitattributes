@@ -5,6 +5,9 @@
 # rend « bash: $'\r': command not found ». Ces fichiers restent donc en LF
 # partout, quel que soit le poste.
 *.sh        text eol=lf
+# Meme raison pour les unites systemd : un CRLF laisse un  en fin de valeur,
+# que systemd embarque dans le chemin d'ExecStart ou le nom du service.
+*.service   text eol=lf
 *.yml       text eol=lf
 *.yaml      text eol=lf
 
