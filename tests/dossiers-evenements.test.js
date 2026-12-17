@@ -61,6 +61,15 @@ test("colonnesVisibles masque les colonnes vides ; l'export CSV est complet et p
   assert.ok(csv.split("\r\n")[2].endsWith('"Oui"'), "le contact avec compte est joignable sur Diaspo'Actif");
 });
 
+test("CSV pour Excel français : séparateur « ; » et numéro de téléphone groupé pour garder le 0", () => {
+  const plats = [D.aplatirContact({ id: 1, nom: "A B", prenom: "A", nom_famille: "B", email: "a@x.org", telephone: "0679682316" })];
+  const csv = D.csvTexte(plats, ";");
+  const [entete, ligne] = csv.split("\r\n");
+  assert.ok(entete.startsWith('"Prénom";"Nom";"E-mail"'), "colonnes séparées par des points-virgules");
+  assert.ok(ligne.includes('"06 79 68 23 16"'), "le 0 de tête du téléphone survit à Excel");
+  assert.ok(D.csvTexte(plats).split("\r\n")[0].includes('","'), "séparateur par défaut inchangé");
+});
+
 /* ---------- Intégration ---------- */
 let env;
 test.before(async () => { env = await H.demarrer('dossiers-evenements'); });

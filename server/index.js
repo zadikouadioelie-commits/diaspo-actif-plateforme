@@ -39624,7 +39624,7 @@ ${jsonLd}
       const liste = await db.prepare(`SELECT * FROM listes_diffusion WHERE id=? AND proprietaire_id=?`).get(lid, me.id);
       if (!liste) return sendJSON(res, 404, { error: 'Liste introuvable.' });
       /* 2026-12-10 : export complet — une colonne par information disponible (prénom, nom, e-mail, téléphone, adresse, réponses du formulaire...). */
-      const csv = DOSSIERS_LIB.csvTexte((await DOSSIERS.contactsDeListe(lid)).plats);
+      const csv = DOSSIERS_LIB.csvTexte((await DOSSIERS.contactsDeListe(lid)).plats, ';'); /* « ; » : séparateur d'Excel en français */
       res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="liste-${lid}.csv"` });
       res.end('﻿'+csv);
       return;

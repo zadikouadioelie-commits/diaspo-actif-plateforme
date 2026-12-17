@@ -204,8 +204,21 @@ function cellulePrudente(v) {
   return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
 }
 
-function csvTexte(plats) {
-  return lignesCsv(plats).map(r => r.map(v => `"${cellulePrudente(v).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+/* Excel en français sépare les colonnes par « ; » : sans cela tout le fichier tient dans la colonne A (2026-12-18).
+   Un numéro français à 10 chiffres est groupé par deux (06 79 68 23 16) : Excel garde alors le 0 de tête. */
+function telephoneLisible(v) {
+  const s = String(v == null ? "" : v).trim();
+  return /^0\d{9}$/.test(s) ? s.replace(/(\d{2})(?=\d)/g, "$1 ") : s;
+}
+
+function csvTexte(plats, separateur = ",") {
+  const lignes = lignesCsv(plats);
+  const cols = colonnesVisibles(plats);
+  const iTel = cols.findIndex(c => c.cle === "telephone");
+  return lignes.map((r, n) => r.map((v, i) => {
+    const val = (n > 0 && i === iTel) ? telephoneLisible(v) : v;
+    return `"${cellulePrudente(val).replace(/"/g, '""')}"`;
+  }).join(separateur)).join("\r\n");
 }
 
 /* ===========================================================
