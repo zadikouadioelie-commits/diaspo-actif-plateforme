@@ -1301,6 +1301,9 @@ const COLONNES_MIGRATION = [
     ['adhesion_membres', 'card_updated_by', 'INTEGER'],
     ['adhesion_membres', 'numero_adherent', 'TEXT'],
     ['adhesion_membres', 'fonction', 'TEXT'],
+    /* Membres « par affiliation » (2026-12-19, server/adhesion-affiliation.js) : catégorie de la fiche + formule technique. */
+    ['adhesion_membres', 'origine', "TEXT DEFAULT 'paiement'"],
+    ['adhesion_formules', 'origine', 'TEXT'],
     // Module Adhésions — incrément 6 (2026-08-07) : sync avec le module Affiliations (miroir des ALTER db.js)
     ['initiative_membres', 'formule_id', 'INTEGER'],
     ['initiative_membres', 'mode_adhesion', 'TEXT'],

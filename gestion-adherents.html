@@ -142,6 +142,21 @@
 .gda-bande .prochaine{flex:1;min-width:200px;font-size:12.5px;color:var(--doux)}
 .pill.part{background:rgba(45,212,191,.16);color:#5eead4;border:1px solid rgba(45,212,191,.5)}
 .pill.warn{background:rgba(245,179,1,.16);color:#fcd34d;border:1px solid rgba(245,179,1,.55)}
+/* Membres par paiement / par affiliation (2026-12-19) */
+.pill.cat-aff{background:rgba(129,140,248,.16);color:#a5b4fc;border:1px solid rgba(129,140,248,.5)}
+.pill.cat-pai{background:rgba(245,179,1,.12);color:var(--or2);border:1px solid rgba(245,179,1,.4)}
+.gda-cats{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.gda-cat{display:inline-flex;align-items:center;gap:8px;background:var(--pan);border:1px solid var(--bord);color:var(--txt);border-radius:999px;padding:9px 16px;font:inherit;font-weight:700;font-size:13.5px;cursor:pointer}
+.gda-cat b{font-weight:800;background:rgba(255,255,255,.08);border-radius:999px;padding:1px 9px;font-size:12.5px}
+.gda-cat[aria-pressed="true"]{border-color:var(--or);background:rgba(245,179,1,.12);color:#ffe9a8}
+.gda-cat[data-cat="affiliation"][aria-pressed="true"]{border-color:#818cf8;background:rgba(129,140,248,.16);color:#c7d2fe}
+.gda-cat:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.gda-aff-bloc{border:1px solid rgba(129,140,248,.45);border-radius:12px;padding:12px;margin-top:14px;background:rgba(129,140,248,.07)}
+.gda-aff-bloc p{margin:6px 0 10px;font-size:13px;color:var(--doux);line-height:1.5}
+.gda-aff-champs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gda-aff-champs label{display:grid;gap:4px;font-size:12.5px;color:var(--doux);font-weight:700}
+.gda-aff-sans{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:13.5px;font-weight:700}
+.gda-aff-sans input{width:auto}
 @media (max-width:1100px){.gda-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.gda-main,.gda-main.avec-fiche{grid-template-columns:230px minmax(0,1fr)}
   .gda-fiche{position:fixed;inset:auto 0 0 0;max-height:82vh;z-index:900;border-radius:18px 18px 0 0;box-shadow:0 -20px 50px rgba(0,0,0,.6)}}
 @media (max-width:900px){.gda-main,.gda-main.avec-fiche{grid-template-columns:1fr}.gda-filtres-pan summary{cursor:pointer;font-weight:800}}
@@ -242,11 +257,11 @@ const lireLS = (k, d) => { try { const v = localStorage.getItem(k); return v ? J
 const ecrireLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 
 const COLS = [
-  ['numero', 'N° adhérent', true], ['nom', 'Nom et prénom', true], ['fonction', 'Fonction', false], ['adhesion', "Date d'adhésion", true],
-  ['naissance', 'Année de naissance', true], ['email', 'E-mail', false], ['tel', 'Téléphone', true], ['ville', 'Ville', false],
+  ['numero', 'N° adhérent', true], ['nom', 'Nom et prénom', true], ['categorie', 'Catégorie', true], ['fonction', 'Fonction', false], ['adhesion', "Date d'adhésion", true],
+  ['fin', "Fin d'adhésion", true], ['naissance', 'Année de naissance', true], ['email', 'E-mail', false], ['tel', 'Téléphone', true], ['ville', 'Ville', false],
   ['statut', 'Statut du membre', false], ['carte', 'Statut carte', true]
 ];
-const ST = { init: null, formules: [], fiches: [], affilies: [], lignes: [], filtrees: [], page: 1, parPage: 10, sel: new Set(), cols: lireLS('gda_cols', null) || Object.fromEntries(COLS.map(c => [c[0], c[2]])),
+const ST = { init: null, formules: [], fiches: [], affilies: [], lignes: [], filtrees: [], page: 1, parPage: 10, sel: new Set(), cols: { ...Object.fromEntries(COLS.map(c => [c[0], c[2]])), ...(lireLS('gda_cols', null) || {}) }, cat: 'tous',
   filtres: { q: '', statut: '', carte: '', fonction: '', annee: '', pays: '', tri: 'adhesion_desc' }, detail: null, sousOnglet: 'infos', onglet: 'membres' };
 
 function toast(msg, erreur) {
@@ -313,8 +328,9 @@ async function recharger() {
   const lies = new Set(ST.fiches.filter(f => f.linked_user_id).map(f => Number(f.linked_user_id)));
   const virtuels = ST.affilies.filter(a => a.statut === 'accepte' && !lies.has(Number(a.user_id))).map(a => ({
     virtuel: true, id: 'u' + a.user_id, user_id: a.user_id, nom: a.nom, prenom: a.prenom, email: a.email, photo: a.avatar_url, fonction: a.fonction,
-    statut: 'affilie', numero_affiche: '—', date_adhesion: a.created_at, card_status: null }));
-  ST.lignes = [...ST.fiches.map(f => ({ ...f, virtuel: false })), ...virtuels];
+    statut: 'affilie', numero_affiche: '—', date_adhesion: a.created_at, card_status: null, categorie: 'affiliation' }));
+  /* Catégorie (2026-12-19) : « par affiliation » = reconnu membre par son affiliation, sans paiement sur la plateforme ; « par paiement » = a réglé via « Adhérer » (ou saisie manuelle). */
+  ST.lignes = [...ST.fiches.map(f => ({ ...f, virtuel: false, categorie: f.origine === 'affiliation' ? 'affiliation' : 'paiement' })), ...virtuels];
   /* Partenaires (2026-12-06) : chaque ligne qui correspond à un compte affilié partenaire porte sa situation (actif, à renouveler, expiré…). */
   { const parCompte = new Map(ST.affilies.filter(a => a.statut === 'accepte').map(a => [Number(a.user_id), a]));
     ST.lignes.forEach(m => { const a = parCompte.get(Number(m.virtuel ? m.user_id : m.linked_user_id)); m.part_sit = a ? situationPart(a) : null; }); }
@@ -341,6 +357,7 @@ function appliquerFiltres(rendre = true) {
     if (f.fonction && (m.fonction || '') !== f.fonction) return false;
     if (f.annee && String(m.date_adhesion || '').slice(0, 4) !== f.annee) return false;
     if (f.pays && (m.pays || '') !== f.pays) return false;
+    if (ST.cat !== 'tous' && m.categorie !== ST.cat) return false;
     return true;
   });
   const cmpNom = (a, b) => `${a.nom || ''} ${a.prenom || ''}`.localeCompare(`${b.nom || ''} ${b.prenom || ''}`, 'fr', { sensitivity: 'base' });
@@ -369,7 +386,10 @@ document.querySelector('.gda-onglets').addEventListener('click', e => {
 function rendreMembres() {
   const fonctions = optionsDistinctes('fonction'), annees = optionsDistinctes(null, m => String(m.date_adhesion || '').slice(0, 4)).reverse(), pays = optionsDistinctes('pays');
   const f = ST.filtres, opt = (v, cur, lib) => `<option value="${esc(v)}" ${String(cur) === String(v) ? 'selected' : ''}>${esc(lib ?? v)}</option>`;
+  const nCat = c => ST.lignes.filter(m => m.categorie === c).length;
   $('#gda-zone').innerHTML = `
+  <div class="gda-cats" id="gda-cats" role="group" aria-label="Catégorie de membres">${[['tous', '👥 Tous les membres', ST.lignes.length], ['paiement', '💳 Membres par paiement', nCat('paiement')], ['affiliation', '🔗 Membres par affiliation', nCat('affiliation')]]
+    .map(x => `<button type="button" class="gda-cat" data-cat="${x[0]}" aria-pressed="${ST.cat === x[0]}">${x[1]} <b>${x[2]}</b></button>`).join('')}</div>
   <div class="gda-main ${ST.detail ? 'avec-fiche' : ''}" id="gda-main">
     <aside class="gda-pan gda-filtres-pan"><details open><summary style="font-weight:800;font-size:17px;list-style:none">🔎 Filtres de recherche</summary>
       <div class="gda-filtres">
@@ -397,7 +417,8 @@ function rendreMembres() {
   let t; bind('#f-q', 'input', () => { clearTimeout(t); t = setTimeout(lire, 200); });
   ['#f-statut', '#f-carte', '#f-fonction', '#f-annee', '#f-pays', '#f-tri'].forEach(s => bind(s, 'change', lire));
   bind('#f-appliquer', 'click', lire);
-  bind('#f-reset', 'click', () => { ST.filtres = { q: '', statut: '', carte: '', fonction: '', annee: '', pays: '', tri: 'adhesion_desc' }; appliquerFiltres(false); rendreMembres(); });
+  bind('#f-reset', 'click', () => { ST.filtres = { q: '', statut: '', carte: '', fonction: '', annee: '', pays: '', tri: 'adhesion_desc' }; ST.cat = 'tous'; appliquerFiltres(false); rendreMembres(); });
+  $('#gda-cats').addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (!b) return; ST.cat = b.dataset.cat; ST.detail = null; appliquerFiltres(false); rendreMembres(); });
   bind('#gda-export', 'click', exporterCsv);
   bind('#gda-colbtn', 'click', e => { const m = $('#gda-colmenu'); m.hidden = !m.hidden; e.currentTarget.setAttribute('aria-expanded', String(!m.hidden)); });
   $('#gda-colmenu').addEventListener('change', e => { const c = e.target.dataset.col; if (!c) return; ST.cols[c] = e.target.checked; ecrireLS('gda_cols', ST.cols); rendreListe(); });
@@ -415,6 +436,10 @@ function celluleCol(m, c) {
     case 'tel': return m.telephone ? esc(m.telephone) : '—';
     case 'ville': return esc(m.ville || '—');
     case 'statut': { const s = STATUT[m.statut] || [m.statut, 'neutre']; return `<span class="pill ${s[1]}">${esc(s[0])}</span>`; }
+    case 'categorie': return m.categorie === 'affiliation'
+      ? `<span class="pill cat-aff" title="Reconnu membre par son affiliation : adhésion réglée hors Diaspo'Actif">🔗 Par affiliation</span><small style="display:block;color:var(--doux);font-size:11.5px;margin-top:3px">0 € · hors plateforme</small>`
+      : '<span class="pill cat-pai" title="A réglé son adhésion sur Diaspo\'Actif">💳 Par paiement</span>';
+    case 'fin': return m.virtuel ? '—' : m.date_expiration ? esc(fr(m.date_expiration)) : (m.categorie === 'affiliation' ? '<span class="pill neutre">Sans échéance</span>' : '—');
     case 'carte': return m.card_status && !m.virtuel
       ? `<button type="button" class="pill ${m.card_status} gda-pillbtn" data-act="carte" aria-haspopup="menu" title="Cliquer pour faire évoluer le statut de la carte" aria-label="Statut de la carte : ${CARTE[m.card_status]}. Changer le statut">${CARTE_ICO[m.card_status]} ${CARTE[m.card_status]} <span aria-hidden="true">▾</span></button>`
       : '<span class="pill neutre">—</span>';
@@ -480,6 +505,12 @@ function rendreFiche() {
       ${ligneDl('Compte Diaspo\'Actif', f.linked_user_id ? `🟢 Relié${m.compte_nom ? ' à ' + esc(m.compte_nom) : ''} · <a href="profil.html?id=${f.linked_user_id}" target="_blank" rel="noopener" style="color:#93c5fd">voir le profil</a> · <button class="gda-lien" data-fiche-act="relier">gérer</button>` : m.virtuel ? `🟢 <a href="profil.html?id=${m.user_id}" target="_blank" rel="noopener" style="color:#93c5fd">voir le profil</a>` : m.compte_propose ? `🟡 Compte trouvé avec cet e-mail : <b>${esc(m.compte_propose.nom)}</b> · <button class="gda-relier trouve" data-fiche-act="relier">✨ Relier</button>` : '⚪ Externe (sans compte) · <button class="gda-relier" data-fiche-act="relier">🔗 Relier à un compte</button>')}
       ${(() => { const a = affilieDe(m); return a ? ligneDl('Partenariat', a.partenaire ? `🤝 <b>Partenaire</b> · ${esc(texteDuree(a))} · <button class="gda-lien" data-fiche-act="partenariat">gérer</button>` : `<button class="gda-lien" data-fiche-act="partenariat">Définir comme partenaire</button>`) : ''; })()}
       ${ligneDl('Observations', esc(f.observations))}</dl>
+      ${m.categorie === 'affiliation' && !m.virtuel ? (() => { const d1 = String(f.date_adhesion || '').slice(0, 10), d2 = String(f.date_expiration || '').slice(0, 10);
+        return `<div class="gda-aff-bloc" id="gda-aff-bloc"><b>🔗 Adhésion par affiliation</b>
+        <p>Ce compte est membre parce qu'il est affilié à votre initiative : son adhésion a été réglée hors Diaspo'Actif. Vous pouvez fixer ici sa durée ; sans date de fin, il reste membre sans échéance.</p>
+        <div class="gda-aff-champs"><label for="aff-debut">Début de l'adhésion<input type="date" id="aff-debut" value="${esc(d1)}"></label><label for="aff-fin">Fin de l'adhésion<input type="date" id="aff-fin" value="${esc(d2)}" ${d2 ? '' : 'disabled'}></label></div>
+        <label class="gda-aff-sans"><input type="checkbox" id="aff-sans" ${d2 ? '' : 'checked'}> Sans échéance</label>
+        <button class="gda-btn or sm" data-fiche-act="aff-dates">💾 Enregistrer les dates</button></div>`; })() : ''}
       ${m.virtuel ? `<div style="margin-top:14px;display:grid;gap:8px"><p style="margin:0;font-size:13px;color:var(--doux)">Ce compte est affilié à votre initiative mais n'a pas encore de fiche adhérent (n°, carte, cotisation).</p><button class="gda-btn or" data-fiche-act="creer">＋ Créer sa fiche adhérent</button></div>` : ''}`;
   } else if (ST.sousOnglet === 'carte') {
     const cs = m.card_status || 'not_edited';
@@ -501,7 +532,7 @@ function rendreFiche() {
     corps = `${rect.length ? `<h4 style="margin:0 0 8px">Demandes de rectification</h4><ul class="gda-hist" style="margin-bottom:14px">${rect.map(r => `<li><b>${r.statut === 'ouverte' ? '🟠 Ouverte' : '✅ Traitée'}</b> — ${esc(r.message)}<small>${esc(frHeure(r.created_at))}${r.reponse ? ' · Réponse : ' + esc(r.reponse) : ''}</small>${r.statut === 'ouverte' ? `<button class="gda-btn sm" data-rect="${r.id}" style="margin-top:6px">Marquer comme traitée</button>` : ''}</li>`).join('')}</ul>` : ''}
       <h4 style="margin:0 0 8px">Journal des modifications</h4>${c ? (j.length ? `<ul class="gda-hist">${j.map(x => `<li>${esc(x.details || x.action)}<small>${esc(frHeure(x.created_at))}${x.acteur_nom ? ' · ' + esc(x.acteur_nom) : ''}</small></li>`).join('')}</ul>` : '<div class="gda-vide" style="padding:8px">Aucune entrée.</div>') : '<div class="gda-vide" style="padding:8px">Chargement…</div>'}`;
   }
-  el.innerHTML = `<div class="gda-fiche-tete">${avatar(m, true)}<div><h3>${esc(m.nom)} ${esc(m.prenom || '')}</h3><span class="pill ${s[1]}">${esc(s[0])}</span> <span class="pill neutre">${esc(m.numero_affiche)}</span></div><button class="gda-fermer" id="gda-fermer" aria-label="Fermer la fiche">×</button></div>
+  el.innerHTML = `<div class="gda-fiche-tete">${avatar(m, true)}<div><h3>${esc(m.nom)} ${esc(m.prenom || '')}</h3><span class="pill ${s[1]}">${esc(s[0])}</span> <span class="pill neutre">${esc(m.numero_affiche)}</span> <span class="pill ${m.categorie === 'affiliation' ? 'cat-aff' : 'cat-pai'}">${m.categorie === 'affiliation' ? '🔗 Par affiliation' : '💳 Par paiement'}</span></div><button class="gda-fermer" id="gda-fermer" aria-label="Fermer la fiche">×</button></div>
     ${sous.length > 1 ? `<div class="gda-sous" role="tablist">${sous.map(x => `<button role="tab" data-sous="${x[0]}" aria-selected="${x[0] === ST.sousOnglet}">${x[1]}</button>`).join('')}</div>` : ''}
     ${corps}
     ${m.virtuel ? '' : `<div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="gda-btn" data-fiche-act="modifier" style="flex:1;justify-content:center">✏️ Modifier</button><button class="gda-btn or" data-fiche-act="voircarte" style="flex:1;justify-content:center">💳 Voir la carte</button></div>`}`;
@@ -518,6 +549,11 @@ document.addEventListener('click', async e => {
   const act = e.target.closest('[data-fiche-act]')?.dataset.ficheAct; if (!act) return;
   if (act === 'modifier') return ouvrirEdition(m.id);
   if (act === 'relier') return ouvrirRelier(m.id);
+  if (act === 'aff-dates') {
+    const sans = $('#aff-sans').checked, debut = $('#aff-debut').value, fin = $('#aff-fin').value;
+    try { await api('PUT', `/adhesion-membres/${m.id}`, { ...(debut ? { date_adhesion: debut } : {}), date_expiration: sans ? '' : fin, sans_echeance: sans });
+      toast(sans || !fin ? 'Adhésion enregistrée : sans échéance ✅' : `Fin d'adhésion programmée au ${fr(fin)} ✅`); await recharger(); ST.complet = null; ouvrirFiche(m.id, 'infos'); }
+    catch (err) { toast(err.message || 'Enregistrement impossible.', true); } return; }
   if (act === 'partenariat') { const a = affilieDe(m); return a && ouvrirPartenariat(a.user_id); }
   if (act === 'creer') return ouvrirAjout({ nom: m.nom, prenom: m.prenom, email: m.email, fonction: m.fonction, linked_user_id: m.user_id });
   if (act === 'voircarte') return voirCarte(m);
@@ -530,6 +566,7 @@ document.addEventListener('click', async e => {
     try { await api('PUT', `/adhesion-membres/${m.id}`, { statut: cible }); toast('Statut mis à jour ✅'); await recharger(); ST.complet = null; ouvrirFiche(m.id, 'cotis'); } catch (err) { toast(err.message, true); }
   }
 });
+document.addEventListener('change', e => { if (e.target.id !== 'aff-sans') return; const f = $('#aff-fin'); if (f) { f.disabled = e.target.checked; if (e.target.checked) f.value = ''; } });
 async function rafraichirFiche(m) { ST.complet = await api('GET', `/adhesion-membres/${m.id}/fiche`); rendreFiche(); }
 
 /* Statut de la carte : un seul actif, confirmation pour « Livrée », motif obligatoire pour un retour en arrière. */
@@ -726,8 +763,8 @@ function ouvrirCotisation(m) {
 /* ============ Export (informations autorisées, liste filtrée ou sélection) ============ */
 function exporterCsv() {
   const base = ST.sel.size ? ST.lignes.filter(m => ST.sel.has(String(m.id))) : ST.filtrees;
-  const ent = ["N° adhérent", 'Nom', 'Prénom', 'Fonction', "Date d'adhésion", 'Année de naissance', 'E-mail', 'Téléphone', 'Adresse postale', 'Ville', 'Pays', 'Statut du membre', 'Statut de la carte', 'Année de cotisation'];
-  const l = base.map(m => [m.numero_affiche, m.nom, m.prenom, m.fonction, fr(m.date_adhesion), m.annee_naissance, m.email, m.telephone, m.adresse, m.ville, m.pays, (STATUT[m.statut] || [m.statut])[0], m.card_status ? CARTE[m.card_status] : '', m.annee_cotisation]);
+  const ent = ["N° adhérent", 'Nom', 'Prénom', 'Fonction', "Date d'adhésion", 'Année de naissance', 'E-mail', 'Téléphone', 'Adresse postale', 'Ville', 'Pays', 'Statut du membre', 'Catégorie', "Fin d'adhésion", 'Statut de la carte', 'Année de cotisation'];
+  const l = base.map(m => [m.numero_affiche, m.nom, m.prenom, m.fonction, fr(m.date_adhesion), m.annee_naissance, m.email, m.telephone, m.adresse, m.ville, m.pays, (STATUT[m.statut] || [m.statut])[0], m.categorie === 'affiliation' ? 'Par affiliation' : 'Par paiement', fr(m.date_expiration), m.card_status ? CARTE[m.card_status] : '', m.annee_cotisation]);
   const csv = [ent, ...l].map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' })); a.download = 'adherents.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   toast(`${l.length} adhérent${l.length > 1 ? 's' : ''} exporté${l.length > 1 ? 's' : ''} ✅`);

@@ -8546,6 +8546,12 @@ route("PUT", "/api/adhesion-membres/:id", async (req, res, params, body) => {
   if (!m) return sendJSON(res, 404, { error: "Membre introuvable." });
   if (Number(m.owner_user_id) !== Number(user.id)) return sendJSON(res, 403, { error: "Réservé au propriétaire." });
   if (!(await exigerPremium(user, res, "adhesions"))) return;
+  /* Membre par affiliation (2026-12-19) : depuis la fiche, régler la date de début, PROGRAMMER LA FIN de l'adhésion, ou la déclarer « sans échéance ».
+     Contrôlé en premier : une date refusée n'enregistre rien d'autre. Réservé aux fiches « par affiliation » (une fiche « par paiement » suit ses règles de paiement). */
+  if (body.date_adhesion !== undefined || body.date_expiration !== undefined || body.sans_echeance !== undefined) {
+    const rd = await AdhesionAffiliation.reglerDates(Number(m.id), { debut: body.date_adhesion, fin: body.date_expiration, sansEcheance: !!body.sans_echeance }, { acteur: user });
+    if (rd.erreur) return sendJSON(res, 400, { error: rd.erreur });
+  }
   const { nom, prenom, email, telephone, adresse, pays, ville, observations, statut, formule_id } = body;
   /* Dossier des adhérents (2026-11-05) : absent du corps = inchangé ; '' = effacé (date de naissance). */
   let naissanceMaj = m.date_naissance || null;
@@ -15670,6 +15676,20 @@ const Partenariats_normaliser = PartenariatsModule.normaliser;
 const Partenariats = PartenariatsModule.creer({ db, creerNotif, envoyerEmail: (m) => require("./mailer").sendEmail(m), journalInit });
 Partenariats.installerRoutes({ route, sendJSON, getCurrentUser, getInitiativeByIdOrSlug });
 
+/* Membres « par affiliation » : une affiliation ACCEPTÉE reconnaît automatiquement le compte comme membre de l'association, sans paiement sur la plateforme
+   (fiche du registre, catégorie « par affiliation », dates de début/fin facultatives) — server/adhesion-affiliation.js. */
+const AdhesionAffiliationModule = require("./adhesion-affiliation");
+const AdhesionAffiliation = AdhesionAffiliationModule.creer({ db, journaliser: journaliserAdhesion });
+
+/* Rattrapage des affiliations DÉJÀ acceptées (même règle que pour les nouvelles). Administrateur seulement. Sans « dry_run: false » dans le corps : comptage à blanc, RIEN n'est écrit. */
+route("POST", "/api/admin/adhesion-affiliation/rattrapage", async (req, res, params, body) => {
+  const admin = await exigerAdmin(req, res); if (!admin) return;
+  const dryRun = !(body && body.dry_run === false);
+  const initiativeId = body && body.initiative_id ? Number(body.initiative_id) : null;
+  const bilan = await AdhesionAffiliation.rattrapage({ dryRun, initiativeId });   // chaque fiche créée s'inscrit elle-même au journal de l'association (« Reconnu membre par affiliation »)
+  sendJSON(res, 200, bilan);
+});
+
 /* ---------- Membres d'une initiative ---------- */
 route("GET", "/api/initiatives/:id/membres", async (req, res, params) => {
   /* Liste réservée au responsable (et à l'administrateur) : elle porte les e-mails des membres et des invités, et n'avait AUCUN contrôle d'accès
@@ -15794,12 +15814,16 @@ route("POST", "/api/initiatives/:id/membres", async (req, res, params, body) => 
   /* Partenaire (2026-12-06) : la case « partenaire » et la durée sont contrôlées AVANT d'inscrire l'invitation, pour ne jamais laisser une invitation à moitié enregistrée. */
   const partenariat = Partenariats_normaliser(body);
   if (partenariat.erreur) return sendJSON(res, 400, { error: partenariat.erreur });
+  /* Membre par affiliation (2026-12-19) : début/fin de l'adhésion, FACULTATIFS (vides = acceptés quand même, sans échéance), contrôlés avant d'inscrire l'invitation. */
+  const datesAdhesion = AdhesionAffiliationModule.normaliserDates(body.adhesion_debut, body.adhesion_fin);
+  if (datesAdhesion.erreur) return sendJSON(res, 400, { error: datesAdhesion.erreur });
   try {
     await db.prepare("INSERT INTO initiative_membres (initiative_id, user_id, fonction, message, statut) VALUES (?, ?, ?, ?, 'en_attente')").run(params.id, userId, fonction || null, message || null);
   } catch(e) {
     if (e.message.includes("UNIQUE")) return sendJSON(res, 409, { error: "Ce membre a déjà été invité." });
     throw e;
   }
+  await AdhesionAffiliation.memoriserDates(Number(params.id), Number(userId), datesAdhesion.debut, datesAdhesion.fin);
   if (partenariat.partenaire) await Partenariats.appliquer(Number(params.id), Number(userId), partenariat);
   try {
     await db.prepare("INSERT INTO notifications (user_id, type, titre, contenu, data_json) VALUES (?, ?, ?, ?, ?)").run(
@@ -15839,9 +15863,20 @@ route("PUT", "/api/initiatives/:id/membres/:userId", async (req, res, params, bo
         : await evaluerProfilDuCompte(user);
       if (evAccepter && evAccepter.pct < Completude.SEUIL_PCT) return sendJSON(res, 403, erreurProfilIncomplet(evAccepter, MSG_PROFIL_INCOMPLET_VALIDER));
     }
+    /* Membre par affiliation (2026-12-19) : le responsable qui ACCEPTE une demande peut fixer début/fin d'adhésion (facultatifs) ; pour une invitation ils ont été choisis à l'envoi. */
+    if (statut === 'accepte' && estDemande && (body.adhesion_debut !== undefined || body.adhesion_fin !== undefined)) {
+      const dAdh = AdhesionAffiliationModule.normaliserDates(body.adhesion_debut, body.adhesion_fin);
+      if (dAdh.erreur) return sendJSON(res, 400, { error: dAdh.erreur });
+      await AdhesionAffiliation.memoriserDates(Number(params.id), Number(params.userId), dAdh.debut, dAdh.fin);
+    }
     await db.prepare("UPDATE initiative_membres SET statut = ?, updated_at = datetime('now') WHERE initiative_id = ? AND user_id = ?").run(statut, params.id, params.userId);
     await syncListeAffiliations(params.id);
     await Partenariats.synchroniser(Number(params.id), Number(params.userId));   // un partenaire n'apparaît sur le profil public qu'une fois l'affiliation acceptée
+    /* Membre par affiliation : acceptée → fiche créée (ou réactivée) dans le registre ; refusée après coup → fiche suspendue. Ne bloque jamais l'affiliation elle-même. */
+    try {
+      if (statut === 'accepte') await AdhesionAffiliation.membreDepuisAffiliation(Number(params.id), Number(params.userId), { acteur: user });
+      else await AdhesionAffiliation.retirerMembreAffiliation(Number(params.id), Number(params.userId), { acteur: user });
+    } catch (e) { console.error('[adhesion-affiliation]', e.message); }
     const u = await db.prepare("SELECT nom, prenom FROM users WHERE id = ?").get(parseInt(params.userId));
     if (estDemande) {
       const msgs = {
@@ -15899,6 +15934,8 @@ route("DELETE", "/api/initiatives/:id/membres/:userId", async (req, res, params)
   await db.prepare("DELETE FROM initiative_membres WHERE initiative_id = ? AND user_id = ?").run(params.id, params.userId);
   await syncListeAffiliations(params.id);
   await Partenariats.synchroniser(Number(params.id), Number(params.userId));   // fin de l'affiliation = le partenaire quitte le profil public
+  /* Membre par affiliation (2026-12-19) : la fiche « par affiliation » est suspendue (jamais supprimée : historique conservé) ; une fiche « par paiement » n'est pas touchée. */
+  try { await AdhesionAffiliation.retirerMembreAffiliation(Number(params.id), Number(params.userId), { acteur: user }); } catch (e) { console.error('[adhesion-affiliation]', e.message); }
   /* Notifier l'autre partie (celle qui n'a pas initié la suppression) */
   const estInitiePasResponsable = user.id === parseInt(params.userId);
   const destinataireId = estInitiePasResponsable ? init.owner_user_id : parseInt(params.userId);
@@ -15937,12 +15974,16 @@ route("POST", "/api/annuaire/inviter-affiliation/:userId", async (req, res, para
   const target = await db.prepare("SELECT id, nom, prenom FROM users WHERE id = ?").get(params.userId);
   if (!target) return sendJSON(res, 404, { error: "Utilisateur introuvable." });
   const { fonction, message } = body;
+  /* Membre par affiliation (2026-12-19) : début/fin d'adhésion facultatifs. */
+  const datesAdhAnnuaire = AdhesionAffiliationModule.normaliserDates(body.adhesion_debut, body.adhesion_fin);
+  if (datesAdhAnnuaire.erreur) return sendJSON(res, 400, { error: datesAdhAnnuaire.erreur });
   try {
     await db.prepare("INSERT INTO initiative_membres (initiative_id, user_id, fonction, message, statut) VALUES (?, ?, ?, ?, 'en_attente')").run(init.id, params.userId, fonction || null, message || null);
   } catch(e) {
     if (e.message.includes("UNIQUE")) return sendJSON(res, 409, { error: "Ce membre a déjà été invité ou est déjà affilié." });
     throw e;
   }
+  await AdhesionAffiliation.memoriserDates(Number(init.id), Number(params.userId), datesAdhAnnuaire.debut, datesAdhAnnuaire.fin);
   try {
     await db.prepare("INSERT INTO notifications (user_id, type, titre, contenu, data_json) VALUES (?, ?, ?, ?, ?)").run(
       params.userId, 'affiliation_initiative',
@@ -36407,6 +36448,7 @@ async function handleRequest(req, res) {
     }
     try {
       const { sendEmail } = require('./mailer');
+      /* Les membres « par affiliation » (2026-12-19) sont exclus de la requête ci-dessous : aucune relance « renouvelez votre cotisation » pour quelqu'un qui n'a rien payé ici. */
       const membres = await db.prepare(`
         SELECT m.*, f.nom AS formule_nom, i.nom AS init_nom, u.email AS user_email,
           f.mode_validite AS formule_mode,
@@ -36416,6 +36458,7 @@ async function handleRequest(req, res) {
         JOIN initiatives i ON i.id = m.initiative_id
         LEFT JOIN users u ON u.id = m.linked_user_id
         WHERE m.date_expiration IS NOT NULL AND m.statut NOT IN ('suspendu','radie')
+          AND COALESCE(m.origine,'paiement') <> 'affiliation'
       `).all();
       /* Liens de paiement supplémentaires de chaque association — lecture à part pour qu'une colonne absente ne bloque jamais les relances. */
       const liensParInit = {};

@@ -2588,6 +2588,10 @@ const MIGRATIONS = [
   ["adhesion_membres", "card_updated_by INTEGER"],
   ["adhesion_membres", "numero_adherent TEXT"],
   ["adhesion_membres", "fonction TEXT"],
+  /* Membres « par affiliation » (2026-12-19, server/adhesion-affiliation.js) : catégorie de la fiche (par paiement / par affiliation) et formule technique
+     « Membre par affiliation » (inactive, jamais proposée sur la page publique « Adhérer »). Fiches existantes = par paiement. */
+  ["adhesion_membres", "origine TEXT DEFAULT 'paiement'"],
+  ["adhesion_formules", "origine TEXT"],
   // Module Paramètres du compte — taxonomie "domaine d'activité" unifiée (2026-09-04) :
   // un domaine (liste fermée avec icône, assets/domaines-activite.js) + jusqu'à 2 sous-domaines
   // en texte libre, partagée entre comptes individuels (users) et initiatives, remplaçant à

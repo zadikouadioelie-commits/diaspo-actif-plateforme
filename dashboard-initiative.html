@@ -2290,7 +2290,7 @@ async function initRelaisDiasporaWidget(me, api) {
 
     <!-- Modale : inviter un membre (poste + message) -->
     <div id="aff-invite-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center;">
-      <div style="background:var(--card);border-radius:16px;padding:24px;max-width:440px;width:92%;">
+      <div style="background:#0f1836;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:24px;max-width:440px;width:92%;max-height:92vh;overflow-y:auto;">
         <h3 style="margin:0 0 4px;">Proposer une affiliation</h3>
         <p id="aff-invite-nom" style="margin:0 0 16px;color:var(--muted);font-size:13px;"></p>
         <label style="font-size:12.5px;font-weight:700;color:var(--muted);display:block;margin-bottom:4px;">Poste / fonction</label>
@@ -2317,6 +2317,14 @@ async function initRelaisDiasporaWidget(me, api) {
             </select>
             <input type="date" id="aff-part-date" style="display:none;width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13.5px;margin-top:8px;">
           </div>
+        </div>
+        <div id="aff-invite-dates" style="margin-bottom:12px;">
+          <div style="font-size:12.5px;font-weight:700;color:var(--muted);margin-bottom:4px;">Durée de l'adhésion (facultatif)</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <label for="aff-invite-debut" style="font-size:12px;color:var(--muted);display:grid;gap:3px;">Début<input type="date" id="aff-invite-debut" style="padding:8px;border:1px solid var(--border);border-radius:8px;font-size:13.5px;"></label>
+            <label for="aff-invite-fin" style="font-size:12px;color:var(--muted);display:grid;gap:3px;">Fin<input type="date" id="aff-invite-fin" style="padding:8px;border:1px solid var(--border);border-radius:8px;font-size:13.5px;"></label>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-top:5px;line-height:1.45;">Dès que l'affiliation est acceptée, le compte devient membre de votre initiative (adhésion réglée hors Diaspo'Actif). Vous pourrez régler ces dates plus tard depuis la gestion des adhérents ; sans date de fin, il reste membre sans échéance.</div>
         </div>
         <label style="font-size:12.5px;font-weight:700;color:var(--muted);display:block;margin-bottom:4px;">Message (optionnel)</label>
         <textarea id="aff-invite-message" rows="3" style="width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13.5px;resize:vertical;"></textarea>
@@ -11834,6 +11842,7 @@ window.affOuvrirInviteMultiple = function() {
   document.getElementById('aff-invite-poste-autre').value = '';
   document.getElementById('aff-invite-poste-autre').style.display = 'none';
   document.getElementById('aff-invite-message').value = '';
+  document.getElementById('aff-invite-debut').value = ''; document.getElementById('aff-invite-fin').value = '';
   document.getElementById('aff-invite-error').style.display = 'none';
   document.getElementById('aff-search-input').value = '';
   document.getElementById('aff-search-results').style.display = 'none';
@@ -11887,12 +11896,15 @@ window.affEnvoyerInvitation = async function() {
   if (!ids.length) return;
   const part = affPartenariatDuFormulaire();
   if (part.erreur) { errEl.textContent = part.erreur; errEl.style.display = 'block'; return; }
+  /* Durée de l'adhésion (2026-12-19) : facultative — vide, l'affiliation est acceptée quand même (membre sans échéance). */
+  const adhesionDebut = document.getElementById('aff-invite-debut').value, adhesionFin = document.getElementById('aff-invite-fin').value;
+  if (adhesionDebut && adhesionFin && adhesionFin < adhesionDebut) { errEl.textContent = "La date de fin doit être après la date de début."; errEl.style.display = 'block'; return; }
   /* Envoi en lot (2026-09-09) : la route /initiatives/:id/membres n'accepte qu'un userId à la
      fois — pas de changement serveur nécessaire, on l'appelle une fois par compte sélectionné.
      allSettled plutôt que Promise.all : un compte déjà invité ne doit pas empêcher l'envoi aux
      autres — les échecs sont listés à l'utilisateur, les réussites restent acquises. */
   const resultats = await Promise.allSettled(ids.map(id =>
-    api('POST', `/initiatives/${window.__vitrineInitId}/membres`, { userId: Number(id), fonction: fonction || null, message: message || null, ...part })
+    api('POST', `/initiatives/${window.__vitrineInitId}/membres`, { userId: Number(id), fonction: fonction || null, message: message || null, adhesion_debut: adhesionDebut || null, adhesion_fin: adhesionFin || null, ...part })
   ));
   const echecs = resultats
     .map((r, i) => r.status === 'rejected' ? affSelection[ids[i]] : null)
