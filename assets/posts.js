@@ -849,7 +849,17 @@ function buildCreateModal() {
 <div class="posts-modal-box" id="posts-modal-content">
   <div class="posts-modal-header">
     <h2 class="posts-modal-title">✍️ Créer une publication</h2>
-    <button class="posts-modal-close" onclick="Posts.closeModal()">✕</button>
+    <div class="posts-modal-hd-actions">
+      <button type="button" class="posts-brl-btn" id="posts-brl-btn" aria-expanded="false" aria-controls="posts-brl-panel" onclick="Posts.toggleBrouillons()">📝 Mes brouillons <span class="posts-brl-n" id="posts-brl-n" hidden></span></button>
+      <button class="posts-modal-close" onclick="Posts.closeModal()" aria-label="Fermer">✕</button>
+    </div>
+  </div>
+
+  <!-- Mes brouillons (2026-12-19, demande explicite : « je n'ai pas accès aux brouillons ») : le bouton « 💾 Brouillon » enregistrait, mais aucun écran du site ne les rouvrait. -->
+  <div class="posts-brl-panel" id="posts-brl-panel" style="display:none;" role="region" aria-label="Mes brouillons">
+    <p class="posts-brl-info">Vos publications enregistrées sans être publiées — visibles par vous seul.</p>
+    <div id="posts-brl-liste" aria-live="polite"></div>
+    <button type="button" class="posts-btn-secondary" onclick="Posts.toggleBrouillons(false)">← Retour à la publication</button>
   </div>
 
   <div class="posts-modal-body">
@@ -1251,6 +1261,23 @@ body:has(.pd-overlay:not([style*="display: none"])) #da-cookie-banner{display:no
 .posts-modal-close:hover{background:#f3f4f6;}
 .posts-modal-body{padding:16px 20px;}
 .posts-modal-footer{padding:12px 20px;border-top:1px solid #e5e7eb;display:flex;justify-content:flex-end;gap:8px;sticky:bottom 0;}
+.posts-modal-hd-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto;}
+.posts-brl-btn{display:inline-flex;align-items:center;gap:6px;background:#f3f4f6;color:#374151;border:1px solid #e5e7eb;border-radius:999px;padding:7px 14px;font-size:.82rem;font-weight:700;cursor:pointer;white-space:nowrap;}
+.posts-brl-btn:hover,.posts-brl-btn[aria-expanded="true"]{background:#fff7ed;border-color:#ff6b00;color:#9a3412;}
+.posts-brl-n{background:#ff6b00;color:#fff;border-radius:999px;min-width:20px;padding:1px 6px;font-size:.72rem;font-weight:800;text-align:center;}
+.posts-brl-panel{padding:16px 20px;}
+.posts-brl-info{margin:0 0 12px;font-size:.88rem;color:#4b5563;}
+.posts-brl-item{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid #e5e7eb;border-radius:12px;padding:12px 14px;margin-bottom:10px;}
+.posts-brl-txt{min-width:0;flex:1 1 220px;}
+.posts-brl-txt b{display:block;font-size:.92rem;color:#111827;overflow-wrap:anywhere;}
+.posts-brl-txt small{display:block;margin-top:2px;font-size:.78rem;color:#6b7280;}
+.posts-brl-act{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.posts-brl-act button{border:1px solid #d1d5db;background:#fff;color:#374151;border-radius:999px;padding:6px 13px;font-size:.8rem;font-weight:700;cursor:pointer;}
+.posts-brl-act button.posts-brl-pub{background:#ff6b00;border-color:#ff6b00;color:#fff;}
+.posts-brl-act button.posts-brl-sup{color:#b91c1c;border-color:#fecaca;}
+.posts-brl-act button:disabled{opacity:.55;cursor:progress;}
+.posts-brl-conf{font-size:.8rem;font-weight:700;color:#b91c1c;}
+.posts-brl-vide{padding:18px 4px;color:#6b7280;font-size:.9rem;}
 .posts-field{margin-bottom:14px;}
 .posts-field-sm{display:flex;flex-direction:column;gap:4px;}
 .posts-label{font-size:.82rem;font-weight:600;color:#374151;margin-bottom:4px;display:block;}
@@ -1371,6 +1398,8 @@ const Posts = {
     document.getElementById('post-ville').value = '';
     document.getElementById('post-edit-id').value = '';
     document.getElementById('posts-schedule-panel').style.display = 'none';
+    this._montrerBrouillons(false);
+    this._compterBrouillons();
     document.getElementById('post-medias-list').innerHTML = '';
     this._preparerCorps(draftPost ? (draftPost.corps_html || texteVersHtmlEditeur(draftPost.corps != null ? draftPost.corps : draftPost.contenu)) : '', draftPost ? ((draftPost.corps != null ? draftPost.corps : draftPost.contenu) || '') : '');
     this._preparerTitre(draftPost ? (draftPost.titre || '') : '');
@@ -1576,9 +1605,117 @@ const Posts = {
       let r;
       if (editId) r = await apiRequest('PUT', `/api/fil/${editId}`, payload);
       else r = await apiRequest('POST', '/api/fil', payload);
+      if (r && r.error) { if (typeof showToast === 'function') showToast(r.error, 'error'); return; }
       this.closeModal();
-      if (typeof showToast === 'function') showToast('Brouillon enregistré.', 'success');
+      if (typeof showToast === 'function') showToast('Brouillon enregistré — retrouvez-le dans « 📝 Mes brouillons ».', 'success');
     } catch(e) { if (typeof showToast === 'function') showToast('Erreur lors de l\'enregistrement.', 'error'); }
+  },
+
+  /* ── Mes brouillons : liste, reprise, publication directe, suppression (GET /api/fil/brouillons, PUT/DELETE /api/fil/:id) ── */
+  _brouillons: [],
+  _montrerBrouillons(visible) {
+    const panneau = document.getElementById('posts-brl-panel');
+    if (!panneau) return;
+    panneau.style.display = visible ? 'block' : 'none';
+    const cacher = visible ? 'none' : '';
+    const corps = document.querySelector('#posts-modal-content .posts-modal-body');
+    const pied = document.querySelector('#posts-modal-content .posts-modal-footer');
+    if (corps) corps.style.display = cacher;
+    if (pied) pied.style.display = cacher;
+    const prog = document.getElementById('posts-schedule-panel');
+    if (prog && visible) prog.style.display = 'none';
+    const btn = document.getElementById('posts-brl-btn');
+    if (btn) btn.setAttribute('aria-expanded', visible ? 'true' : 'false');
+  },
+  toggleBrouillons(forcer) {
+    const panneau = document.getElementById('posts-brl-panel');
+    if (!panneau) return;
+    const ouvrir = typeof forcer === 'boolean' ? forcer : panneau.style.display === 'none';
+    this._montrerBrouillons(ouvrir);
+    if (ouvrir) this._chargerBrouillons();
+  },
+  async _compterBrouillons() {
+    try {
+      const r = await apiRequest('GET', '/api/fil/brouillons');
+      this._brouillons = (r && r.brouillons) || [];
+    } catch (e) { return; }
+    const n = document.getElementById('posts-brl-n');
+    if (n) { n.textContent = String(this._brouillons.length); n.hidden = !this._brouillons.length; }
+  },
+  async _chargerBrouillons() {
+    const zone = document.getElementById('posts-brl-liste');
+    if (!zone) return;
+    zone.innerHTML = '<p class="posts-brl-vide">Chargement…</p>';
+    try {
+      const r = await apiRequest('GET', '/api/fil/brouillons');
+      if (r && r.error) throw new Error(r.error);
+      this._brouillons = (r && r.brouillons) || [];
+    } catch (e) {
+      zone.innerHTML = '<p class="posts-brl-vide" role="alert">Impossible de charger vos brouillons pour le moment.</p>';
+      return;
+    }
+    const n = document.getElementById('posts-brl-n');
+    if (n) { n.textContent = String(this._brouillons.length); n.hidden = !this._brouillons.length; }
+    this._afficherBrouillons();
+  },
+  _apercuBrouillon(p) {
+    const brut = String((p && (p.titre || p.corps || p.contenu)) || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    return brut ? (brut.length > 90 ? brut.slice(0, 90) + '…' : brut) : 'Sans titre';
+  },
+  _afficherBrouillons() {
+    const zone = document.getElementById('posts-brl-liste');
+    if (!zone) return;
+    if (!this._brouillons.length) { zone.innerHTML = '<p class="posts-brl-vide">Aucun brouillon pour le moment. Utilisez « 💾 Brouillon » pour enregistrer une publication sans la publier.</p>'; return; }
+    zone.innerHTML = this._brouillons.map(p => {
+      const id = Number(p.id) || 0;
+      const quand = p.created_at ? ' · ' + escHtml(timeAgo(p.created_at)) : '';
+      return '<div class="posts-brl-item" data-id="' + id + '">'
+        + '<div class="posts-brl-txt"><b>' + escHtml(this._apercuBrouillon(p)) + '</b><small>' + escHtml(p.categorie || 'Publication') + quand + '</small></div>'
+        + '<div class="posts-brl-act">'
+        + '<button type="button" onclick="Posts.reprendreBrouillon(' + id + ')">✏️ Reprendre</button>'
+        + '<button type="button" class="posts-brl-pub" onclick="Posts.publierBrouillon(' + id + ', this)">📢 Publier</button>'
+        + '<button type="button" class="posts-brl-sup" onclick="Posts.demanderSuppressionBrouillon(' + id + ')" aria-label="Supprimer ce brouillon">🗑</button>'
+        + '</div></div>';
+    }).join('');
+  },
+  reprendreBrouillon(id) {
+    const p = this._brouillons.find(x => Number(x.id) === Number(id));
+    if (!p) return;
+    const reprise = Object.assign({}, p, { medias: Array.isArray(p.medias) ? JSON.stringify(p.medias) : (p.medias || '[]') });
+    this.openModal(undefined, reprise);
+  },
+  async publierBrouillon(id, btn) {
+    if (btn) btn.disabled = true;
+    try {
+      const r = await apiRequest('PUT', '/api/fil/' + id, { statut: 'publie' });
+      if (r && r.error) throw new Error(r.error);
+      if (typeof showToast === 'function') showToast('Publication publiée !', 'success');
+      if (typeof loadFeed === 'function') loadFeed();
+      else if (window.PostsFeed) window.PostsFeed.refresh();
+      else if (typeof window.CdaPublicationsRefresh === 'function') window.CdaPublicationsRefresh();
+      this._chargerBrouillons();
+    } catch (e) {
+      if (typeof showToast === 'function') showToast(e.message || 'Publication impossible.', 'error');
+      if (btn) btn.disabled = false;
+    }
+  },
+  /* Confirmation dans la ligne même (pas de boîte supplémentaire par-dessus la fenêtre). */
+  demanderSuppressionBrouillon(id) {
+    const ligne = document.querySelector('#posts-brl-liste .posts-brl-item[data-id="' + Number(id) + '"] .posts-brl-act');
+    if (!ligne) return;
+    ligne.innerHTML = '<span class="posts-brl-conf">Supprimer ce brouillon ?</span>'
+      + '<button type="button" class="posts-brl-sup" onclick="Posts.supprimerBrouillon(' + Number(id) + ')">Oui, supprimer</button>'
+      + '<button type="button" onclick="Posts._afficherBrouillons()">Non</button>';
+  },
+  async supprimerBrouillon(id) {
+    try {
+      const r = await apiRequest('DELETE', '/api/fil/' + Number(id));
+      if (r && r.error) throw new Error(r.error);
+      if (typeof showToast === 'function') showToast('Brouillon supprimé.', 'success');
+    } catch (e) {
+      if (typeof showToast === 'function') showToast(e.message || 'Suppression impossible.', 'error');
+    }
+    this._chargerBrouillons();
   },
 
   /* ── Publier ── */

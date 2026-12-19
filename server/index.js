@@ -16692,6 +16692,17 @@ route("GET", "/api/fil/suggestions-comptes", async (req, res, params, body, quer
 });
 
 /* ---------- GET post unique ---------- */
+/* ---------- Brouillons ----------
+   (2026-12-19) DOIT être déclarée AVANT « GET /api/fil/:id » : le routeur prend la première route qui correspond, et « brouillons » était lu comme un numéro de
+   publication (réponse 404 « Publication introuvable. ») — la liste des brouillons n'a donc jamais pu s'afficher, ni sur le site ni sur le téléphone.
+   enrichPost est asynchrone : sans await, chaque brouillon partait en JSON sous la forme {}. */
+route("GET", "/api/fil/brouillons", async (req, res) => {
+  const user = await getCurrentUser(req);
+  if (!user) return sendJSON(res, 401, { error: "Connexion requise." });
+  const rows = await db.prepare("SELECT * FROM fil_posts WHERE auteur_id=? AND statut='brouillon' ORDER BY created_at DESC").all(user.id);
+  sendJSON(res, 200, { brouillons: await Promise.all(rows.map(p => enrichPost(p, user))) });
+});
+
 route("GET", "/api/fil/:id", async (req, res, params) => {
   const cu = await getCurrentUser(req);
   const p = await db.prepare("SELECT * FROM fil_posts WHERE id=?").get(params.id);
@@ -16892,14 +16903,6 @@ route("GET", "/api/fil/:id/stats", async (req, res, params) => {
     stats: { nb_vues, nb_reactions: totalReactions, reactions: reactionCounts, nb_commentaires, nb_reposts, nb_bookmarks, nb_contributions },
     contributions,
   });
-});
-
-/* ---------- Brouillons ---------- */
-route("GET", "/api/fil/brouillons", async (req, res) => {
-  const user = await getCurrentUser(req);
-  if (!user) return sendJSON(res, 401, { error: "Connexion requise." });
-  const rows = await db.prepare("SELECT * FROM fil_posts WHERE auteur_id=? AND statut='brouillon' ORDER BY created_at DESC").all(user.id);
-  sendJSON(res, 200, { brouillons: rows.map(p => enrichPost(p, user)) });
 });
 
 /* ---------- Republier ---------- */

@@ -58,6 +58,22 @@ html body .posts-modal-box .posts-media-item :is(img,video){border-radius:10px}
 html body .posts-modal-box .posts-media-remove{color:#FFB4B4!important;border-radius:50%}
 html body .posts-modal-box #posts-schedule-panel{background:rgba(255,255,255,.04)!important;border-top:1px solid rgba(255,255,255,.09)!important}
 html body .posts-modal-box #posts-schedule-panel .posts-btn-primary{margin-top:10px!important}
+/* Mes brouillons (2026-12-19) */
+html body .posts-modal-box .posts-modal-hd-actions{gap:10px}
+html body .posts-modal-box .posts-brl-btn{background:rgba(255,255,255,.06)!important;border:1px solid rgba(227,192,110,.32)!important;color:#F3DC9B!important;border-radius:999px;min-height:40px;padding:0 16px}
+html body .posts-modal-box .posts-brl-btn:hover,html body .posts-modal-box .posts-brl-btn[aria-expanded="true"]{background:rgba(227,192,110,.16)!important;border-color:#E3C06E!important;color:#fff!important}
+html body .posts-modal-box .posts-brl-n{background:#E3C06E!important;color:#1a1202!important}
+html body .posts-modal-box .posts-brl-panel{background:transparent}
+html body .posts-modal-box .posts-brl-info,html body .posts-modal-box .posts-brl-vide{color:#A9B4CC!important}
+html body .posts-modal-box .posts-brl-item{background:rgba(255,255,255,.045)!important;border:1px solid rgba(255,255,255,.12)!important;border-radius:16px}
+html body .posts-modal-box .posts-brl-txt b{color:#fff!important}
+html body .posts-modal-box .posts-brl-txt small{color:#A9B4CC!important}
+html body .posts-modal-box .posts-brl-act button{background:rgba(255,255,255,.06)!important;border:1px solid rgba(255,255,255,.18)!important;color:#E8ECF6!important;min-height:36px}
+html body .posts-modal-box .posts-brl-act button:hover{border-color:#E3C06E!important;color:#fff!important}
+html body .posts-modal-box .posts-brl-act button.posts-brl-pub{background:linear-gradient(135deg,#F3DC9B 0%,#E3C06E 38%,#B9893A 100%)!important;border:0!important;color:#1a1202!important}
+html body .posts-modal-box .posts-brl-act button.posts-brl-sup{color:#FFB4B4!important;border-color:rgba(255,180,180,.4)!important}
+html body .posts-modal-box .posts-brl-conf{color:#FFB4B4!important}
+html body .posts-modal-box :is(.posts-brl-btn,.posts-brl-act button):focus-visible{outline:3px solid #E3C06E;outline-offset:2px}
 html body .posts-modal-box #post-programmed-at{max-width:300px!important}
 /* Fenêtre « Je souhaite contribuer » : choix de contribution */
 html body .posts-modal-box .contrib-option{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.12)!important;border-radius:14px!important;color:#E8ECF6;min-height:46px;padding:10px 14px}
