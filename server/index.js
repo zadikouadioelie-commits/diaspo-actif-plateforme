@@ -6759,6 +6759,24 @@ function remplacerPlaceholders(template, vars) {
    redémarrage pour être repris (cas rarissime, valeur quasi permanente). */
 let _daInitiativeOfficielleIdCache = null;
 let _trackerModule = null; // renseigné au montage des routes du Maracana Tracker
+/* Macaron « Membre de Diaspo'Actif » (2026-12-18, demande explicite) : image affichée à la place du logo de
+   l'initiative pour TOUTE affiliation à Diaspo'Actif Officiel (profil, cartouches, badge près du nom). */
+const MACARON_MEMBRE_DIASPOACTIF = '/assets/profil-macaron-membre-diaspoactif.webp';
+
+/* Galerie d'un profil (2026-12-19) : photos ET vidéos, avec titre et légende. Seuls les champs connus sont gardés, longueurs bornées,
+   et une adresse ne peut jamais être javascript:/data:/vbscript: (elle est affichée dans une image ou un lecteur vidéo). */
+function nettoyerGalerie(g) {
+  if (!Array.isArray(g)) return [];
+  const urlOk = u => typeof u === 'string' && u.trim().length >= 3 && u.trim().length <= 2000 && !/[\s<>"']/.test(u.trim()) && !/^(javascript|data|vbscript|file):/i.test(u.trim());
+  const txt = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, n);
+  return g.slice(0, 60).map((x, i) => {
+    if (typeof x === 'string') x = { url: x };
+    if (!x || !urlOk(x.url)) return null;
+    const o = { id: txt(x.id, 40) || ('p' + Date.now() + '_' + i), url: x.url.trim(), titre: txt(x.titre, 120), caption: txt(x.caption, 500) };
+    if (x.type === 'video') { o.type = 'video'; if (urlOk(x.miniature)) o.miniature = x.miniature.trim(); }
+    return o;
+  }).filter(Boolean);
+}
 async function getInitiativeOfficielleId() {
   const envOverride = parseInt(process.env.DA_INITIATIVE_OFFICIELLE_ID, 10);
   if (!isNaN(envOverride)) return envOverride;
@@ -17629,8 +17647,8 @@ route("GET", "/api/affiliation-statut-lot", async (req, res, params, body, query
       `).all(userId);
       const affiliations = affiliationsBrutes.map(a => ({
         initiative_id: a.initiative_id, nom: a.nom, slug: a.slug, fonction: a.fonction,
-        badge_image: a.vitrine_banniere_url || a.logo_url || null,
         est_officielle: officielleId != null && Number(a.initiative_id) === Number(officielleId),
+        badge_image: (officielleId != null && Number(a.initiative_id) === Number(officielleId)) ? MACARON_MEMBRE_DIASPOACTIF : (a.vitrine_banniere_url || a.logo_url || null),
       })).sort((a, b) => (b.est_officielle - a.est_officielle));
       let monStatut = null;
       if (monInit) {
@@ -20817,8 +20835,8 @@ route("GET", "/api/profil/:id", async (req, res, params) => {
   const affiliations = affiliationsBrutes
     .map(a => ({
       ...a,
-      badge_image: a.vitrine_banniere_url || a.logo_url || null,
       est_officielle: officielleId != null && Number(a.initiative_id) === Number(officielleId),
+      badge_image: (officielleId != null && Number(a.initiative_id) === Number(officielleId)) ? MACARON_MEMBRE_DIASPOACTIF : (a.vitrine_banniere_url || a.logo_url || null),
     }))
     .sort((a, b) => (b.est_officielle - a.est_officielle));
   const membreOfficielDiaspoActif = affiliations.some(a => a.est_officielle);
@@ -21027,7 +21045,7 @@ route("PUT", "/api/profil", async (req, res, params, body) => {
   if (body.nationalite2 !== undefined) { fields.push("nationalite2=?"); vals.push(body.nationalite2 || null); }
   if (competences !== undefined)     { fields.push("competences=?");      vals.push(JSON.stringify(Array.isArray(competences)?competences:[])); }
   if (experiences !== undefined)     { fields.push("experiences=?");      vals.push(JSON.stringify(Array.isArray(experiences)?experiences:[])); }
-  if (body.galerie !== undefined)    { fields.push("galerie_json=?");     vals.push(JSON.stringify(Array.isArray(body.galerie)?body.galerie:[])); }
+  if (body.galerie !== undefined)    { fields.push("galerie_json=?");     vals.push(JSON.stringify(nettoyerGalerie(body.galerie))); }
   // Profil public Collectivité
   if (body.logo_url !== undefined)               { fields.push("logo_url=?");                vals.push(body.logo_url); }
   if (body.site_local !== undefined)             { fields.push("site_local=?");               vals.push(body.site_local); }

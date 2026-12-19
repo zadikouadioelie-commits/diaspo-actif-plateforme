@@ -215,7 +215,7 @@
     const prodsL = (prods.produits || []).filter(p => p.disponible !== 0).slice(0, 6);
     const desc = r.description ? `<div class="rich">${richHtml(r.description)}</div>` : '';
     const publics = list(r.publics).map(item), besoins = list(r.besoins).map(item);
-    const galerie = list(r.galerie_json).map(g => typeof g === 'string' ? g : (g && g.url)).filter(Boolean);
+    const galerie = list(r.galerie_json).map(g => typeof g === 'string' ? g : (g && (g.type === 'video' && g.miniature ? g.miniature : g.url))).filter(Boolean);
     const docs = list(r.documents).filter(d => d && d.url);
     const labels = [r.certif ? '🛡️ Initiative certifiée' : '', ...list(r.accreditations).map(a => a === 'mobilisation_active' ? '📢 Mobilisation active' : '💼 Opportunités')].filter(Boolean);
     const orig = [r.origine1 || r.owner_origine1, r.origine2 || r.owner_origine2].filter(Boolean), nat = [r.nationalite1, r.nationalite2].filter(Boolean);
@@ -277,7 +277,7 @@
     const nom = pro ? (p.nom_structure || p.nom_institution || p.nom) : [p.prenom, p.nom].filter(Boolean).join(' ') || p.nom;
     const resp = pro && p.responsable ? (typeof p.responsable === 'string' ? p.responsable : [p.responsable.prenom, p.responsable.nom].filter(Boolean).join(' ')) : '';
     const comp = list(p.competences).map(item), centres = list(p.centres_interet).map(item), exps = list(p.experiences);
-    const gal = list(p.galerie).map(g => typeof g === 'string' ? g : (g && g.url)).filter(Boolean);
+    const gal = list(p.galerie).map(g => typeof g === 'string' ? g : (g && (g.type === 'video' && g.miniature ? g.miniature : g.url))).filter(Boolean);
     const rez = reseaux(obj(p.reseaux_sociaux));
     const dom = [domLabel(p.domaine_principal), domLabel(p.sous_domaine_1), domLabel(p.sous_domaine_2)].filter(Boolean);
     const situ = { en_poste: 'En poste', recherche: 'En recherche', etudiant: 'Étudiant·e', independant: 'Indépendant·e', entrepreneur: 'Entrepreneur·e' }[p.situation_pro] || '';
@@ -336,7 +336,7 @@
     const type = TYPE_COLLECTIVITE[String(c.type_organisme || '').toLowerCase()] || c.type_organisme || 'Collectivité';
     const territoire = [c.ville, c.departement, c.region, c.pays].filter(Boolean).join(', ');
     const resp = [c.prenom_responsable, c.nom_responsable].filter(Boolean).join(' ');
-    const gal = list(c.galerie).map(g => typeof g === 'string' ? g : (g && g.url)).filter(Boolean);
+    const gal = list(c.galerie).map(g => typeof g === 'string' ? g : (g && (g.type === 'video' && g.miniature ? g.miniature : g.url))).filter(Boolean);
     const docs = list(c.documents).filter(d => d && d.url);
     const projets = ex.projets || [];
     const carteProjet = (p, etiquette) => {
