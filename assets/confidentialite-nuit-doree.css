@@ -128,3 +128,15 @@ html body.nd .cs-msg.cs-ko{color:var(--cf-rouge)}
 html body.nd .cs-carte :focus-visible{outline:2px solid var(--fr-b);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){html body.nd .cf-bleu::before,html body.nd .cs-etincelles i{animation:none!important}html body.nd .cs-etincelles i{opacity:.7}html body.nd .cs-carte *{transition:none!important}}
 @media (max-width:420px){html body.nd .cs-chiffres span{width:48px;height:60px;font-size:30px}}
+/* Textes foncés illisibles sur le fond sombre (2026-12-19, demande explicite) : design-upgrade.v2.css impose `label:not(.da-pill){color:#374151!important}`,
+   ce qui écrasait « Nouveau code (4 chiffres) » (contraste 1,8) et « Ne pas être proposé par Koffi » (1,9) ; les messages d'état écrits par le script de la page
+   (gris #374151, vert #166534, rouge #b91c1c — y compris quand ils sont posés en JS, donc sérialisés en rgb()) étaient eux aussi foncés sur foncé. */
+html body.nd .cs-carte .cs-etiquette{color:var(--fr-b)!important}
+html body.nd #koffi-annuaire-bloc label,html body.nd #koffi-annuaire-bloc label b{color:#E8ECF6!important}
+html body.nd main :is([style*="#374151"],[style*="rgb(55, 65, 81)"]):not(button):not(input):not(select):not(textarea):not(.codes-btn){color:#CBD5E1!important}
+html body.nd main :is([style*="#166534"],[style*="rgb(22, 101, 52)"],[style*="#15803d"],[style*="rgb(21, 128, 61)"],[style*="#16a34a"],[style*="rgb(22, 163, 74)"]):not(button){color:#86EFAC!important}
+html body.nd main :is([style*="#dc2626"],[style*="rgb(220, 38, 38)"],[style*="#b91c1c"],[style*="rgb(185, 28, 28)"],[style*="#991b1b"],[style*="rgb(153, 27, 27)"]):not(button){color:#FCA5A5!important}
+/* Compte Initiative : historique de sécurité (bleu #2563eb, violet #7c3aed écrits en ligne par le script), identifiant DA (#2563EB) et bouton « Carte » (blanc sur orange, 2,9). */
+html body.nd main :is([style*="#2563eb" i],[style*="rgb(37, 99, 235)"]):not(button){color:#7DB2FF!important}
+html body.nd main :is([style*="#7c3aed" i],[style*="rgb(124, 58, 237)"]):not(button){color:#C4B5FD!important}
+html body.nd #init-qr-confidentialite .pqr-btn.primary{color:#1a1202!important}

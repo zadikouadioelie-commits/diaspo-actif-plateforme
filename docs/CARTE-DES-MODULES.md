@@ -2,7 +2,7 @@
 
 > Fichier **généré** par `node scripts/carte-des-modules.js` — ne pas le modifier à la main : modifiez `scripts/modules-config.js`, puis relancez la commande.
 
-Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `tests/`) : c'est ce qui permet au site de fonctionner. Cette carte range **chacun des 1063 fichiers** dans **un module de travail**. Pour obtenir un dossier trié par module (copie), lancer : `node scripts/carte-des-modules.js --export <dossier>`.
+Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `tests/`) : c'est ce qui permet au site de fonctionner. Cette carte range **chacun des 1064 fichiers** dans **un module de travail**. Pour obtenir un dossier trié par module (copie), lancer : `node scripts/carte-des-modules.js --export <dossier>`.
 
 ## Les modules
 
@@ -29,7 +29,7 @@ Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `te
 | [19-version-telephone — Version téléphone (application)](#19-version-telephone) | L'application téléphone m.html : écran de chaque module, redirection téléphone, installation (PWA), téléchargement de l'appli, invitation. | 48 |
 | [20-administration — Administration et tableaux de bord](#20-administration) | Tableaux de bord de chaque type de compte (utilisateur, initiative, collectivité, partenaire, administrateur…), panneaux d'administration, modération, statistiques, menus. | 24 |
 | [21-medias-films-tutoriels — Médias, films, musiques et tutoriels](#21-medias-films-tutoriels) | Bibliothèque de génériques, animations, musiques et sons ; films « Comment ça marche » et leurs voix ; scénarios de motion ; centre des tutoriels et vidéos tutoriels. | 90 |
-| [22-legal-conformite — Documents légaux et conformité](#22-legal-conformite) | CGU, CGV, mentions légales, politique de confidentialité et de cookies, charte, conformité interne, bandeau de cookies, pied de page légal. | 13 |
+| [22-legal-conformite — Documents légaux et conformité](#22-legal-conformite) | CGU, CGV, mentions légales, politique de confidentialité et de cookies, charte, conformité interne, bandeau de cookies, pied de page légal. | 14 |
 | [23-documentation — Documentation](#23-documentation) | Notes de conception et cahiers des charges. | 4 |
 | [24-outils-de-conception-claude — Outils de conception (Claude Code, Impeccable)](#24-outils-de-conception-claude) | Compétences et réglages de l'assistant de développement (Claude Code) et du contrôle de design (Impeccable). Ne fait pas partie du site. | 1 |
 
@@ -1630,7 +1630,7 @@ Bibliothèque de génériques, animations, musiques et sons ; films « Comment �
 
 CGU, CGV, mentions légales, politique de confidentialité et de cookies, charte, conformité interne, bandeau de cookies, pied de page légal.
 
-13 fichiers.
+14 fichiers.
 
 <details><summary><b>Pages (ce que voit la personne)</b> — 7</summary>
 
@@ -1656,6 +1656,12 @@ CGU, CGV, mentions légales, politique de confidentialité et de cookies, charte
 <details><summary><b>Serveur : routes et logique (server/, api/)</b> — 1</summary>
 
 - `server/legal.js`
+
+</details>
+
+<details><summary><b>Tests automatiques</b> — 1</summary>
+
+- `tests/confidentialite-textes-lisibles.test.js`
 
 </details>
 
