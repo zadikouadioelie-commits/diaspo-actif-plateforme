@@ -1704,37 +1704,63 @@
       </section>
 
       <section id="section-ventes" style="display:none;">
-        <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:16px;flex-wrap:wrap;">
           <div><h2 style="margin:0;">🛒 Ventes & Transactions</h2>
-            <p style="margin:4px 0 0;color:var(--muted);font-size:13px;">Historique de toutes les transactions (registre universel — succès et échecs, tous modules)</p>
+            <p style="margin:4px 0 0;color:var(--muted);font-size:13px;">Registre universel de tous les paiements de la plateforme — succès et échecs, tous modules. Les totaux couvrent toutes les lignes du filtre choisi.</p>
           </div>
-          <div style="display:flex;gap:8px;margin-left:auto;">
-            <select id="tx-filtre-annee" onchange="txFiltrer()" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;">
-              <option value="">Toutes les années</option>
-            </select>
-            <select id="tx-filtre-mois" onchange="txFiltrer()" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;">
-              <option value="">Tous les mois</option>
-            </select>
+          <button type="button" onclick="txExport()" style="margin-left:auto;padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;font-size:12.5px;font-weight:700;">⬇ Exporter en CSV</button>
+        </div>
+
+        <div class="card" style="padding:12px 14px;margin-bottom:16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input id="tx-recherche" type="search" oninput="txRecherche()" placeholder="Rechercher : n° de reçu, acheteur, e-mail, vendeur…" aria-label="Rechercher une transaction" style="flex:1;min-width:220px;padding:7px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;">
+          <select id="tx-filtre-annee" onchange="txFiltrer()" aria-label="Année" style="padding:7px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;"><option value="">Toutes les années</option></select>
+          <select id="tx-filtre-mois" onchange="txFiltrer()" aria-label="Mois" style="padding:7px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;"><option value="">Tous les mois</option></select>
+          <select id="tx-filtre-module" onchange="txFiltrer()" aria-label="Module" style="padding:7px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;"><option value="">Tous les modules</option></select>
+          <select id="tx-filtre-statut" onchange="txFiltrer()" aria-label="Statut" style="padding:7px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;">
+            <option value="">Tous les statuts</option><option value="valide">Payé</option><option value="echoue">Échoué</option><option value="en_attente">En attente</option><option value="rembourse">Remboursé</option><option value="annule">Annulé</option>
+          </select>
+          <select id="tx-filtre-devise" onchange="txFiltrer()" aria-label="Devise" style="padding:7px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;"><option value="">Toutes les devises</option></select>
+          <button type="button" onclick="txReset()" style="padding:7px 12px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;font-size:12.5px;">Réinitialiser</button>
+        </div>
+
+        <div id="tx-cartes" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px;"></div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:16px;margin-bottom:16px;">
+          <div class="card" style="padding:14px 16px;">
+            <h3 style="margin:0 0 8px;font-size:14px;">Récapitulatif par module <span style="font-weight:400;color:var(--muted);font-size:11.5px;">(paiements confirmés)</span></h3>
+            <div style="overflow-x:auto;width:0;min-width:100%;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="color:var(--muted);text-align:right;"><th style="text-align:left;padding:4px 6px;">Module</th><th style="padding:4px 6px;">Ventes</th><th style="padding:4px 6px;">Encaissé</th><th style="padding:4px 6px;">Commission</th></tr></thead><tbody id="tx-recap-module"></tbody></table></div>
+          </div>
+          <div class="card" style="padding:14px 16px;">
+            <h3 style="margin:0 0 8px;font-size:14px;">Récapitulatif par mois <span style="font-weight:400;color:var(--muted);font-size:11.5px;">(24 mois au plus)</span></h3>
+            <div style="overflow-x:auto;width:0;min-width:100%;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="color:var(--muted);text-align:right;"><th style="text-align:left;padding:4px 6px;">Mois</th><th style="padding:4px 6px;">Ventes</th><th style="padding:4px 6px;">Encaissé</th><th style="padding:4px 6px;">Commission</th></tr></thead><tbody id="tx-recap-mois"></tbody></table></div>
           </div>
         </div>
+
         <div class="card" style="padding:0;overflow:hidden;">
-          <table style="width:100%;border-collapse:collapse;font-size:13px;">
-            <thead><tr style="background:var(--surface);border-bottom:2px solid var(--border);">
-              <th style="padding:12px 16px;text-align:left;">Référence</th>
-              <th style="padding:12px 8px;text-align:left;">Utilisateur</th>
-              <th style="padding:12px 8px;text-align:left;">E-mail</th>
-              <th style="padding:12px 8px;text-align:center;">Type</th>
+          <div style="overflow-x:auto;width:0;min-width:100%;">
+          <table style="width:100%;border-collapse:collapse;font-size:12.5px;min-width:1100px;">
+            <thead><tr style="background:var(--surface);border-bottom:2px solid var(--border);text-align:left;">
+              <th style="padding:12px 10px;">Date</th>
+              <th style="padding:12px 8px;">Référence</th>
+              <th style="padding:12px 8px;">Acheteur</th>
+              <th style="padding:12px 8px;">Module / détail</th>
+              <th style="padding:12px 8px;">Vendeur</th>
               <th style="padding:12px 8px;text-align:right;">Montant</th>
+              <th style="padding:12px 8px;text-align:right;">Commission</th>
+              <th style="padding:12px 8px;text-align:right;">Net vendeur</th>
+              <th style="padding:12px 8px;text-align:center;">Devise</th>
+              <th style="padding:12px 8px;">Moyen</th>
               <th style="padding:12px 8px;text-align:center;">Statut</th>
-              <th style="padding:12px 8px;text-align:center;">Date</th>
+              <th style="padding:12px 10px;text-align:center;">Reçu</th>
             </tr></thead>
             <tbody id="tx-table"></tbody>
           </table>
+          </div>
           <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;font-size:12.5px;color:var(--muted);">
-            <span id="tx-total">—</span>
+            <span id="tx-total" aria-live="polite">—</span>
             <div style="display:flex;gap:8px;">
-              <button class="btn-sm" onclick="txPage(-1)" style="padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:#fff;cursor:pointer;">← Précédent</button>
-              <button class="btn-sm" onclick="txPage(1)" style="padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:#fff;cursor:pointer;">Suivant →</button>
+              <button class="btn-sm" id="tx-prec" onclick="txPage(-1)" style="padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;">← Précédent</button>
+              <button class="btn-sm" id="tx-suiv" onclick="txPage(1)" style="padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;">Suivant →</button>
             </div>
           </div>
         </div>
@@ -12262,52 +12288,134 @@ async function submitAccordDirect(){
   }
 
   // ══ TRANSACTIONS (registre universel wallet_ledger — succès + échecs, tous modules) ═══════
-  let TX_ANNEE = "", TX_MOIS = "", TX_PAGE = 1, TX_LIMITE = 50;
+  /* Enrichi le 2026-12-20 : cartes de synthèse, filtres (année, mois, module, statut, devise, recherche),
+     colonnes vendeur / commission / net / devise / moyen, lien du reçu, récapitulatifs par module et par mois,
+     export CSV. Les totaux viennent du serveur (toutes les lignes du filtre) et sont séparés par devise. */
+  const TX_MODULES = { boutique:"Boutique", billetterie:"Billetterie", inscription:"Inscription à un événement", formation_inscription:"Formation",
+    formation:"Formation", adhesion:"Adhésion", accreditation:"Abonnement Premium", abonnement:"Abonnement", cagnotte:"Cagnotte", kofi:"Koffi" };
+  const TX_STATUTS_FR = { valide:["Payé","#d1fae5","#065f46"], echoue:["Échoué","#fee2e2","#991b1b"], rembourse:["Remboursé","#fef3c7","#92400e"],
+    annule:["Annulé","#f3f4f6","#374151"], en_attente:["En attente","#e0e7ff","#3730a3"] };
+  const TX_MOYENS = { stripe:"Carte (Stripe)", paypal:"PayPal", flutterwave:"Mobile Money", especes:"Espèces", virement:"Virement", cheque:"Chèque" };
+  let TX_PAGE = 1, TX_TOTAL_PAGES = 1, TX_TIMER = null;
+  const txLib = c => TX_MODULES[c] || c || "—";
+  function txMontant(n, devise) {
+    const v = Number(n) || 0;
+    try { return new Intl.NumberFormat("fr-FR", { style:"currency", currency: devise || "EUR" }).format(v); }
+    catch (_) { return v.toLocaleString("fr-FR", { minimumFractionDigits:2, maximumFractionDigits:2 }) + " " + (devise || ""); }
+  }
+  function txMoisLib(ym) {
+    const [a, m] = String(ym || "").split("-");
+    const noms = ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+    return (noms[parseInt(m, 10) - 1] || m || "—") + " " + (a || "");
+  }
   function txInitFiltres() {
     const selAnnee = document.getElementById("tx-filtre-annee");
     if (selAnnee && selAnnee.options.length <= 1) {
       const annee = new Date().getFullYear();
-      for (let i = 0; i < 5; i++) selAnnee.insertAdjacentHTML("beforeend", `<option value="${annee-i}">${annee-i}</option>`);
+      for (let i = 0; i < 5; i++) selAnnee.insertAdjacentHTML("beforeend", '<option value="' + (annee-i) + '">' + (annee-i) + '</option>');
     }
     const selMois = document.getElementById("tx-filtre-mois");
     if (selMois && selMois.options.length <= 1) {
       ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"].forEach((m,i) =>
-        selMois.insertAdjacentHTML("beforeend", `<option value="${String(i+1).padStart(2,"0")}">${m}</option>`));
+        selMois.insertAdjacentHTML("beforeend", '<option value="' + String(i+1).padStart(2,"0") + '">' + m + '</option>'));
     }
   }
-  function txFiltrer() {
-    TX_ANNEE = document.getElementById("tx-filtre-annee")?.value || "";
-    TX_MOIS = document.getElementById("tx-filtre-mois")?.value || "";
-    TX_PAGE = 1;
-    loadTransactions();
+  /* Les menus « module » et « devise » se remplissent avec ce que le registre contient réellement. */
+  function txRemplirMenu(id, valeurs, libelle) {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const actuel = sel.value;
+    const premier = sel.options[0].outerHTML;
+    sel.innerHTML = premier + (valeurs || []).map(v => '<option value="' + esc(v) + '">' + esc(libelle(v)) + '</option>').join("");
+    sel.value = actuel;
   }
-  function txPage(delta) { TX_PAGE = Math.max(1, TX_PAGE + delta); loadTransactions(); }
+  function txFiltres() {
+    const g = id => (document.getElementById(id)?.value || "").trim();
+    return { annee:g("tx-filtre-annee"), mois:g("tx-filtre-mois"), module:g("tx-filtre-module"), statut:g("tx-filtre-statut"), devise:g("tx-filtre-devise"), q:g("tx-recherche") };
+  }
+  function txQuery(extra) {
+    const qs = new URLSearchParams();
+    const f = txFiltres();
+    Object.keys(f).forEach(k => { if (f[k]) qs.set(k, f[k]); });
+    Object.keys(extra || {}).forEach(k => qs.set(k, extra[k]));
+    return qs.toString();
+  }
+  function txFiltrer() { TX_PAGE = 1; loadTransactions(); }
+  function txRecherche() { clearTimeout(TX_TIMER); TX_TIMER = setTimeout(txFiltrer, 350); }
+  function txReset() {
+    ["tx-recherche","tx-filtre-annee","tx-filtre-mois","tx-filtre-module","tx-filtre-statut","tx-filtre-devise"].forEach(id => { const e = document.getElementById(id); if (e) e.value = ""; });
+    txFiltrer();
+  }
+  function txPage(delta) { TX_PAGE = Math.min(Math.max(1, TX_PAGE + delta), TX_TOTAL_PAGES); loadTransactions(); }
+  function txExport() { window.open("/api/admin/transactions/export?" + txQuery(), "_blank", "noopener"); }
+  /* Ce code vit dans une fonction (async () => {...})() : les attributs onclick/onchange du HTML ne voient que window.*.
+     Avant le 2026-12-20, les filtres et la pagination de cet onglet appelaient txFiltrer()/txPage() sans les exposer : ils ne répondaient pas. */
+  Object.assign(window, { txFiltrer, txRecherche, txReset, txPage, txExport });
+
+  function txCartes(r) {
+    const devs = r.par_devise || [];
+    const lignes = champ => devs.length ? devs.map(d => '<div>' + txMontant(d[champ], d.devise) + '</div>').join("") : '<div>—</div>';
+    const nb = champ => devs.reduce((s, d) => s + (d[champ] || 0), 0);
+    const carte = (titre, valeur, couleur, note) => '<div class="card" style="padding:12px 14px;"><div style="font-size:11.5px;color:var(--muted);font-weight:600;">' + titre +
+      '</div><div style="font-size:19px;font-weight:800;margin-top:4px;color:' + couleur + ';line-height:1.35;">' + valeur + '</div>' + (note ? '<div style="font-size:11px;color:var(--muted);margin-top:2px;">' + note + '</div>' : '') + '</div>';
+    document.getElementById("tx-cartes").innerHTML =
+      carte("Encaissé (payé)", lignes("brut"), "#065f46", nb("nb_valides") + " paiement(s) confirmé(s)") +
+      carte("Commission Diaspo'Actif", lignes("commission"), "#1B3A6B", "sur les paiements confirmés") +
+      carte("Net reversé aux vendeurs", lignes("net"), "#374151", "montant − commission − frais") +
+      carte("Paiements échoués", '<div>' + nb("nb_echecs") + '</div>', nb("nb_echecs") ? "#991b1b" : "#374151", nb("nb_attente") + " en attente") +
+      carte("Remboursés / annulés", '<div>' + nb("nb_rembourses") + '</div>', "#92400e", devs.some(d => d.rembourse_montant) ? devs.filter(d => d.rembourse_montant).map(d => txMontant(d.rembourse_montant, d.devise)).join(" · ") : "");
+  }
+  function txRecaps(r) {
+    const lignesModule = (r.par_module || []).map(x => '<tr style="border-top:1px solid var(--border);text-align:right;"><td style="text-align:left;padding:6px;font-weight:600;">' + esc(txLib(x.module)) + '</td><td style="padding:6px;">' + x.nb + '</td><td style="padding:6px;">' + txMontant(x.brut, x.devise) + '</td><td style="padding:6px;">' + txMontant(x.commission, x.devise) + '</td></tr>').join("");
+    document.getElementById("tx-recap-module").innerHTML = lignesModule || '<tr><td colspan="4" style="padding:14px;text-align:center;color:var(--muted);">Aucun paiement confirmé pour ce filtre.</td></tr>';
+    const maxParDevise = {};
+    (r.par_mois || []).forEach(x => { maxParDevise[x.devise] = Math.max(maxParDevise[x.devise] || 0, x.brut); });
+    const lignesMois = (r.par_mois || []).map(x => {
+      const pct = maxParDevise[x.devise] ? Math.round(x.brut / maxParDevise[x.devise] * 100) : 0;
+      return '<tr style="border-top:1px solid var(--border);text-align:right;"><td style="text-align:left;padding:6px;font-weight:600;white-space:nowrap;">' + esc(txMoisLib(x.ym)) +
+        '<div style="height:4px;border-radius:3px;background:#e5e7eb;margin-top:4px;min-width:70px;"><div style="height:4px;border-radius:3px;background:#2563EB;width:' + pct + '%;"></div></div></td><td style="padding:6px;">' + x.nb +
+        '</td><td style="padding:6px;">' + txMontant(x.brut, x.devise) + '</td><td style="padding:6px;">' + txMontant(x.commission, x.devise) + '</td></tr>';
+    }).join("");
+    document.getElementById("tx-recap-mois").innerHTML = lignesMois || '<tr><td colspan="4" style="padding:14px;text-align:center;color:var(--muted);">Aucun paiement confirmé pour ce filtre.</td></tr>';
+  }
   async function loadTransactions() {
     txInitFiltres();
-    const qs = new URLSearchParams();
-    if (TX_ANNEE) qs.set("annee", TX_ANNEE);
-    if (TX_MOIS) qs.set("mois", TX_MOIS);
-    qs.set("page", TX_PAGE);
-    const r = await api("GET", `/admin/transactions?${qs.toString()}`).catch(() => ({}));
-    const STATUT_TX = { valide:"#d1fae5:#065f46", echoue:"#fee2e2:#991b1b", rembourse:"#fef3c7:#92400e", annule:"#fef3c7:#92400e", en_attente:"#e0e7ff:#3730a3" };
+    const r = await api("GET", "/admin/transactions?" + txQuery({ page: TX_PAGE })).catch(() => null);
     const tbody = document.getElementById("tx-table");
     if (!tbody) return;
-    tbody.innerHTML = (r.transactions||[]).map(t => {
-      const [bg,col] = (STATUT_TX[t.statut]||"#f3f4f6:#374151").split(":");
-      return `<tr style="border-bottom:1px solid var(--border);">
-        <td style="padding:10px 16px;font-family:monospace;font-size:11px;color:var(--muted);">${t.reference||"—"}</td>
-        <td style="padding:8px;font-size:13px;font-weight:600;">${esc(t.user_nom||"—")}</td>
-        <td style="padding:8px;font-size:12px;color:var(--muted);">${esc(t.user_email||"—")}</td>
-        <td style="padding:8px;text-align:center;font-size:12px;">${t.type||"—"}</td>
-        <td style="padding:8px;text-align:right;font-weight:700;">${(t.montant||0).toFixed(2)} €</td>
-        <td style="padding:8px;text-align:center;">
-          <span style="background:${bg};color:${col};padding:2px 10px;border-radius:20px;font-size:11px;font-weight:700;">${t.statut}</span>
-        </td>
-        <td style="padding:8px;text-align:center;font-size:11px;color:var(--muted);">${(t.date_transaction||"").slice(0,16)}</td>
-      </tr>`;
-    }).join("") || `<tr><td colspan="7" style="padding:24px;text-align:center;color:var(--muted);">Aucune transaction.</td></tr>`;
+    if (!r || !r.transactions) {
+      tbody.innerHTML = '<tr><td colspan="12" style="padding:24px;text-align:center;color:#991b1b;">Impossible de charger les transactions. Réessayez dans un instant.</td></tr>';
+      return;
+    }
+    txRemplirMenu("tx-filtre-module", r.modules, txLib);
+    txRemplirMenu("tx-filtre-devise", r.devises, v => v);
+    txCartes(r);
+    txRecaps(r);
+    tbody.innerHTML = (r.transactions || []).map(t => {
+      const st = TX_STATUTS_FR[t.statut] || [t.statut, "#f3f4f6", "#374151"];
+      const date = String(t.date_transaction || "").slice(0, 16).replace("T", " ");
+      const moyen = t.moyen_paiement ? (TX_MOYENS[t.moyen_paiement] || t.moyen_paiement) : "—";
+      return '<tr style="border-bottom:1px solid var(--border);">' +
+        '<td style="padding:9px 10px;white-space:nowrap;color:var(--muted);font-size:11.5px;">' + esc(date) + '</td>' +
+        '<td style="padding:8px;font-family:monospace;font-size:11px;color:var(--muted);">' + esc(t.reference || "—") + '</td>' +
+        '<td style="padding:8px;"><div style="font-weight:600;">' + esc(t.acheteur_nom || "—") + '</div><div style="font-size:11px;color:var(--muted);">' + esc(t.acheteur_email || "") + '</div></td>' +
+        '<td style="padding:8px;"><div style="font-weight:600;">' + esc(txLib(t.module)) + '</div><div style="font-size:11px;color:var(--muted);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + esc(t.source_label || "") + '">' + esc(t.source_label || "") + '</div></td>' +
+        '<td style="padding:8px;">' + esc(t.vendeur_nom || "—") + '</td>' +
+        '<td style="padding:8px;text-align:right;font-weight:700;white-space:nowrap;">' + txMontant(t.montant, t.devise) + '</td>' +
+        '<td style="padding:8px;text-align:right;white-space:nowrap;">' + txMontant(t.commission, t.devise) + '</td>' +
+        '<td style="padding:8px;text-align:right;white-space:nowrap;">' + txMontant(t.montant_net, t.devise) + '</td>' +
+        '<td style="padding:8px;text-align:center;font-size:11.5px;">' + esc(t.devise || "") + '</td>' +
+        '<td style="padding:8px;font-size:11.5px;">' + esc(moyen) + '</td>' +
+        '<td style="padding:8px;text-align:center;"><span style="background:' + st[1] + ';color:' + st[2] + ';padding:2px 10px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap;">' + esc(st[0]) + '</span></td>' +
+        '<td style="padding:8px 10px;text-align:center;">' + (t.lien_recu ? '<a href="' + esc(t.lien_recu) + '" target="_blank" rel="noopener" style="color:#2563EB;font-weight:700;text-decoration:none;font-size:12px;">🧾 Reçu</a>' : '<span style="color:var(--muted);">—</span>') + '</td>' +
+        '</tr>';
+    }).join("") || '<tr><td colspan="12" style="padding:24px;text-align:center;color:var(--muted);">Aucune transaction pour ce filtre.</td></tr>';
+    TX_TOTAL_PAGES = Math.max(1, Math.ceil((r.total || 0) / (r.limite || 50)));
     const totalEl = document.getElementById("tx-total");
-    if (totalEl) totalEl.textContent = `${r.total||0} transaction(s) — page ${r.page||1}`;
+    if (totalEl) totalEl.textContent = (r.total || 0) + " transaction(s) — page " + (r.page || 1) + " / " + TX_TOTAL_PAGES;
+    const pr = document.getElementById("tx-prec"), su = document.getElementById("tx-suiv");
+    if (pr) pr.disabled = (r.page || 1) <= 1;
+    if (su) su.disabled = (r.page || 1) >= TX_TOTAL_PAGES;
   }
 
   // ══ MEMBRES ═════════════════════════════════════════════════

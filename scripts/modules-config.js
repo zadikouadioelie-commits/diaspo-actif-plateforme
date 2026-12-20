@@ -59,7 +59,7 @@ const MODULES = [
   {
     id: "09-paiements-adhesions-cagnottes", nom: "Paiements, adhésions, cotisations et cagnottes",
     desc: "Stripe, PayPal, Mobile Money, remboursements, centre financier, adhésions et cotisations, gestion des adhérents et cartes de membre, cagnottes, bouton Soutenir, litiges.",
-    regles: [/^server\/payments\//, /paypal/, /stripe/, /paiement/, /(^|\/)adhesion/, /gestion-adherents/, /inscription-adherent/, /carte-(membre|diaspoactif|proto)/, /cagnotte/, /(^|\/)soutenir/, /centre-financier/, /litiges/, /don-banner/, /currency-manager/, /connect-particuliers/, /fiche-liaison/, /(^|\/)ledger/],
+    regles: [/^server\/payments\//, /paypal/, /stripe/, /paiement/, /(^|\/)adhesion/, /gestion-adherents/, /inscription-adherent/, /carte-(membre|diaspoactif|proto)/, /cagnotte/, /(^|\/)soutenir/, /centre-financier/, /ventes-transactions/, /litiges/, /don-banner/, /currency-manager/, /connect-particuliers/, /fiche-liaison/, /(^|\/)ledger/],
   },
   {
     id: "10-premium-abonnements", nom: "Premium et abonnements",

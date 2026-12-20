@@ -31375,27 +31375,127 @@ route("GET", "/api/admin/abonnes", async (req, res) => {
    désormais TOUS les circuits (y compris boutique et billetterie, absents de l'ancien UNION), montre
    aussi les échecs (l'ancien UNION codait 'reussi' en dur sur la branche "transactions"), et expose
    l'e-mail de l'acheteur + un filtre mois/année + une vraie pagination. */
+/* Onglet « Ventes & Transactions » enrichi (2026-12-20, demande explicite de l'utilisateur) : cartes de synthèse,
+   filtres (année, mois, module, statut, devise, recherche), colonnes vendeur / commission / net / devise / moyen
+   de paiement, lien vers le reçu, récapitulatifs par module et par mois, export CSV. Tout est lu dans
+   wallet_ledger (registre universel, jamais purgé). Les totaux portent sur TOUTES les lignes du filtre, pas
+   seulement sur la page affichée, et sont séparés par devise (on n'additionne jamais des € et des FCFA).
+   ATTENTION PostgreSQL de production : wallet_ledger y garde d'anciennes colonnes (type, mois, defini_par,
+   updated_at) — ne JAMAIS nommer un alias « type » ou « mois » dans un GROUP BY / ORDER BY (voir finances). */
+const TX_STATUTS = ['en_attente', 'valide', 'rembourse', 'annule', 'echoue'];
+const TX_STATUTS_FR = { valide: 'Payé', echoue: 'Échoué', rembourse: 'Remboursé', annule: 'Annulé', en_attente: 'En attente' };
+function txFiltreLedger(query, { sansMois = false } = {}) {
+  let cond = '';
+  const p = [];
+  const annee = query?.annee ? String(parseInt(query.annee, 10)) : null;
+  const mois = query?.mois ? String(parseInt(query.mois, 10)).padStart(2, '0') : null;
+  if (annee && annee !== 'NaN') { cond += " AND strftime('%Y',wl.created_at)=?"; p.push(annee); }
+  if (mois && mois !== 'NaN' && !sansMois) { cond += " AND strftime('%m',wl.created_at)=?"; p.push(mois); }
+  const module = String(query?.module || '').trim().slice(0, 40);
+  if (module) { cond += ' AND wl.module=?'; p.push(module); }
+  const statut = String(query?.statut || '').trim();
+  if (TX_STATUTS.includes(statut)) { cond += ' AND wl.statut=?'; p.push(statut); }
+  const devise = String(query?.devise || '').trim().toUpperCase().slice(0, 6);
+  if (devise) { cond += ' AND UPPER(wl.devise)=?'; p.push(devise); }
+  const q = String(query?.q || '').trim().toLowerCase().slice(0, 80);
+  if (q) {
+    const like = '%' + q + '%';
+    cond += " AND (LOWER(COALESCE(wl.numero_recu,'')) LIKE ? OR LOWER(COALESCE(wl.payeur_nom,'')) LIKE ? OR LOWER(COALESCE(wl.payeur_email,'')) LIKE ? OR LOWER(COALESCE(wl.source_label,'')) LIKE ? OR LOWER(COALESCE(u.nom,'')) LIKE ? OR LOWER(COALESCE(pu.nom,'')) LIKE ?)";
+    p.push(like, like, like, like, like, like);
+  }
+  return { cond, p };
+}
+const TX_FROM = 'FROM wallet_ledger wl LEFT JOIN users u ON u.id = wl.user_id LEFT JOIN users pu ON pu.id = wl.payeur_user_id';
+const txNum = v => Number(v) || 0;
+
 route("GET", "/api/admin/transactions", async (req, res, params, body, query) => {
   const user = await getCurrentUser(req);
   if (!user || user.role !== "administrateur") return sendJSON(res, 403, { error: "Réservé." });
   const page = Math.max(1, parseInt(query?.page) || 1);
   const limite = 50;
   const offset = (page - 1) * limite;
-  const annee = query?.annee ? String(parseInt(query.annee)) : null;
-  const mois = query?.mois ? String(parseInt(query.mois)).padStart(2, '0') : null;
-  let cond = '';
-  const condParams = [];
-  if (annee) { cond += ` AND strftime('%Y',wl.created_at)=?`; condParams.push(annee); }
-  if (mois) { cond += ` AND strftime('%m',wl.created_at)=?`; condParams.push(mois); }
-  const total = (await db.prepare(`SELECT COUNT(*) AS n FROM wallet_ledger wl WHERE 1=1${cond}`).get(...condParams))?.n || 0;
-  const txs = await db.prepare(`
-    SELECT wl.numero_recu AS reference, COALESCE(wl.payeur_nom, u.nom) AS user_nom, wl.payeur_email AS user_email,
-           wl.module AS type, wl.montant_brut AS montant, wl.statut AS statut, wl.created_at AS date_transaction
-    FROM wallet_ledger wl LEFT JOIN users u ON u.id = wl.user_id
-    WHERE 1=1${cond}
-    ORDER BY wl.created_at DESC LIMIT ? OFFSET ?
-  `).all(...condParams, limite, offset);
-  sendJSON(res, 200, { transactions: txs, total, page, limite });
+  const { cond, p } = txFiltreLedger(query);
+  const total = txNum((await db.prepare("SELECT COUNT(*) AS n " + TX_FROM + " WHERE 1=1" + cond).get(...p))?.n);
+  const rows = await db.prepare(
+    "SELECT wl.id, wl.numero_recu AS reference, wl.module AS module_code, wl.source_label, " +
+    "COALESCE(wl.payeur_nom, pu.nom) AS acheteur_nom, wl.payeur_email AS acheteur_email, u.nom AS vendeur_nom, " +
+    "wl.montant_brut AS montant, wl.commission AS commission, wl.montant_net AS montant_net, wl.devise AS devise_code, " +
+    "wl.moyen_paiement AS moyen, wl.statut AS statut, wl.created_at AS date_transaction " +
+    TX_FROM + " WHERE 1=1" + cond + " ORDER BY wl.created_at DESC, wl.id DESC LIMIT ? OFFSET ?"
+  ).all(...p, limite, offset);
+  const transactions = rows.map(r => ({
+    id: r.id, reference: r.reference, module: r.module_code, source_label: r.source_label,
+    acheteur_nom: r.acheteur_nom, acheteur_email: r.acheteur_email,
+    vendeur_nom: r.vendeur_nom || "Diaspo'Actif",
+    montant: txNum(r.montant), commission: txNum(r.commission), montant_net: txNum(r.montant_net),
+    devise: r.devise_code || 'EUR', moyen_paiement: r.moyen, statut: r.statut, date_transaction: r.date_transaction,
+    lien_recu: r.statut === 'valide' ? '/api/ledger/' + r.id + '/recu' : null,
+    /* Compatibilité avec l'ancien affichage (colonnes de la version d'avant) */
+    user_nom: r.acheteur_nom, user_email: r.acheteur_email, type: r.module_code,
+  }));
+
+  /* Totaux séparés par devise, sur toutes les lignes du filtre */
+  const tot = await db.prepare(
+    "SELECT wl.devise AS dev, COUNT(*) AS nb, " +
+    "SUM(CASE WHEN wl.statut='valide' THEN 1 ELSE 0 END) AS nb_valides, " +
+    "SUM(CASE WHEN wl.statut='echoue' THEN 1 ELSE 0 END) AS nb_echecs, " +
+    "SUM(CASE WHEN wl.statut IN ('rembourse','annule') THEN 1 ELSE 0 END) AS nb_rembourses, " +
+    "SUM(CASE WHEN wl.statut='en_attente' THEN 1 ELSE 0 END) AS nb_attente, " +
+    "COALESCE(SUM(CASE WHEN wl.statut='valide' THEN wl.montant_brut ELSE 0 END),0) AS brut, " +
+    "COALESCE(SUM(CASE WHEN wl.statut='valide' THEN wl.commission ELSE 0 END),0) AS commission, " +
+    "COALESCE(SUM(CASE WHEN wl.statut='valide' THEN wl.montant_net ELSE 0 END),0) AS net, " +
+    "COALESCE(SUM(CASE WHEN wl.statut='rembourse' THEN wl.montant_brut ELSE 0 END),0) AS rembourse_montant " +
+    TX_FROM + " WHERE 1=1" + cond + " GROUP BY wl.devise ORDER BY wl.devise"
+  ).all(...p);
+  const par_devise = tot.map(r => ({
+    devise: r.dev || 'EUR', nb: txNum(r.nb), nb_valides: txNum(r.nb_valides), nb_echecs: txNum(r.nb_echecs),
+    nb_rembourses: txNum(r.nb_rembourses), nb_attente: txNum(r.nb_attente),
+    brut: txNum(r.brut), commission: txNum(r.commission), net: txNum(r.net), rembourse_montant: txNum(r.rembourse_montant),
+  }));
+
+  /* Récapitulatif par module (paiements confirmés), puis par mois (le filtre « mois » est ignoré pour garder le contexte) */
+  const parModuleRows = await db.prepare(
+    "SELECT wl.module AS mod_code, wl.devise AS dev, COUNT(*) AS nb, COALESCE(SUM(wl.montant_brut),0) AS brut, " +
+    "COALESCE(SUM(wl.commission),0) AS commission, COALESCE(SUM(wl.montant_net),0) AS net " +
+    TX_FROM + " WHERE wl.statut='valide'" + cond + " GROUP BY wl.module, wl.devise ORDER BY brut DESC"
+  ).all(...p);
+  const par_module = parModuleRows.map(r => ({ module: r.mod_code, devise: r.dev || 'EUR', nb: txNum(r.nb), brut: txNum(r.brut), commission: txNum(r.commission), net: txNum(r.net) }));
+  const fm = txFiltreLedger(query, { sansMois: true });
+  const parMoisRows = await db.prepare(
+    "SELECT strftime('%Y-%m',wl.created_at) AS ym, wl.devise AS dev, COUNT(*) AS nb, COALESCE(SUM(wl.montant_brut),0) AS brut, " +
+    "COALESCE(SUM(wl.commission),0) AS commission, COALESCE(SUM(wl.montant_net),0) AS net " +
+    TX_FROM + " WHERE wl.statut='valide'" + fm.cond + " GROUP BY ym, wl.devise ORDER BY ym DESC LIMIT 24"
+  ).all(...fm.p);
+  const par_mois = parMoisRows.map(r => ({ ym: r.ym, devise: r.dev || 'EUR', nb: txNum(r.nb), brut: txNum(r.brut), commission: txNum(r.commission), net: txNum(r.net) }));
+
+  /* Listes pour les menus de filtre (sur tout le registre, pas sur le filtre courant) */
+  const modules = (await db.prepare("SELECT DISTINCT wl.module AS m FROM wallet_ledger wl ORDER BY wl.module").all()).map(r => r.m).filter(Boolean);
+  const devises = (await db.prepare("SELECT DISTINCT wl.devise AS d FROM wallet_ledger wl ORDER BY wl.devise").all()).map(r => r.d).filter(Boolean);
+
+  sendJSON(res, 200, { transactions, total, page, limite, par_devise, par_module, par_mois, modules, devises });
+});
+
+/* Export CSV des transactions (mêmes filtres que la liste, toutes les lignes jusqu'à 20 000).
+   Séparateur « ; » et virgule décimale : s'ouvre directement dans Excel en français. Les cellules qui
+   commencent par = + - @ sont neutralisées (injection de formule via un nom ou un libellé saisi par un utilisateur). */
+route("GET", "/api/admin/transactions/export", async (req, res, params, body, query) => {
+  const user = await getCurrentUser(req);
+  if (!user || user.role !== "administrateur") return sendJSON(res, 403, { error: "Réservé." });
+  const { cond, p } = txFiltreLedger(query);
+  const rows = await db.prepare(
+    "SELECT wl.created_at AS d, wl.numero_recu AS ref, wl.module AS mod_code, wl.source_label AS lib, " +
+    "COALESCE(wl.payeur_nom, pu.nom) AS acheteur, wl.payeur_email AS email, u.nom AS vendeur, " +
+    "wl.montant_brut AS brut, wl.commission AS commission, wl.montant_net AS net, wl.devise AS dev, wl.moyen_paiement AS moyen, wl.statut AS st " +
+    TX_FROM + " WHERE 1=1" + cond + " ORDER BY wl.created_at DESC, wl.id DESC LIMIT 20000"
+  ).all(...p);
+  const neutre = v => { const s = String(v == null ? '' : v).replace(/[\r\n]+/g, ' '); return /^[=+\-@\t]/.test(s) ? "'" + s : s; };
+  const cell = v => '"' + neutre(v).replace(/"/g, '""') + '"';
+  const dec = n => String(txNum(n).toFixed(2)).replace('.', ',');
+  const entetes = ['Date', 'Référence', 'Module', 'Détail', 'Acheteur', 'E-mail acheteur', 'Vendeur', 'Montant', 'Commission', 'Net vendeur', 'Devise', 'Moyen de paiement', 'Statut'];
+  const lignes = rows.map(r => [r.d, r.ref || '', r.mod_code, r.lib || '', r.acheteur || '', r.email || '', r.vendeur || "Diaspo'Actif", dec(r.brut), dec(r.commission), dec(r.net), r.dev || 'EUR', r.moyen || '', TX_STATUTS_FR[r.st] || r.st].map(cell).join(';'));
+  const csv = entetes.map(cell).join(';') + '\r\n' + lignes.join('\r\n');
+  res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="ventes-transactions.csv"' });
+  res.end('\uFEFF' + csv);
 });
 
 /* ===== RÉTENTION ===== */
