@@ -1190,6 +1190,11 @@
             <div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:.85;margin-bottom:6px;">💰 Commissions</div>
             <div id="oeg-commissions" style="font-size:26px;font-weight:800;">—</div>
           </div>
+          <div style="background:#115e59;color:#fff;border-radius:14px;padding:18px;text-align:center;">
+            <div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:.85;margin-bottom:6px;">🏢 Revenus directs</div>
+            <div id="oeg-directs" style="font-size:26px;font-weight:800;">—</div>
+            <div style="font-size:10px;opacity:.8;margin-top:4px;">abonnements, Koffi…</div>
+          </div>
         </div>
 
         <!-- ÉVOLUTION -->
@@ -1652,6 +1657,7 @@
           </div>
         </div>
         <div id="cfa-gros" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:16px 0 0;"></div>
+        <div style="font-size:12px;color:var(--muted);margin-top:8px;">Revenus directs = paiements sans vendeur tiers (abonnements Premium, crédits Koffi) : 100 % pour Diaspo'Actif. <button type="button" onclick="cfaRattraper()" style="background:none;border:none;color:#1e40af;text-decoration:underline;cursor:pointer;font-size:12px;padding:0;">🔧 Recalculer les commissions de formations manquantes</button></div>
         <p style="margin:6px 0 0;font-size:11.5px;color:var(--muted);">La « commission totale » additionne tous les paiements validés du registre. Le montant « retirable » vient du portefeuille de commissions des événements, avec sa réserve de sécurité : les deux chiffres peuvent donc différer.</p>
         <div id="cfa-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:16px 0;"></div>
 
@@ -10599,6 +10605,7 @@ async function submitAccordDirect(){
       document.getElementById('oeg-nb-ventes').textContent=fmtNum(d.global.nbVentes);
       document.getElementById('oeg-val-moy').textContent=fmtEur(d.global.valMoy);
       document.getElementById('oeg-commissions').textContent=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(d.global.commissions||0);
+      document.getElementById('oeg-directs').textContent=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(d.global.revenusDirects||0);
       document.getElementById('oeg-tx-jour').textContent=fmtNum(d.global.txJour);
       document.getElementById('oeg-tx-mois').textContent=fmtNum(d.global.txMois);
       document.getElementById('oeg-tx-an').textContent=fmtNum(d.global.txAn);
@@ -12103,12 +12110,16 @@ async function submitAccordDirect(){
     const grosse = function (titre, val, sous, fond) { return '<div style="background:' + fond + ';color:#fff;border-radius:16px;padding:20px 22px;"><div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:.85;">' + titre + '</div><div style="font-size:38px;font-weight:800;line-height:1.15;margin-top:6px;">' + val + '</div><div style="font-size:12px;opacity:.85;margin-top:4px;">' + sous + '</div></div>'; };
     if (w) {
       const dejaRetire = (w.commission_retraits || []).filter(function (x) { return x.statut === 'traite'; }).reduce(function (t, x) { return t + (Number(x.montant) || 0); }, 0);
-      gros.innerHTML = grosse('💰 Commission totale perçue', cfaEur(d.totaux.commission), 'sur ' + d.totaux.nb + ' paiement(s) validé(s)', '#92400e')
+      gros.innerHTML = grosse('💰 Commission totale perçue', cfaEur(d.totaux.commission), 'prélevée sur les ventes des initiatives', '#92400e')
+        + grosse('🏢 Revenus directs', cfaEur(d.directs.montant), d.directs.nb + ' paiement(s) sans vendeur : abonnements, Koffi…', '#115e59')
+        + grosse('🧮 Gain total de Diaspo\'Actif', cfaEur(d.gain_total), 'commissions + revenus directs', '#6d28d9')
         + grosse('💸 Retirable maintenant', cfaEur(w.solde_commission_disponible), 'à envoyer vers la banque de Diaspo\'Actif', '#047857')
         + grosse('⏳ En réserve', cfaEur(w.solde_commission_reserve), 'disponible après ' + (w.reserve_jours || 7) + ' jours', '#1e3a5f')
         + grosse('🏦 Déjà retiré', cfaEur(dejaRetire), 'virements de commission déjà envoyés', '#4b5563');
     } else {
-      gros.innerHTML = grosse('💰 Commission totale perçue', cfaEur(d.totaux.commission), 'sur ' + d.totaux.nb + ' paiement(s) validé(s)', '#92400e')
+      gros.innerHTML = grosse('💰 Commission totale perçue', cfaEur(d.totaux.commission), 'prélevée sur les ventes des initiatives', '#92400e')
+        + grosse('🏢 Revenus directs', cfaEur(d.directs.montant), d.directs.nb + ' paiement(s) sans vendeur : abonnements, Koffi…', '#115e59')
+        + grosse('🧮 Gain total de Diaspo\'Actif', cfaEur(d.gain_total), 'commissions + revenus directs', '#6d28d9')
         + '<div class="card" style="color:#b91c1c;display:flex;align-items:center;">Montant retirable indisponible pour le moment.</div>';
     }
     if (w) {
@@ -12151,8 +12162,22 @@ async function submitAccordDirect(){
       showToast?.(e.message || 'Erreur lors du retrait.', 'danger');
     }
   }
+  /* Rattrapage : commissions de formations restées à 0 au registre. Aperçu d'abord, écriture seulement après confirmation. Ne touche ni soldes ni retraits. */
+  async function cfaRattraper() {
+    try {
+      const ap = await api('POST', '/admin/centre-financier/rattraper', { appliquer: false });
+      if (!ap.lignes) { showToast?.('Rien à rattraper : toutes les commissions de formations sont déjà enregistrées.', 'success'); return; }
+      if (!confirm(ap.lignes + ' paiement(s) de formation sont enregistrés sans commission. Ajouter ' + ap.commission_ajoutee.toFixed(2) + ' € de commission au registre ?\n\n(Les soldes des vendeurs et vos retraits ne sont pas modifiés.)')) return;
+      const r = await api('POST', '/admin/centre-financier/rattraper', { appliquer: true });
+      showToast?.('✅ ' + r.lignes + ' ligne(s) corrigée(s) : +' + r.commission_ajoutee.toFixed(2) + ' € de commission.', 'success');
+      await loadCentreFinancierAdmin();
+    } catch (e) {
+      showToast?.(e.message || 'Rattrapage impossible.', 'danger');
+    }
+  }
   window.loadCentreFinancierAdmin = loadCentreFinancierAdmin;
   window.cfaRetirer = cfaRetirer;
+  window.cfaRattraper = cfaRattraper;
 
   /* Comptes de réception (2026-12-17, onglets par moyen de paiement le 2026-12-20) : états seulement, jamais d'IBAN ni de numéro. */
   var crPage = 1, CR_MOYEN = 'stripe', CR_DERNIER = null;

@@ -21999,7 +21999,7 @@ route("GET", "/api/identity/status", async (req, res) => {
    Appelé AVANT readBody() global (nécessite le corps BRUT pour vérifier la signature). */
 /* Crédite le propriétaire d'une formation de sa vente (commission plateforme 4 %, comme Boutique / Billetterie) — commune aux paiements historiques et aux commandes du lot A. */
 async function crediterVenteFormation(f, montant, commandeId) {
-  if (!f || !f.owner_user_id || !(montant > 0)) return;
+  if (!f || !f.owner_user_id || !(montant > 0)) return null;
   /* Taux de l'administration pour ce formateur (4 % par défaut), écrit sur la commande : changer le taux plus tard ne réécrit pas cette vente. */
   const vente = await FormationFinances.enregistrerVente(db, f, montant, commandeId);
   const COMMISSION_RATE = vente.pct / 100;
@@ -22012,6 +22012,8 @@ async function crediterVenteFormation(f, montant, commandeId) {
   await db.prepare(`UPDATE users SET wallet_balance = COALESCE(wallet_balance,0) + ? WHERE id = ?`).run(organizer_amount, f.owner_user_id);
   await db.prepare(`UPDATE platform_wallet SET total_commissions = total_commissions + ?, total_transactions = total_transactions + 1, updated_at = datetime('now') WHERE id = 1`).run(platform_fee);
   creerNotif(f.owner_user_id, "commande_vendue", "Nouvelle inscription payante 🎓", `« ${f.titre} » vendue (+${organizer_amount}€).`, { formation_id: f.id });
+  /* Renvoie la répartition réelle : le registre universel (Observatoire, Centre Financier) y lit la commission (2026-12-20 : elle y restait à 0). */
+  return vente;
 }
 
 async function handleStripeWebhook(req, res) {
@@ -22406,7 +22408,16 @@ async function handleStripeWebhook(req, res) {
       const session = event.data.object;
       const conf = await FormationDroits.confirmerCommande(db, Number(session.metadata.diaspoactif_formation_commande_id), (session.amount_total || 0) / 100);
       if (conf) {
-        await crediterVenteFormation(conf.formation, conf.montant, conf.commande.id);
+        const venteCmdForm = await crediterVenteFormation(conf.formation, conf.montant, conf.commande.id);
+        /* Registre universel : les achats de formation (lot A) n'y étaient écrits qu'à la reprise d'historique, jamais en direct → absents de l'Observatoire et du Centre Financier. */
+        if (conf.montant > 0) {
+          const idtCmdForm = await Ledger.identiteAcheteur(db, conf.commande.user_id);
+          await Ledger.enregistrerTransaction(db, {
+            userId: conf.formation?.owner_user_id || null, module: 'formation_commande', sourceId: conf.commande.id, sourceLabel: conf.formation?.titre || null,
+            payeurUserId: conf.commande.user_id, payeurNom: idtCmdForm.nom ? `${idtCmdForm.prenom || ''} ${idtCmdForm.nom}`.trim() : null, payeurEmail: idtCmdForm.email,
+            montantBrut: conf.montant, commission: venteCmdForm ? venteCmdForm.commission : 0, montantNet: venteCmdForm ? venteCmdForm.net : conf.montant, statut: 'valide',
+          });
+        }
         creerNotif(conf.commande.user_id, "formation", "Paiement confirmé ✅", `Votre paiement pour « ${conf.formation?.titre || ''} » est confirmé : votre accès est ouvert.`, { formation_id: conf.commande.formation_id });
         try {
           const exists = await db.prepare("SELECT id FROM user_formations_suivi WHERE user_id=? AND formation_id=?").get(conf.commande.user_id, conf.commande.formation_id);
@@ -22427,7 +22438,7 @@ async function handleStripeWebhook(req, res) {
         const montant = (session.amount_total || 0) / 100;
         await db.prepare(`UPDATE formation_inscriptions SET paiement_statut='paye', montant_paye=? WHERE id=?`).run(montant, inscriptionId);
         await FormationDroits.activerDepuisInscription(db, inscriptionId, montant);
-        await crediterVenteFormation(f, montant);
+        const venteInscForm = await crediterVenteFormation(f, montant);
         creerNotif(insc.user_id, "formation", "Inscription confirmée ✅", `Votre paiement pour « ${f?.titre||''} » est confirmé. Accédez à la formation depuis « Mes inscriptions ».`, { formation_id: insc.formation_id });
         /* Alimente aussi le suivi de progression (« Mes inscriptions ») — pour le parcours gratuit
            c'est le frontend qui l'appelle juste après l'inscription instantanée ; ici, côté paiement
@@ -22442,7 +22453,7 @@ async function handleStripeWebhook(req, res) {
         const ledgerInscForm = await Ledger.enregistrerTransaction(db, {
           userId: f?.owner_user_id || null, module: 'formation_inscription', sourceId: inscriptionId, sourceLabel: f?.titre || null,
           payeurUserId: insc.user_id, payeurNom: idtInscForm.nom ? `${idtInscForm.prenom || ''} ${idtInscForm.nom}`.trim() : null, payeurEmail: idtInscForm.email,
-          montantBrut: montant, montantNet: montant, statut: 'valide',
+          montantBrut: montant, commission: venteInscForm ? venteInscForm.commission : 0, montantNet: venteInscForm ? venteInscForm.net : montant, statut: 'valide',
         });
         if (ledgerInscForm) await Ledger.envoyerRecuPaiement(db, ledgerInscForm.id);
       }
@@ -49462,6 +49473,18 @@ route("GET", "/api/admin/observatoire-eco", async (req, res) => {
   } catch (e) {
     console.error("[observatoire-eco]", e.message);
     sendJSON(res, 500, { error: "Lecture de l'observatoire impossible." });
+  }
+});
+
+/* Rattrapage des commissions de formations restées à 0 au registre (aperçu par défaut ; {appliquer:true} pour écrire). Ne touche ni les soldes ni les retraits. */
+route("POST", "/api/admin/centre-financier/rattraper", async (req, res, params, body) => {
+  const user = await getCurrentUser(req);
+  if (!user || user.role !== "administrateur") return sendJSON(res, 403, { error: "Réservé." });
+  try {
+    sendJSON(res, 200, await require("./centre-financier-admin").rattraperCommissionsFormations(db, { appliquer: !!(body && body.appliquer) }));
+  } catch (e) {
+    console.error("[centre-financier-rattrapage]", e.message);
+    sendJSON(res, 500, { error: "Rattrapage impossible." });
   }
 });
 

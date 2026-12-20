@@ -19,6 +19,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const CF = require('../server/centre-financier-admin');
+const FF = require('../server/formation-finances');
 const H = require('./_formation-harness');
 
 /* ── Partie pure ── */
@@ -148,4 +149,84 @@ test('8. l\'écran administrateur est branché', () => {
   const idx = fs.readFileSync(path.join(__dirname, '..', 'server', 'index.js'), 'utf8');
   assert.ok(!/FROM transactions WHERE statut IN \$\{stReussi\}/.test(idx), 'l\'observatoire ne lit plus l\'ancienne table transactions');
   assert.match(idx, /"\/api\/admin\/observatoire-eco"[\s\S]{0,900}centre-financier-admin/);
+});
+
+/* ── Commission à 0 € malgré des paiements (2026-12-20) ──
+   Cause : les paiements de formation entraient au registre sans commission (inscription) ou pas du tout
+   en direct (commande lot A), et les revenus 100 % plateforme (abonnements Premium, Koffi) n'ont pas de
+   « commission » à afficher. Corrections : commission réelle écrite, revenus directs + gain total affichés,
+   rattrapage des anciennes lignes (sans toucher aux soldes ni aux retraits). */
+function ligneVendeur(module, userId, brut, commission, sourceId) {
+  sql(`INSERT INTO wallet_ledger (user_id, module, source_id, source_label, montant_brut, commission, montant_net, statut, numero_recu)
+       VALUES (?, ?, ?, 'Vente test', ?, ?, ?, 'valide', ?)`,
+    userId, module, sourceId || null, brut, commission, brut - commission, 'V-' + rnd + '-' + Math.random().toString(36).slice(2, 8));
+}
+
+test('9. revenus directs (sans vendeur) et gain total sont affichés à part de la commission', async () => {
+  sql('DELETE FROM wallet_ledger');
+  const vendeur = lire('SELECT id FROM users ORDER BY id LIMIT 1')[0].id;
+  ligneVendeur('boutique', vendeur, 10, 0.4);                    // vente d'une initiative : commission 0,40
+  sql(`INSERT INTO wallet_ledger (module, source_label, montant_brut, commission, montant_net, statut, numero_recu)
+       VALUES ('accreditation', 'Abonnement Premium', 20, 0, 20, 'valide', ?)`, 'A-' + rnd);   // revenu direct : aucun vendeur
+  const cf = await env.call(adminJar, 'GET', '/api/admin/centre-financier');
+  assert.equal(cf.data.totaux.commission, 0.4);
+  assert.deepEqual(cf.data.directs, { nb: 1, montant: 20 });
+  assert.equal(cf.data.gain_total, 20.4, 'gain total = commission + revenus directs');
+  const acc = cf.data.par_module.find((m) => m.module === 'accreditation');
+  assert.equal(acc.direct, 20, 'le module est signalé comme revenu direct');
+  const ob = await env.call(adminJar, 'GET', '/api/admin/observatoire-eco?periode=all');
+  assert.equal(ob.data.global.revenusDirects, 20);
+  assert.equal(ob.data.global.gainTotal, 20.4);
+});
+
+test('10. rattrapage : aperçu sans écriture, application, puis idempotent — soldes et retraits intacts', async () => {
+  sql('DELETE FROM wallet_ledger');
+  const vendeur = lire('SELECT id FROM users ORDER BY id LIMIT 1')[0].id;
+  ligneVendeur('formation_inscription', vendeur, 100, 0, 11);    // commission oubliée (cas Move to Learn)
+  ligneVendeur('formation_commande', vendeur, 50, 0, 12);       // commande lot A, jamais commissionnée
+  ligneVendeur('boutique', vendeur, 10, 0.4, 13);               // déjà correcte : ne doit pas bouger
+  sql(`INSERT INTO wallet_ledger (module, source_label, montant_brut, commission, montant_net, statut, numero_recu)
+       VALUES ('accreditation', 'Abonnement Premium', 20, 0, 20, 'valide', ?)`, 'B-' + rnd);   // revenu direct : jamais « commissionné »
+  const soldesAvant = JSON.stringify(lire('SELECT id, wallet_balance FROM users ORDER BY id'));
+  const retraitsAvant = lire('SELECT COUNT(*) AS n FROM commission_retraits')[0].n;
+
+  const ap = await env.call(adminJar, 'POST', '/api/admin/centre-financier/rattraper', { appliquer: false });
+  assert.equal(ap.status, 200, JSON.stringify(ap.data));
+  const c100 = FF.partager(100, FF.COMMISSION_DEFAUT).commission, c50 = FF.partager(50, FF.COMMISSION_DEFAUT).commission;
+  assert.deepEqual(ap.data, { appliquer: false, lignes: 2, commission_ajoutee: c100 + c50 }, 'taux par défaut des formations sur 100 et 50');
+  assert.equal(lire(`SELECT SUM(commission) AS c FROM wallet_ledger`)[0].c, 0.4, 'l\'aperçu n\'écrit rien');
+
+  const ok = await env.call(adminJar, 'POST', '/api/admin/centre-financier/rattraper', { appliquer: true });
+  assert.deepEqual(ok.data, { appliquer: true, lignes: 2, commission_ajoutee: c100 + c50 });
+  const fi = lire(`SELECT commission, montant_net FROM wallet_ledger WHERE module='formation_inscription'`)[0];
+  assert.deepEqual([fi.commission, fi.montant_net], [c100, 100 - c100]);
+  assert.equal(lire(`SELECT commission FROM wallet_ledger WHERE module='boutique'`)[0].commission, 0.4);
+  assert.equal(lire(`SELECT commission FROM wallet_ledger WHERE module='accreditation'`)[0].commission, 0);
+
+  const encore = await env.call(adminJar, 'POST', '/api/admin/centre-financier/rattraper', { appliquer: true });
+  assert.equal(encore.data.lignes, 0, 'relançable sans doublon');
+  assert.equal(JSON.stringify(lire('SELECT id, wallet_balance FROM users ORDER BY id')), soldesAvant, 'aucun solde modifié');
+  assert.equal(lire('SELECT COUNT(*) AS n FROM commission_retraits')[0].n, retraitsAvant, 'aucun retrait modifié');
+  const cf = await env.call(adminJar, 'GET', '/api/admin/centre-financier');
+  assert.equal(cf.data.totaux.commission, Math.round((0.4 + c100 + c50) * 100) / 100, 'la commission totale n\'est plus à 0 pour les formations');
+});
+
+test('11. rattrapage réservé à l\'administrateur', async () => {
+  assert.equal((await env.call(null, 'POST', '/api/admin/centre-financier/rattraper', {})).status, 403);
+  assert.equal((await env.call(userJar, 'POST', '/api/admin/centre-financier/rattraper', {})).status, 403);
+});
+
+test('12. les paiements de formation écrivent la vraie commission au registre (code et écran)', () => {
+  const idx = fs.readFileSync(path.join(__dirname, '..', 'server', 'index.js'), 'utf8');
+  assert.match(idx, /return vente;\s*\}/, 'crediterVenteFormation renvoie la répartition réelle');
+  assert.match(idx, /const venteInscForm = await crediterVenteFormation\(f, montant\)/);
+  assert.match(idx, /commission: venteInscForm \? venteInscForm\.commission : 0/);
+  assert.match(idx, /module: 'formation_commande', sourceId: conf\.commande\.id/, 'la commande lot A entre au registre en direct');
+  assert.match(idx, /commission: venteCmdForm \? venteCmdForm\.commission : 0/);
+  const html = fs.readFileSync(path.join(__dirname, '..', 'dashboard-administrateur.html'), 'utf8');
+  assert.match(html, /Revenus directs/);
+  assert.match(html, /Gain total de Diaspo/);
+  assert.match(html, /id="oeg-directs"/);
+  assert.match(html, /async function cfaRattraper\(/);
+  assert.match(html, /confirm\(ap\.lignes/, 'le rattrapage demande une confirmation avec le montant');
 });
