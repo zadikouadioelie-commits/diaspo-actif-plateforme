@@ -64,4 +64,19 @@ function libelleBlocage(raison) {
   return "Les virements sont momentanément suspendus par Stripe.";
 }
 
-module.exports = { ETATS_RIB, etatRib, SQL_ETAT_RIB, resumeCompteBancaire, libelleBlocage };
+/* ── Relances (2026-12-20) : l'administrateur peut rappeler à une initiative de terminer son compte Stripe. ──
+   Relançables : « formulaire inachevé » (commencé, pas terminé) et « compte non créé » (jamais commencé).
+   « En vérification » attend Stripe, « validé » est terminé : aucune relance. La relance de masse ne vise que
+   le formulaire inachevé (« ce qu'ils ont commencé »). Une même initiative n'est pas relancée deux fois en moins de 24 h. */
+const ETATS_RELANCABLES = ['inacheve', 'non_cree'];
+const DELAI_RELANCE_HEURES = 24;
+const MAX_RELANCES_PAR_LOT = 300;
+function relancable(code) { return ETATS_RELANCABLES.includes(code); }
+function messageRelance(code, initiative) {
+  const nom = String(initiative || 'votre initiative');
+  return code === 'inacheve'
+    ? { titre: 'Terminez votre compte de réception', contenu: `Vous avez commencé à connecter le compte bancaire de « ${nom} » chez Stripe, mais il manque encore quelques informations. Terminez-le pour pouvoir recevoir vos paiements et les retirer.` }
+    : { titre: 'Connectez votre compte de réception', contenu: `Pour recevoir les paiements de « ${nom} » (billets, ventes, dons), connectez votre compte bancaire chez Stripe. Cela prend quelques minutes.` };
+}
+
+module.exports = { ETATS_RIB, etatRib, SQL_ETAT_RIB, resumeCompteBancaire, libelleBlocage, ETATS_RELANCABLES, DELAI_RELANCE_HEURES, MAX_RELANCES_PAR_LOT, relancable, messageRelance };

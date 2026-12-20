@@ -23719,43 +23719,39 @@ route("POST", "/api/initiatives/:id/connect/modifier-compte-bancaire", async (re
   }
 });
 
-/* GET /api/admin/comptes-reception — administrateur : où en est le RIB de chaque initiative.
-   Filtres : ?etat=non_cree|inacheve|verification|valide, ?q=nom, ?page=. Aucune coordonnée bancaire. */
+/* GET /api/admin/comptes-reception — administrateur : où en est chaque initiative, moyen de paiement par moyen.
+   ?moyen=stripe|paypal|mobile (défaut stripe), ?etat=non_cree|inacheve|verification|valide, ?q=nom, ?page=.
+   Aucune coordonnée bancaire ni numéro de compte n'est renvoyé : seulement des états (server/moyens-paiement-admin.js). */
 route("GET", "/api/admin/comptes-reception", async (req, res, params, body, query) => {
   const user = await getCurrentUser(req);
   if (!user || user.role !== "administrateur") return sendJSON(res, 403, { error: "Réservé." });
-  const CB = require("./stripe-compte-bancaire");
+  try {
+    const MP = require("./moyens-paiement-admin");
+    sendJSON(res, 200, await MP.listeComptes(db, query?.moyen, { etat: query?.etat, q: query?.q, page: query?.page }));
+  } catch (e) {
+    sendJSON(res, 500, SEC.safeError(e, "admin-comptes-reception"));
+  }
+});
 
-  const etat = CB.ETATS_RIB[String(query?.etat || "")] ? String(query.etat) : null;
-  const q = String(query?.q || "").trim().slice(0, 80).toLowerCase();
-  const page = Math.max(1, parseInt(query?.page) || 1);
-  const limite = 50;
-
-  const base = `FROM initiatives i LEFT JOIN stripe_connect_accounts a ON a.initiative_id=i.id LEFT JOIN users u ON u.id=i.owner_user_id WHERE i.owner_user_id IS NOT NULL`;
-  const filtreNom = q ? ` AND (LOWER(i.nom) LIKE ? OR LOWER(u.nom) LIKE ?)` : "";
-  const argsNom = q ? [`%${q}%`, `%${q}%`] : [];
-
-  const lignesCompteurs = await db.prepare(`SELECT ${CB.SQL_ETAT_RIB} AS etat, COUNT(*) AS n ${base}${filtreNom} GROUP BY ${CB.SQL_ETAT_RIB}`).all(...argsNom);
-  const compteurs = { non_cree: 0, inacheve: 0, verification: 0, valide: 0 };
-  for (const l of lignesCompteurs) if (l.etat in compteurs) compteurs[l.etat] = Number(l.n) || 0;
-  const total = Object.values(compteurs).reduce((a, b) => a + b, 0);
-
-  const filtreEtat = etat ? ` AND ${CB.SQL_ETAT_RIB} = ?` : "";
-  const argsListe = [...argsNom, ...(etat ? [etat] : [])];
-  const lignes = await db.prepare(`SELECT i.id AS initiative_id, i.nom AS initiative_nom, u.nom AS proprietaire_nom, ${CB.SQL_ETAT_RIB} AS etat,
-      a.statut AS statut_compte, a.business_type, a.updated_at AS maj
-    ${base}${filtreNom}${filtreEtat} ORDER BY i.nom ASC LIMIT ? OFFSET ?`).all(...argsListe, limite, (page - 1) * limite);
-
-  sendJSON(res, 200, {
-    total, compteurs, page, limite,
-    nb_affichees: etat ? compteurs[etat] : total,
-    initiatives: lignes.map((l) => ({
-      initiative_id: l.initiative_id, initiative_nom: l.initiative_nom, proprietaire_nom: l.proprietaire_nom || null,
-      etat: l.etat, etat_libelle: CB.ETATS_RIB[l.etat] ? CB.ETATS_RIB[l.etat].libelle : l.etat,
-      type: l.etat === "non_cree" ? null : (l.business_type === "individual" ? "particulier" : "structure"),
-      derniere_maj: l.maj || null,
-    })),
-  });
+/* POST /api/admin/comptes-reception/relancer — administrateur : rappelle à une initiative (initiative_id) ou à toutes celles
+   qui ont commencé sans terminer (tous:true) de finir la connexion du moyen de paiement (moyen). E-mail + notification dans
+   l'application + trace au journal ; jamais deux relances en moins de 24 h pour la même initiative et le même moyen ;
+   refusé tant que le moyen n'est pas réellement ouvert sur la plateforme. */
+route("POST", "/api/admin/comptes-reception/relancer", async (req, res, params, body) => {
+  const user = await getCurrentUser(req);
+  if (!user || user.role !== "administrateur") return sendJSON(res, 403, { error: "Réservé." });
+  try {
+    const MP = require("./moyens-paiement-admin");
+    const { emailRelanceCompteBancaire } = require("./mailer");
+    const r = await MP.relancer(db, {
+      moyen: body && body.moyen, tous: !!(body && body.tous === true), initiativeId: body && body.initiative_id,
+      adminId: user.id, lien: `${getOrigin(req)}/centre-financier.html`, ip: SEC.clientIp(req),
+      envoyerMail: emailRelanceCompteBancaire, journaliser: (e, quoi) => logError(e, "connect-" + quoi, req),
+    });
+    sendJSON(res, r.status, r.body);
+  } catch (e) {
+    sendJSON(res, 500, SEC.safeError(e, "connect-relancer"));
+  }
 });
 
 /* ═══════════════════════════════════════════════════════════════

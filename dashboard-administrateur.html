@@ -1680,26 +1680,23 @@
       </section>
 
       <section id="section-comptes-reception" style="display:none;">
-        <h2 style="margin:0;">🏦 Comptes de réception (RIB)</h2>
-        <p style="margin:4px 0 14px;color:var(--muted);font-size:13px;">Où en est le compte bancaire de chaque initiative. Le RIB est saisi et vérifié chez Stripe : aucune coordonnée bancaire n'est jamais affichée ni stockée ici.</p>
+        <h2 style="margin:0;">🏦 Comptes de réception</h2>
+        <p style="margin:4px 0 14px;color:var(--muted);font-size:13px;">Où en est chaque initiative pour recevoir ses paiements, moyen par moyen. Aucune coordonnée bancaire, aucun numéro de compte ni de téléphone n'est affiché ici : seulement l'état de chaque connexion.</p>
+        <div id="cr-onglets" role="tablist" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;"></div>
+        <div id="cr-statut-moyen" style="margin-bottom:14px;"></div>
         <div id="cr-compteurs" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px;"></div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
-          <select id="cr-etat" onchange="crPage=1;loadComptesReception()" style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;">
-            <option value="">Tous les états</option>
-            <option value="valide">RIB validé, virements actifs</option>
-            <option value="verification">En vérification chez Stripe</option>
-            <option value="inacheve">Formulaire Stripe inachevé</option>
-            <option value="non_cree">Compte non créé</option>
-          </select>
+          <select id="cr-etat" onchange="crPage=1;loadComptesReception()" style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;"><option value="">Tous les états</option></select>
           <input id="cr-q" type="search" placeholder="Rechercher une initiative ou un titulaire…" oninput="clearTimeout(window._crT);window._crT=setTimeout(function(){crPage=1;loadComptesReception();},300)" style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;min-width:260px;">
           <span id="cr-resume" style="font-size:12.5px;color:var(--muted);"></span>
+          <button type="button" id="cr-relancer-tous" class="btn" onclick="crRelancer(null)" style="margin-left:auto;background:#92400e;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:800;cursor:pointer;">🔔 Relancer tous ceux qui n'ont pas terminé</button>
         </div>
         <div class="card" style="overflow-x:auto;">
           <table style="width:100%;border-collapse:collapse;font-size:13px;">
             <thead><tr style="text-align:left;color:var(--muted);font-size:11.5px;text-transform:uppercase;">
-              <th style="padding:8px;">Initiative</th><th style="padding:8px;">Titulaire</th><th style="padding:8px;">Type</th><th style="padding:8px;">État du RIB</th><th style="padding:8px;">Dernière mise à jour</th>
+              <th style="padding:8px;">Initiative</th><th style="padding:8px;">Titulaire</th><th style="padding:8px;">Type</th><th style="padding:8px;">État de la connexion</th><th style="padding:8px;">Dernière mise à jour</th><th style="padding:8px;">Relance</th>
             </tr></thead>
-            <tbody id="cr-corps"><tr><td colspan="5" style="padding:16px;color:var(--muted);">Chargement…</td></tr></tbody>
+            <tbody id="cr-corps"><tr><td colspan="6" style="padding:16px;color:var(--muted);">Chargement…</td></tr></tbody>
           </table>
         </div>
         <div style="display:flex;gap:8px;align-items:center;margin-top:12px;">
@@ -4887,7 +4884,7 @@
                   <th style="padding:10px 8px;">Date</th>
                   <th style="padding:10px 8px;">Actions</th>
                 </tr></thead>
-                <tbody id="da-demandes-body"><tr><td colspan="5" style="padding:24px;text-align:center;color:var(--muted);">Chargement…</td></tr></tbody>
+                <tbody id="da-demandes-body"><tr><td colspan="6" style="padding:24px;text-align:center;color:var(--muted);">Chargement…</td></tr></tbody>
               </table>
             </div>
           </div>
@@ -4901,7 +4898,7 @@
                   <th style="padding:10px 8px;">Date attribution</th>
                   <th style="padding:10px 8px;">Actions</th>
                 </tr></thead>
-                <tbody id="da-actives-body"><tr><td colspan="5" style="padding:24px;text-align:center;color:var(--muted);">Chargement…</td></tr></tbody>
+                <tbody id="da-actives-body"><tr><td colspan="6" style="padding:24px;text-align:center;color:var(--muted);">Chargement…</td></tr></tbody>
               </table>
             </div>
           </div>
@@ -8636,11 +8633,11 @@ function switchDATab(tab){
 
 async function loadDADemandes(){
   const tbody=document.getElementById('da-demandes-body');
-  tbody.innerHTML='<tr><td colspan="5" style="padding:20px;text-align:center;color:var(--muted);">Chargement…</td></tr>';
+  tbody.innerHTML='<tr><td colspan="6" style="padding:20px;text-align:center;color:var(--muted);">Chargement…</td></tr>';
   try{
     const r=await api('GET','/admin/accreditations/demandes?statut=en_attente');
     const rows=r.demandes||[];
-    if(!rows.length){tbody.innerHTML='<tr><td colspan="5" style="padding:20px;text-align:center;color:var(--muted);">Aucune demande en attente.</td></tr>';return;}
+    if(!rows.length){tbody.innerHTML='<tr><td colspan="6" style="padding:20px;text-align:center;color:var(--muted);">Aucune demande en attente.</td></tr>';return;}
     tbody.innerHTML=rows.map(d=>`<tr style="border-bottom:1px solid var(--border);">
       <td style="padding:10px 14px;">
         <div style="font-weight:700;">${escDA(d.user_nom)}</div>
@@ -8656,16 +8653,16 @@ async function loadDADemandes(){
         </div>
       </td>
     </tr>`).join('');
-  }catch(e){tbody.innerHTML='<tr><td colspan="5" style="padding:20px;color:red;">Erreur : '+escDA(e.message)+'</td></tr>';}
+  }catch(e){tbody.innerHTML='<tr><td colspan="6" style="padding:20px;color:red;">Erreur : '+escDA(e.message)+'</td></tr>';}
 }
 
 async function loadDAActives(){
   const tbody=document.getElementById('da-actives-body');
-  tbody.innerHTML='<tr><td colspan="5" style="padding:20px;text-align:center;color:var(--muted);">Chargement…</td></tr>';
+  tbody.innerHTML='<tr><td colspan="6" style="padding:20px;text-align:center;color:var(--muted);">Chargement…</td></tr>';
   try{
     const r=await api('GET','/admin/accreditations-da');
     const rows=r.accreditations||[];
-    if(!rows.length){tbody.innerHTML='<tr><td colspan="5" style="padding:20px;text-align:center;color:var(--muted);">Aucune accréditation enregistrée.</td></tr>';return;}
+    if(!rows.length){tbody.innerHTML='<tr><td colspan="6" style="padding:20px;text-align:center;color:var(--muted);">Aucune accréditation enregistrée.</td></tr>';return;}
     tbody.innerHTML=rows.map(a=>`<tr style="border-bottom:1px solid var(--border);">
       <td style="padding:10px 14px;">
         <div style="font-weight:700;">${escDA(a.user_nom)}</div>
@@ -8686,7 +8683,7 @@ async function loadDAActives(){
         </div>
       </td>
     </tr>`).join('');
-  }catch(e){tbody.innerHTML='<tr><td colspan="5" style="padding:20px;color:red;">Erreur : '+escDA(e.message)+'</td></tr>';}
+  }catch(e){tbody.innerHTML='<tr><td colspan="6" style="padding:20px;color:red;">Erreur : '+escDA(e.message)+'</td></tr>';}
 }
 
 async function loadDAHisto(){
@@ -12157,43 +12154,88 @@ async function submitAccordDirect(){
   window.loadCentreFinancierAdmin = loadCentreFinancierAdmin;
   window.cfaRetirer = cfaRetirer;
 
-  /* Comptes de réception (2026-12-17) : état du RIB de chaque initiative, d'après les statuts Stripe — jamais d'IBAN. */
-  let crPage = 1;
+  /* Comptes de réception (2026-12-17, onglets par moyen de paiement le 2026-12-20) : états seulement, jamais d'IBAN ni de numéro. */
+  var crPage = 1, CR_MOYEN = 'stripe', CR_DERNIER = null;
+  const CR_MOYENS = [
+    ['stripe', '💳 Stripe (RIB)'], ['paypal', '🅿️ PayPal'], ['mobile', '📱 Paiement mobile']
+  ];
   const CR_COULEURS = {
     valide: ['#d1fae5', '#065f46'], verification: ['#dbeafe', '#1e40af'],
     inacheve: ['#fef3c7', '#92400e'], non_cree: ['#e5e7eb', '#374151']
   };
+  const crEsc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const crDate = (d) => d ? new Date(String(d).replace(' ', 'T') + (String(d).includes('Z') ? '' : 'Z')).toLocaleDateString('fr-FR') : '—';
+
+  function crChoisirMoyen(code) { CR_MOYEN = code; crPage = 1; document.getElementById('cr-etat').value = ''; document.getElementById('cr-q').value = ''; loadComptesReception(); }
+
   async function loadComptesReception() {
     const etat = document.getElementById('cr-etat').value;
     const q = document.getElementById('cr-q').value.trim();
-    const qs = new URLSearchParams({ page: String(crPage) });
+    const qs = new URLSearchParams({ page: String(crPage), moyen: CR_MOYEN });
     if (etat) qs.set('etat', etat);
     if (q) qs.set('q', q);
     const r = await api('GET', '/admin/comptes-reception?' + qs.toString()).catch(() => null);
     const corps = document.getElementById('cr-corps');
-    if (!r) { corps.innerHTML = '<tr><td colspan="5" style="padding:16px;color:#991b1b;">Chargement impossible. Réessayez.</td></tr>'; return; }
-    const e = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const cartes = [
-      ['valide', 'RIB validé, virements actifs'], ['verification', 'En vérification chez Stripe'],
-      ['inacheve', 'Formulaire Stripe inachevé'], ['non_cree', 'Compte non créé']
-    ];
-    document.getElementById('cr-compteurs').innerHTML = cartes.map(([code, lib]) =>
+    if (!r) { corps.innerHTML = '<tr><td colspan="6" style="padding:16px;color:#991b1b;">Chargement impossible. Réessayez.</td></tr>'; return; }
+    CR_DERNIER = r;
+
+    document.getElementById('cr-onglets').innerHTML = CR_MOYENS.map(([code, lib]) => {
+      const actif = code === CR_MOYEN;
+      return '<button type="button" role="tab" aria-selected="' + actif + '" onclick="crChoisirMoyen(\'' + code + '\')" style="padding:9px 18px;border-radius:10px;font-weight:800;font-size:13.5px;cursor:pointer;border:1px solid ' + (actif ? '#d4a853' : 'var(--border)') + ';background:' + (actif ? '#1b3a6b' : 'transparent') + ';color:' + (actif ? '#fff' : 'var(--text)') + ';">' + lib + '</button>';
+    }).join('');
+
+    document.getElementById('cr-statut-moyen').innerHTML = r.ouvert
+      ? '<div style="background:#064e3b;color:#fff;border-radius:10px;padding:11px 16px;font-size:13.5px;font-weight:700;">✅ ' + crEsc(r.moyen_libelle) + ' est ouvert sur la plateforme : les initiatives peuvent le connecter, et vous pouvez les relancer.</div>'
+      : '<div style="background:#7c2d12;color:#fff;border-radius:10px;padding:11px 16px;font-size:13.5px;line-height:1.55;"><strong>⛔ ' + crEsc(r.moyen_libelle) + ' n\'est pas encore ouvert.</strong><br>' + crEsc(r.message_ouverture || '') + '<br><span style="opacity:.9;">Les relances sont bloquées tant que ce n\'est pas ouvert, pour ne pas renvoyer les initiatives vers un service qui ne marche pas.</span></div>';
+
+    const sel = document.getElementById('cr-etat'); const garde = sel.value;
+    sel.innerHTML = '<option value="">Tous les états</option>' + ['valide', 'verification', 'inacheve', 'non_cree'].map((c) => '<option value="' + c + '">' + crEsc(r.etats[c]) + '</option>').join('');
+    sel.value = garde;
+
+    document.getElementById('cr-compteurs').innerHTML = ['valide', 'verification', 'inacheve', 'non_cree'].map((code) =>
       '<div class="card stat-card" style="cursor:pointer;" onclick="document.getElementById(\'cr-etat\').value=\'' + code + '\';crPage=1;loadComptesReception()">' +
-      '<div style="font-size:22px;font-weight:800;color:' + CR_COULEURS[code][1] + ';">' + (r.compteurs[code] || 0) + '</div><div class="stat-label">' + lib + '</div></div>').join('');
+      '<div style="font-size:22px;font-weight:800;color:' + CR_COULEURS[code][1] + ';">' + (r.compteurs[code] || 0) + '</div><div class="stat-label">' + crEsc(r.etats[code]) + '</div></div>').join('');
     document.getElementById('cr-resume').textContent = r.total + ' initiative(s) avec un titulaire';
+
+    const bt = document.getElementById('cr-relancer-tous');
+    bt.textContent = '🔔 Relancer les ' + (r.nb_relancables_en_masse || 0) + ' qui ont commencé sans terminer';
+    bt.disabled = !r.ouvert || !(r.nb_relancables_en_masse > 0);
+    bt.style.opacity = bt.disabled ? '.45' : '1'; bt.style.cursor = bt.disabled ? 'not-allowed' : 'pointer';
+
     corps.innerHTML = r.initiatives.length ? r.initiatives.map((l) => {
       const c = CR_COULEURS[l.etat] || CR_COULEURS.non_cree;
-      const maj = l.derniere_maj ? new Date(String(l.derniere_maj).replace(' ', 'T') + (String(l.derniere_maj).includes('Z') ? '' : 'Z')).toLocaleDateString('fr-FR') : '—';
-      return '<tr style="border-top:1px solid var(--border);"><td style="padding:8px;font-weight:700;">' + e(l.initiative_nom) + '</td>' +
-        '<td style="padding:8px;">' + e(l.proprietaire_nom || '—') + '</td><td style="padding:8px;">' + e(l.type || '—') + '</td>' +
-        '<td style="padding:8px;"><span style="background:' + c[0] + ';color:' + c[1] + ';font-size:11.5px;font-weight:800;padding:2px 9px;border-radius:99px;">' + e(l.etat_libelle) + '</span></td>' +
-        '<td style="padding:8px;color:var(--muted);">' + maj + '</td></tr>';
-    }).join('') : '<tr><td colspan="5" style="padding:16px;color:var(--muted);">Aucune initiative pour ce filtre.</td></tr>';
+      const peut = l.relancable && r.ouvert;
+      const rel = l.derniere_relance ? '<div style="font-size:11px;color:var(--muted);margin-top:3px;">Dernière relance : ' + crDate(l.derniere_relance) + (l.nb_relances > 1 ? ' (' + l.nb_relances + ' au total)' : '') + '</div>' : '';
+      const bouton = l.relancable
+        ? '<button type="button" ' + (peut ? '' : 'disabled ') + 'onclick="crRelancer(' + l.initiative_id + ')" style="padding:5px 11px;border-radius:8px;border:1px solid #92400e;background:' + (peut ? '#92400e' : 'transparent') + ';color:' + (peut ? '#fff' : 'var(--muted)') + ';font-weight:800;font-size:12px;cursor:' + (peut ? 'pointer' : 'not-allowed') + ';">🔔 Relancer</button>'
+        : '<span style="font-size:12px;color:var(--muted);">Rien à faire</span>';
+      return '<tr style="border-top:1px solid var(--border);"><td style="padding:8px;font-weight:700;">' + crEsc(l.initiative_nom) + '</td>' +
+        '<td style="padding:8px;">' + crEsc(l.proprietaire_nom || '—') + '</td><td style="padding:8px;">' + crEsc(l.type || '—') + '</td>' +
+        '<td style="padding:8px;"><span style="background:' + c[0] + ';color:' + c[1] + ';font-size:11.5px;font-weight:800;padding:2px 9px;border-radius:99px;">' + crEsc(l.etat_libelle) + '</span></td>' +
+        '<td style="padding:8px;color:var(--muted);">' + crDate(l.derniere_maj) + '</td>' +
+        '<td style="padding:8px;">' + bouton + rel + '</td></tr>';
+    }).join('') : '<tr><td colspan="6" style="padding:16px;color:var(--muted);">Aucune initiative pour ce filtre.</td></tr>';
     const pages = Math.max(1, Math.ceil((r.nb_affichees || 0) / r.limite));
     document.getElementById('cr-page').textContent = 'Page ' + r.page + ' / ' + pages;
     document.getElementById('cr-prec').disabled = r.page <= 1;
     document.getElementById('cr-suiv').disabled = r.page >= pages;
   }
+
+  /* Relance : une initiative (id) ou toutes celles qui ont commencé sans terminer (null). Confirmation avant l'envoi en masse. */
+  async function crRelancer(id) {
+    const nom = (CR_MOYENS.find((m) => m[0] === CR_MOYEN) || [])[1] || CR_MOYEN;
+    if (id == null) {
+      const n = CR_DERNIER ? CR_DERNIER.nb_relancables_en_masse : 0;
+      if (!confirm('Envoyer un rappel (e-mail + notification) aux ' + n + ' initiative(s) qui ont commencé ' + nom + ' sans terminer ?\n\nUne initiative déjà relancée il y a moins de 24 h sera ignorée.')) return;
+    } else if (!confirm('Envoyer un rappel (e-mail + notification) à cette initiative pour terminer ' + nom + ' ?')) return;
+    const r = await api('POST', '/admin/comptes-reception/relancer', id == null ? { moyen: CR_MOYEN, tous: true } : { moyen: CR_MOYEN, initiative_id: id }).catch((e) => ({ error: (e && e.message) || 'Envoi impossible.' }));
+    if (r && r.error) { alert(r.error); return; }
+    let msg = r.envoyees + ' rappel(s) envoyé(s) sur ' + r.demandees + '.';
+    if (r.ignorees && r.ignorees.length) msg += '\n' + r.ignorees.length + ' ignoré(s) : ' + r.ignorees.slice(0, 5).map((x) => x.initiative_nom + ' (' + x.raison + ')').join(', ') + (r.ignorees.length > 5 ? '…' : '');
+    alert(msg);
+    loadComptesReception();
+  }
+  window.crChoisirMoyen = crChoisirMoyen; window.crRelancer = crRelancer;
 
   async function loadFinances() {
     finInitFiltres();

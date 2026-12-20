@@ -1348,3 +1348,33 @@ function emailChangementCompteBancaire({ email, prenom, initiative, quand }) {
   });
 }
 module.exports.emailChangementCompteBancaire = emailChangementCompteBancaire;
+
+/* Relance envoyée par l'administrateur : terminer (ou commencer) la connexion du compte bancaire chez Stripe (2026-12-20). */
+function emailRelanceCompteBancaire({ email, prenom, titre, contenu, lien }) {
+  const esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return sendEmail({
+    to: email,
+    subject: `${titre} — Diaspo'Actif`,
+    html: `<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#F0F4FF;font-family:Inter,Arial,sans-serif;">
+  <div style="max-width:560px;margin:40px auto;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 8px 32px rgba(37,99,235,.1);">
+    <div style="background:linear-gradient(135deg,#0D1B2A,#1B3A6B);padding:32px;text-align:center;">
+      <div style="font-size:28px;font-weight:900;color:#fff;letter-spacing:-.02em;">DIASPO'ACTIF</div>
+    </div>
+    <div style="padding:36px 32px;">
+      <h1 style="margin:0 0 12px;font-size:22px;font-weight:900;color:#0D1B2A;">${prenom ? 'Bonjour ' + esc(prenom) + ',' : 'Bonjour,'}<br>${esc(titre)}</h1>
+      <p style="color:#475569;line-height:1.7;margin:0 0 20px;">${esc(contenu)}</p>
+      <p style="margin:0 0 20px;text-align:center;"><a href="${esc(lien)}" style="display:inline-block;background:#1B3A6B;color:#fff;text-decoration:none;font-weight:800;padding:13px 26px;border-radius:10px;">Ouvrir mon Centre Financier</a></p>
+      <p style="color:#64748B;line-height:1.7;margin:0;font-size:13px;">Diaspo'Actif ne voit et ne conserve jamais votre RIB : il est saisi directement chez Stripe, en toute sécurité.</p>
+    </div>
+    <div style="background:#F8FAFF;padding:16px 32px;text-align:center;border-top:1px solid #E8EFFE;">
+      <p style="margin:0;font-size:11px;color:#94A3B8;">Diaspo'Actif · contact@diaspoactif.com</p>
+    </div>
+  </div>
+</body>
+</html>`
+  });
+}
+module.exports.emailRelanceCompteBancaire = emailRelanceCompteBancaire;

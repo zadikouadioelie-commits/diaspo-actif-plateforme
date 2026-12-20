@@ -8920,6 +8920,19 @@ db.exec(`
     FOREIGN KEY(initiative_id) REFERENCES initiatives(id)
   );
 
+  -- Paiement mobile (Mobile Money) — état de la connexion de chaque initiative (2026-12-20). Table prête avant l'intégration
+  -- de l'opérateur : l'onglet « Paiement mobile » du Centre de réception admin la lit et se remplira à l'ouverture.
+  -- Aucun numéro de téléphone ni identifiant de compte ici : seulement l'opérateur et l'état.
+  CREATE TABLE IF NOT EXISTS mobile_money_comptes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    initiative_id INTEGER NOT NULL UNIQUE,
+    operateur TEXT,
+    statut TEXT DEFAULT 'pending' CHECK(statut IN ('pending','active','restricted')),
+    created_at TEXT DEFAULT (datetime('now')),
+    updated_at TEXT DEFAULT (datetime('now')),
+    FOREIGN KEY(initiative_id) REFERENCES initiatives(id)
+  );
+
   -- Journal d'audit des vérifications d'identité (aucun document stocké — uniquement le statut/dates)
   CREATE TABLE IF NOT EXISTS identity_verifications_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
