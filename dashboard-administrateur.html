@@ -117,6 +117,7 @@
       <a href="#revenus-diaspora" data-section="revenus-diaspora">🗺️ Revenus par diaspora</a>
       <a href="#cartographie-competences" data-section="cartographie-competences">🧭 Cartographie des compétences</a>
       <a href="#obs-recensement" data-section="obs-recensement">📋 Observatoire Recensement</a>
+      <a href="#centre-financier" data-section="centre-financier">🏦 Centre Financier</a>
       <a href="#finances" data-section="finances">💰 Finances</a>
       <a href="#comptes-reception" data-section="comptes-reception">🏦 Comptes de réception (RIB)</a>
       <a href="#ventes" data-section="ventes">🛒 Ventes & Transactions</a>
@@ -1631,6 +1632,47 @@
       </section>
 
       <!-- VENTES & TRANSACTIONS -->
+      <!-- ══ CENTRE FINANCIER (administrateur) — commissions de la plateforme ══ -->
+      <section id="section-centre-financier" style="display:none;">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px;">
+          <div>
+            <h2 style="margin:0;">🏦 Centre Financier — commissions Diaspo'Actif</h2>
+            <p style="margin:4px 0 0;color:var(--muted);font-size:13px;">Ce que la plateforme a encaissé en commission, module par module, et le retrait vers la banque de Diaspo'Actif. Chiffres agrégés, lus dans le registre de tous les paiements.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="cfa-annee" onchange="loadCentreFinancierAdmin()" style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;"><option value="">Toutes les années</option></select>
+            <select id="cfa-mois" onchange="loadCentreFinancierAdmin()" style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;">
+              <option value="">Tous les mois</option><option value="1">Janvier</option><option value="2">Février</option><option value="3">Mars</option><option value="4">Avril</option><option value="5">Mai</option><option value="6">Juin</option><option value="7">Juillet</option><option value="8">Août</option><option value="9">Septembre</option><option value="10">Octobre</option><option value="11">Novembre</option><option value="12">Décembre</option>
+            </select>
+            <button class="btn btn-outline" onclick="loadCentreFinancierAdmin()" style="font-size:13px;">↺ Actualiser</button>
+          </div>
+        </div>
+        <div id="cfa-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:16px 0;"></div>
+
+        <div class="card" style="margin-bottom:16px;border-left:4px solid var(--orange);">
+          <h3 style="margin:0 0 4px;font-size:15px;">💸 Retirer ma commission vers la banque de Diaspo'Actif</h3>
+          <p style="margin:0 0 10px;font-size:12px;color:var(--muted);">Argent propre à Diaspo'Actif, jamais celui des associations. Une commission fraîchement perçue reste en réserve quelques jours avant de devenir retirable.</p>
+          <div id="cfa-solde" style="font-size:13px;margin-bottom:10px;">Chargement…</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input type="number" id="cfa-montant" min="0" step="0.01" placeholder="Montant en €" style="padding:8px 12px;border:1px solid var(--border);border-radius:8px;width:150px;">
+            <button class="btn btn-orange" onclick="cfaRetirer(false)">Retirer ce montant</button>
+            <button class="btn btn-outline" onclick="cfaRetirer(true)">Tout retirer</button>
+          </div>
+          <div style="margin-top:12px;font-size:12px;font-weight:700;color:var(--muted);">Historique des retraits de commission</div>
+          <div id="cfa-retraits" style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;margin-top:6px;"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px;overflow-x:auto;">
+          <h3 style="margin:0 0 10px;font-size:15px;">📊 Commissions par module</h3>
+          <div id="cfa-modules"></div>
+        </div>
+        <div class="card" style="margin-bottom:16px;overflow-x:auto;">
+          <h3 style="margin:0 0 10px;font-size:15px;">📅 12 derniers mois</h3>
+          <div id="cfa-mois-liste"></div>
+        </div>
+        <p style="font-size:12px;color:var(--muted);">ℹ️ Les commissions prélevées directement par Stripe au moment du paiement (formations, boutiques par carte) arrivent sur le solde Stripe de la plateforme ; elles sont comptées ici dans « Commissions perçues » mais ne passent pas par le bouton de retrait ci-dessus, qui ne gère que le portefeuille de commissions des événements.</p>
+      </section>
+
       <section id="section-comptes-reception" style="display:none;">
         <h2 style="margin:0;">🏦 Comptes de réception (RIB)</h2>
         <p style="margin:4px 0 14px;color:var(--muted);font-size:13px;">Où en est le compte bancaire de chaque initiative. Le RIB est saisi et vérifié chez Stripe : aucune coordonnée bancaire n'est jamais affichée ni stockée ici.</p>
@@ -10091,6 +10133,7 @@ async function submitAccordDirect(){
     'cartographie-competences': apresChargement('loadCartoCompetences'),
     'obs-recensement': () => loadObsRecensement(),
     finances:    () => loadFinances(),
+    'centre-financier': () => loadCentreFinancierAdmin(),
     'comptes-reception': () => loadComptesReception(),
     ventes:      () => loadTransactions(),
     packages:    () => loadPackages(),
@@ -11997,6 +12040,78 @@ async function submitAccordDirect(){
   }
   window.finFiltrer = finFiltrer; window.finToggleDevise = finToggleDevise;
   window.finQueryString = finQueryString; window.finDefinirObjectif = finDefinirObjectif;
+
+  /* Centre Financier administrateur (2026-12-20) — commissions de la plateforme (registre wallet_ledger). */
+  /* var (et non let) : l'écran peut être ouvert par l'adresse #centre-financier avant que cette ligne ne s'exécute. */
+  var CFA_SOLDE;
+  function cfaEur(v) { return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(Number(v) || 0); }
+  function cfaEsc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  async function loadCentreFinancierAdmin() {
+    const selA = document.getElementById('cfa-annee');
+    if (selA && selA.options.length <= 1) {
+      const an = new Date().getFullYear();
+      for (let y = an; y >= an - 4; y--) selA.insertAdjacentHTML('beforeend', '<option value="' + y + '">' + y + '</option>');
+    }
+    const qs = new URLSearchParams();
+    if (selA && selA.value) qs.set('annee', selA.value);
+    const m = document.getElementById('cfa-mois');
+    if (m && m.value) qs.set('mois', m.value);
+    const [d, w] = await Promise.all([
+      api('GET', '/admin/centre-financier?' + qs.toString()).catch(() => null),
+      api('GET', '/admin/wallet').catch(() => null)
+    ]);
+    const k = document.getElementById('cfa-kpis');
+    if (!d) { k.innerHTML = '<div class="card" style="grid-column:1/-1;color:#b91c1c;">Lecture impossible pour le moment. Réessayez.</div>'; return; }
+    const carte = (titre, val, sous, fond) => '<div style="background:' + fond + ';color:#fff;border-radius:14px;padding:16px;"><div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:.8;">' + titre + '</div><div style="font-size:24px;font-weight:800;margin-top:4px;">' + val + '</div><div style="font-size:11px;opacity:.8;margin-top:2px;">' + sous + '</div></div>';
+    k.innerHTML = carte('Commissions perçues', cfaEur(d.totaux.commission), d.totaux.nb + ' paiement(s) validé(s)', '#0f172a')
+      + carte('Chiffre d\'affaires brut', cfaEur(d.totaux.brut), 'tous modules confondus', '#1e3a5f')
+      + carte('Reversé aux vendeurs', cfaEur(d.totaux.net), 'net après commission', '#065f46')
+      + carte('Remboursés', cfaEur(d.rembourses.brut), d.rembourses.nb + ' paiement(s)', '#7c2d12')
+      + carte('Paiements échoués', String(d.echecs), 'tentatives non abouties', '#4b5563');
+    // Portefeuille de commission retirable
+    const sol = document.getElementById('cfa-solde');
+    if (w) {
+      CFA_SOLDE = Number(w.solde_commission_disponible) || 0;
+      sol.innerHTML = '<strong style="font-size:18px;">' + cfaEur(CFA_SOLDE) + '</strong> retirable maintenant · ' + cfaEur(w.solde_commission_reserve || 0) + ' en réserve (' + (w.reserve_jours || 7) + ' jours)';
+      const r = w.commission_retraits || [];
+      document.getElementById('cfa-retraits').innerHTML = r.length ? r.map(function (x) {
+        const c = x.statut === 'traite' ? '#10b981' : x.statut === 'echoue' ? '#ef4444' : '#f59e0b';
+        const lib = x.statut === 'traite' ? 'versé' : x.statut === 'echoue' ? 'échoué' : 'en cours';
+        return '<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 10px;border-bottom:1px solid var(--border);font-size:12px;"><span>' + cfaEsc(String(x.created_at || '').slice(0, 16).replace('T', ' ')) + ' · ' + cfaEsc(x.admin_nom || '—') + '</span><span><strong>' + cfaEur(x.montant) + '</strong> — <span style="color:' + c + ';">' + lib + '</span>' + (x.erreur_msg ? ' <em style="color:#b91c1c;">(' + cfaEsc(x.erreur_msg) + ')</em>' : '') + '</span></div>';
+      }).join('') : '<div style="color:var(--muted);font-size:12px;padding:10px;">Aucun retrait de commission pour l\'instant.</div>';
+    } else {
+      sol.textContent = 'Solde indisponible pour le moment.';
+    }
+    const th = 'padding:8px 10px;';
+    const tableau = function (entete, lignes) {
+      return '<table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr style="background:#f8fafc;border-bottom:2px solid var(--border);">' + entete.map(function (e, i) { return '<th style="' + th + 'text-align:' + (i ? 'right' : 'left') + ';">' + e + '</th>'; }).join('') + '</tr></thead><tbody>' + lignes + '</tbody></table>';
+    };
+    document.getElementById('cfa-modules').innerHTML = d.par_module.length
+      ? tableau(['Module', 'Paiements', 'Brut', 'Commission', 'Net vendeurs'], d.par_module.map(function (x) {
+        return '<tr style="border-bottom:1px solid var(--border);"><td style="' + th + 'font-weight:600;">' + cfaEsc(x.emoji) + ' ' + cfaEsc(x.nom) + '</td><td style="' + th + 'text-align:right;">' + x.nb + '</td><td style="' + th + 'text-align:right;">' + cfaEur(x.brut) + '</td><td style="' + th + 'text-align:right;font-weight:800;">' + cfaEur(x.commission) + '</td><td style="' + th + 'text-align:right;">' + cfaEur(x.net) + '</td></tr>';
+      }).join(''))
+      : '<div style="color:var(--muted);font-size:13px;padding:8px;">Aucun paiement validé sur cette période.</div>';
+    document.getElementById('cfa-mois-liste').innerHTML = d.par_mois.length
+      ? tableau(['Mois', 'Paiements', 'Brut', 'Commission'], d.par_mois.map(function (x) {
+        return '<tr style="border-bottom:1px solid var(--border);"><td style="' + th + 'font-weight:600;">' + cfaEsc(x.mois) + '</td><td style="' + th + 'text-align:right;">' + x.nb + '</td><td style="' + th + 'text-align:right;">' + cfaEur(x.brut) + '</td><td style="' + th + 'text-align:right;font-weight:800;">' + cfaEur(x.commission) + '</td></tr>';
+      }).join(''))
+      : '<div style="color:var(--muted);font-size:13px;padding:8px;">Aucun paiement sur les 12 derniers mois.</div>';
+  }
+  async function cfaRetirer(tout) {
+    const montant = tout ? (Number(CFA_SOLDE) || 0) : parseFloat(document.getElementById('cfa-montant').value);
+    if (!montant || montant <= 0) { showToast?.('Indiquez un montant valide (ou rien de retirable pour le moment).', 'warning'); return; }
+    if (!confirm('Confirmer le retrait de ' + montant.toFixed(2) + ' € vers la banque de Diaspo\'Actif ?')) return;
+    try {
+      const r = await api('POST', '/admin/wallet/withdraw', { montant });
+      showToast?.(r.statut === 'traite' ? '✅ Virement envoyé vers votre banque.' : 'Retrait enregistré.', 'success');
+      document.getElementById('cfa-montant').value = '';
+      await loadCentreFinancierAdmin();
+    } catch (e) {
+      showToast?.(e.message || 'Erreur lors du retrait.', 'danger');
+    }
+  }
+  window.loadCentreFinancierAdmin = loadCentreFinancierAdmin;
+  window.cfaRetirer = cfaRetirer;
 
   /* Comptes de réception (2026-12-17) : état du RIB de chaque initiative, d'après les statuts Stripe — jamais d'IBAN. */
   let crPage = 1;

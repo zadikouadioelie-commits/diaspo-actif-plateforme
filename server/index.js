@@ -49357,59 +49357,31 @@ route("GET", "/api/admin/observatoire-eco", async (req, res) => {
   const user = await getCurrentUser(req);
   if (!user || user.role !== "administrateur") return sendJSON(res, 403, { error: "Réservé." });
   const url = new URL("http://x" + req.url);
-  const periode = url.searchParams.get("periode") || "all";
-  const diaspora = url.searchParams.get("diaspora") || "";
-  const pays = url.searchParams.get("pays") || "";
+  /* DONNÉES RÉELLES uniquement, lues dans le registre universel wallet_ledger (tous les circuits de
+     paiement) — voir server/centre-financier-admin.js. Avant le 2026-12-20 la route ne lisait que les
+     tables `transactions` et `commandes_vitrine` : elle affichait « aucune transaction » alors que
+     les paiements existaient bien dans le registre. */
+  try {
+    sendJSON(res, 200, await require("./centre-financier-admin").observatoireEco(db, url.searchParams.get("periode") || "all"));
+  } catch (e) {
+    console.error("[observatoire-eco]", e.message);
+    sendJSON(res, 500, { error: "Lecture de l'observatoire impossible." });
+  }
+});
 
-  /* ── DONNÉES RÉELLES uniquement ──
-     Sources : `transactions` (abonnements/paiements réussis) et `commandes_vitrine`
-     (commandes boutique traitées, valorisées via produits_vitrine.prix).
-     Aucune simulation : tant qu'il n'y a pas de vraies transactions, tout est à 0
-     et les ventilations sont vides. */
-  const stReussi = "('reussi','reussie','paye','payee','succeeded','completed')";
-
-  // Ventes / paiements réels (table transactions)
-  const trx = (await db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(montant),0) AS v FROM transactions WHERE statut IN ${stReussi}`).get()) || { n: 0, v: 0 };
-  // Achats boutique réels (commandes traitées) valorisés au prix produit
-  const cmd = (await db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(pv.prix * cv.quantite),0) AS v
-      FROM commandes_vitrine cv JOIN produits_vitrine pv ON pv.id=cv.produit_id
-      WHERE cv.statut='traitee'`).get()) || { n: 0, v: 0 };
-
-  const nbVentes  = Number(trx.n) || 0;
-  const nbAchats  = Number(cmd.n) || 0;
-  const totalTx   = nbVentes + nbAchats;
-  const totalVal  = parseFloat(((Number(trx.v) || 0) + (Number(cmd.v) || 0)).toFixed(2));
-  const valMoy    = totalTx > 0 ? parseFloat((totalVal / totalTx).toFixed(2)) : 0;
-
-  // Évolution : comptage réel par fenêtre temporelle (transactions + commandes)
-  const cntPeriode = async (since) => {
-    const t = (await db.prepare(`SELECT COUNT(*) AS n FROM transactions WHERE statut IN ${stReussi} AND date_transaction >= ${since}`).get())?.n || 0;
-    const c = (await db.prepare(`SELECT COUNT(*) AS n FROM commandes_vitrine WHERE statut='traitee' AND created_at >= ${since}`).get())?.n || 0;
-    return Number(t) + Number(c);
-  };
-  const txJour = await cntPeriode("date('now')");
-  const txMois = await cntPeriode("datetime('now','-30 days')");
-  const txAn   = await cntPeriode("datetime('now','-365 days')");
-
-  // Ventilations (diasporas, catégories, secteurs, flux, top pays, IA) :
-  // aucune donnée réelle exploitable pour l'instant → listes vides (états « aucune donnée »).
-  const diasporas = [];
-  const categories = [];
-  const secteurs = [];
-  const flux_pays = [];
-  const top_pays = [];
-  const indices = { igcv: 0, idc: 0, ied: 0, icd: 0, ipe: 0 };
-
-  sendJSON(res, 200, {
-    global: { totalVal, totalTx, nbAchats, nbVentes, valMoy, txJour, txMois, txAn, periode },
-    diasporas,
-    categories,
-    secteurs,
-    flux_pays,
-    indices,
-    top_pays,
-    ai_insights: { croissance: [], recherches: [], marches: [], tendances: [], opportunites: [] }
-  });
+/* ── Centre Financier de l'administrateur : commissions de la plateforme par module et par mois. ── */
+route("GET", "/api/admin/centre-financier", async (req, res) => {
+  const user = await getCurrentUser(req);
+  if (!user || user.role !== "administrateur") return sendJSON(res, 403, { error: "Réservé." });
+  const url = new URL("http://x" + req.url);
+  try {
+    sendJSON(res, 200, await require("./centre-financier-admin").centreFinancier(db, {
+      annee: url.searchParams.get("annee"), mois: url.searchParams.get("mois"),
+    }));
+  } catch (e) {
+    console.error("[centre-financier-admin]", e.message);
+    sendJSON(res, 500, { error: "Lecture du Centre Financier impossible." });
+  }
 });
 
 /* ═══════════════════════════════════════════════════════════════════

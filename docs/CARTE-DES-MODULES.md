@@ -2,7 +2,7 @@
 
 > Fichier **généré** par `node scripts/carte-des-modules.js` — ne pas le modifier à la main : modifiez `scripts/modules-config.js`, puis relancez la commande.
 
-Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `tests/`) : c'est ce qui permet au site de fonctionner. Cette carte range **chacun des 1064 fichiers** dans **un module de travail**. Pour obtenir un dossier trié par module (copie), lancer : `node scripts/carte-des-modules.js --export <dossier>`.
+Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `tests/`) : c'est ce qui permet au site de fonctionner. Cette carte range **chacun des 1068 fichiers** dans **un module de travail**. Pour obtenir un dossier trié par module (copie), lancer : `node scripts/carte-des-modules.js --export <dossier>`.
 
 ## Les modules
 
@@ -16,7 +16,7 @@ Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `te
 | [06-evenements-billetterie — Événements, billetterie et agenda](#06-evenements-billetterie) | Création et page des événements (dont événement flash), inscriptions, billets, scanner, billetterie, agenda, programmation d'alertes, tracker de séances, partage WhatsApp. | 55 |
 | [07-comptes-rendus — Comptes-rendus d'événements](#07-comptes-rendus) | Rédiger, publier, partager et relancer les comptes-rendus d'événements ; cartouche de rappel ; espace public des comptes-rendus. | 11 |
 | [08-boutiques-vitrines-commerce — Boutiques, vitrines et commerce](#08-boutiques-vitrines-commerce) | Boutiques des comptes (types, rubriques, événements, finance, impact, portfolio, vidéo), exemples de boutiques, panier multi-vendeurs, devis, livraison, retours, commissions, avis. | 147 |
-| [09-paiements-adhesions-cagnottes — Paiements, adhésions, cotisations et cagnottes](#09-paiements-adhesions-cagnottes) | Stripe, PayPal, Mobile Money, remboursements, centre financier, adhésions et cotisations, gestion des adhérents et cartes de membre, cagnottes, bouton Soutenir, litiges. | 43 |
+| [09-paiements-adhesions-cagnottes — Paiements, adhésions, cotisations et cagnottes](#09-paiements-adhesions-cagnottes) | Stripe, PayPal, Mobile Money, remboursements, centre financier, adhésions et cotisations, gestion des adhérents et cartes de membre, cagnottes, bouton Soutenir, litiges. | 47 |
 | [10-premium-abonnements — Premium et abonnements](#10-premium-abonnements) | Offre Premium (avantages, découverte, cycle de vie, renonciation), abonnement des comptes, parrainage, réductions de comptes liés, abonnements Réseau Pro. | 20 |
 | [11-formations — Formations en ligne](#11-formations) | Catalogue, studio de création, parcours, quiz, certificats PDF, documents, paiements des formations, relances, formations en boutique, FORMATION DIASPORA. | 70 |
 | [12-business-plan — Business Plan](#12-business-plan) | Éditeur de Business Plan (canvas, prévisionnel, SWOT, marché, dossier complet, Excel), exemples, évaluation de projets. | 45 |
@@ -728,7 +728,7 @@ Boutiques des comptes (types, rubriques, événements, finance, impact, portfoli
 
 Stripe, PayPal, Mobile Money, remboursements, centre financier, adhésions et cotisations, gestion des adhérents et cartes de membre, cagnottes, bouton Soutenir, litiges.
 
-43 fichiers.
+47 fichiers.
 
 <details><summary><b>Pages (ce que voit la personne)</b> — 9</summary>
 
@@ -763,9 +763,11 @@ Stripe, PayPal, Mobile Money, remboursements, centre financier, adhésions et co
 
 </details>
 
-<details><summary><b>Serveur : routes et logique (server/, api/)</b> — 13</summary>
+<details><summary><b>Serveur : routes et logique (server/, api/)</b> — 15</summary>
 
+- `server/adhesion-affiliation.js`
 - `server/cagnotte-invitations.js`
+- `server/centre-financier-admin.js`
 - `server/ledger-historique.js`
 - `server/ledger.js`
 - `server/payments/index.js`
@@ -781,10 +783,12 @@ Stripe, PayPal, Mobile Money, remboursements, centre financier, adhésions et co
 
 </details>
 
-<details><summary><b>Tests automatiques</b> — 7</summary>
+<details><summary><b>Tests automatiques</b> — 9</summary>
 
 - `tests/_faux-stripe-preload.js`
+- `tests/adhesion-affiliation.test.js`
 - `tests/cagnotte-acces.test.js`
+- `tests/centre-financier-admin.test.js`
 - `tests/connect-particuliers.test.js`
 - `tests/fiche-liaison-fin-assistant.test.js`
 - `tests/ledger-historique.test.js`
