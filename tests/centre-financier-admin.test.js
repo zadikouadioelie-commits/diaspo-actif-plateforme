@@ -139,6 +139,12 @@ test('8. l\'écran administrateur est branché', () => {
   assert.match(html, /api\('GET', '\/admin\/centre-financier\?'/);
   assert.match(html, /api\('POST', '\/admin\/wallet\/withdraw'/, 'le retrait réutilise la route existante, avec confirmation');
   assert.match(html, /confirm\('Confirmer le retrait/);
+  // gros chiffres de commission bien visibles (demande du 2026-12-20)
+  assert.match(html, /id="cfa-gros"/);
+  assert.match(html, /Commission totale perçue/);
+  assert.match(html, /Retirable maintenant/);
+  assert.match(html, /id="oeg-commissions"/, 'l\'observatoire affiche aussi la commission totale');
+  assert.match(html, /getElementById\('oeg-commissions'\)\.textContent/);
   const idx = fs.readFileSync(path.join(__dirname, '..', 'server', 'index.js'), 'utf8');
   assert.ok(!/FROM transactions WHERE statut IN \$\{stReussi\}/.test(idx), 'l\'observatoire ne lit plus l\'ancienne table transactions');
   assert.match(idx, /"\/api\/admin\/observatoire-eco"[\s\S]{0,900}centre-financier-admin/);

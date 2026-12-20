@@ -1186,6 +1186,10 @@
             <div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:.7;margin-bottom:6px;">📊 Valeur moy.</div>
             <div id="oeg-val-moy" style="font-size:26px;font-weight:800;">—</div>
           </div>
+          <div style="background:#92400e;color:#fff;border-radius:14px;padding:18px;text-align:center;">
+            <div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:.85;margin-bottom:6px;">💰 Commissions</div>
+            <div id="oeg-commissions" style="font-size:26px;font-weight:800;">—</div>
+          </div>
         </div>
 
         <!-- ÉVOLUTION -->
@@ -1647,6 +1651,8 @@
             <button class="btn btn-outline" onclick="loadCentreFinancierAdmin()" style="font-size:13px;">↺ Actualiser</button>
           </div>
         </div>
+        <div id="cfa-gros" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:16px 0 0;"></div>
+        <p style="margin:6px 0 0;font-size:11.5px;color:var(--muted);">La « commission totale » additionne tous les paiements validés du registre. Le montant « retirable » vient du portefeuille de commissions des événements, avec sa réserve de sécurité : les deux chiffres peuvent donc différer.</p>
         <div id="cfa-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:16px 0;"></div>
 
         <div class="card" style="margin-bottom:16px;border-left:4px solid var(--orange);">
@@ -10595,6 +10601,7 @@ async function submitAccordDirect(){
       document.getElementById('oeg-nb-achats').textContent=fmtNum(d.global.nbAchats);
       document.getElementById('oeg-nb-ventes').textContent=fmtNum(d.global.nbVentes);
       document.getElementById('oeg-val-moy').textContent=fmtEur(d.global.valMoy);
+      document.getElementById('oeg-commissions').textContent=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(d.global.commissions||0);
       document.getElementById('oeg-tx-jour').textContent=fmtNum(d.global.txJour);
       document.getElementById('oeg-tx-mois').textContent=fmtNum(d.global.txMois);
       document.getElementById('oeg-tx-an').textContent=fmtNum(d.global.txAn);
@@ -12089,13 +12096,24 @@ async function submitAccordDirect(){
     const k = document.getElementById('cfa-kpis');
     if (!d) { k.innerHTML = '<div class="card" style="grid-column:1/-1;color:#b91c1c;">Lecture impossible pour le moment. Réessayez.</div>'; return; }
     const carte = (titre, val, sous, fond) => '<div style="background:' + fond + ';color:#fff;border-radius:14px;padding:16px;"><div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:.8;">' + titre + '</div><div style="font-size:24px;font-weight:800;margin-top:4px;">' + val + '</div><div style="font-size:11px;opacity:.8;margin-top:2px;">' + sous + '</div></div>';
-    k.innerHTML = carte('Commissions perçues', cfaEur(d.totaux.commission), d.totaux.nb + ' paiement(s) validé(s)', '#0f172a')
-      + carte('Chiffre d\'affaires brut', cfaEur(d.totaux.brut), 'tous modules confondus', '#1e3a5f')
+    k.innerHTML = carte('Chiffre d\'affaires brut', cfaEur(d.totaux.brut), 'tous modules confondus', '#1e3a5f')
       + carte('Reversé aux vendeurs', cfaEur(d.totaux.net), 'net après commission', '#065f46')
       + carte('Remboursés', cfaEur(d.rembourses.brut), d.rembourses.nb + ' paiement(s)', '#7c2d12')
       + carte('Paiements échoués', String(d.echecs), 'tentatives non abouties', '#4b5563');
     // Portefeuille de commission retirable
     const sol = document.getElementById('cfa-solde');
+    const gros = document.getElementById('cfa-gros');
+    const grosse = function (titre, val, sous, fond) { return '<div style="background:' + fond + ';color:#fff;border-radius:16px;padding:20px 22px;"><div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:.85;">' + titre + '</div><div style="font-size:38px;font-weight:800;line-height:1.15;margin-top:6px;">' + val + '</div><div style="font-size:12px;opacity:.85;margin-top:4px;">' + sous + '</div></div>'; };
+    if (w) {
+      const dejaRetire = (w.commission_retraits || []).filter(function (x) { return x.statut === 'traite'; }).reduce(function (t, x) { return t + (Number(x.montant) || 0); }, 0);
+      gros.innerHTML = grosse('💰 Commission totale perçue', cfaEur(d.totaux.commission), 'sur ' + d.totaux.nb + ' paiement(s) validé(s)', '#92400e')
+        + grosse('💸 Retirable maintenant', cfaEur(w.solde_commission_disponible), 'à envoyer vers la banque de Diaspo\'Actif', '#047857')
+        + grosse('⏳ En réserve', cfaEur(w.solde_commission_reserve), 'disponible après ' + (w.reserve_jours || 7) + ' jours', '#1e3a5f')
+        + grosse('🏦 Déjà retiré', cfaEur(dejaRetire), 'virements de commission déjà envoyés', '#4b5563');
+    } else {
+      gros.innerHTML = grosse('💰 Commission totale perçue', cfaEur(d.totaux.commission), 'sur ' + d.totaux.nb + ' paiement(s) validé(s)', '#92400e')
+        + '<div class="card" style="color:#b91c1c;display:flex;align-items:center;">Montant retirable indisponible pour le moment.</div>';
+    }
     if (w) {
       CFA_SOLDE = Number(w.solde_commission_disponible) || 0;
       sol.innerHTML = '<strong style="font-size:18px;">' + cfaEur(CFA_SOLDE) + '</strong> retirable maintenant · ' + cfaEur(w.solde_commission_reserve || 0) + ' en réserve (' + (w.reserve_jours || 7) + ' jours)';
