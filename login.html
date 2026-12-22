@@ -224,6 +224,23 @@ footer.footer a { color: rgba(255,255,255,.5) !important; }
         <div class="auth-error" id="login-error"></div>
       </form>
 
+      <!-- ─── « Continuer avec Google » (2026-12-22) ───────────────────────────────────────
+           Le bouton est rendu par Google lui-même dans une iframe (assets/auth-google.js). Si la
+           connexion Google n'est pas configurée côté serveur, ce bloc reste VIDE et invisible :
+           ni séparateur orphelin, ni message d'erreur. D'où le style porté par le conteneur
+           lui-même, qui ne s'affiche qu'une fois le bouton posé (:not(:empty)).
+           Un compte inconnu n'est PAS créé ici : on repart vers inscription.html pour le socle
+           obligatoire et les documents légaux. -->
+      <style>
+        .google-bloc:empty { display:none; }
+        .google-bloc:not(:empty) { margin-top:18px; display:flex; flex-direction:column; align-items:center; }
+        .google-bloc:not(:empty)::before {
+          content:"ou"; display:block; margin-bottom:14px; font-size:12px; color:#6b7280;
+          text-transform:uppercase; letter-spacing:.08em;
+        }
+      </style>
+      <div class="google-bloc" data-google-auth data-google-apres="accueil.html" data-google-inscription="inscription.html"></div>
+
       <p class="conn-sans-compte">Pas encore de compte ? <a href="inscription.html">Créer un compte</a></p>
 
       <!-- Bloc réservé aux administrateurs connectés (masqué au public). Révélé par JS si role='administrateur'. -->
@@ -414,6 +431,9 @@ footer.footer a { color: rgba(255,255,255,.5) !important; }
 <script src="/assets/cookies-banner.js"></script>
   <script src="/assets/theme-manager.js"></script>
 <script src="assets/password-toggle.js"></script>
+<!-- « Continuer avec Google » : rend le bouton dans [data-google-auth] ci-dessus, et ne fait
+     strictement rien si GOOGLE_AUTH_CLIENT_ID n'est pas posée côté serveur. -->
+<script src="/assets/auth-google.js"></script>
 </body>
 </html>
 

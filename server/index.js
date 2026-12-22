@@ -152,6 +152,9 @@ async function consommerCodePromo(codeId, userId, ticketIds, quantite) {
 }
 const { hashPassword, verifyPassword, createSession, getSession, destroySession, parseCookies, signAuthToken, verifyAuthToken, TOKEN_TTL } = require("./auth");
 // verifyPassword(password, salt, expectedHash) → boolean
+/* « Continuer avec Google » (2026-12-22) — vérification du jeton d'identité Google et scellé de
+   pré-inscription. Aucun secret serveur requis : voir l'en-tête de server/auth-google.js. */
+const AuthGoogle = require("./auth-google");
 const SEC = require("./security");
 /* Registre des connexions (2026-10-05) — voir server/connexions.js. */
 const Connexions = require("./connexions");
@@ -703,6 +706,33 @@ route("POST", "/api/auth/signup", async (req, res, params, body) => {
     lien_adherent_token,
   } = body;
 
+  /* « Continuer avec Google » (2026-12-22) — l'identité ne vient PAS du formulaire mais d'un jeton
+     scellé à l'issue de la vérification du jeton Google (server/auth-google.js). L'e-mail et le nom
+     sont donc IMPOSÉS par ce jeton : un appel direct qui enverrait autre chose est ignoré, sans quoi
+     n'importe qui créerait un compte au nom d'une adresse qui ne lui appartient pas.
+
+     Aucun mot de passe n'est demandé à la personne, mais password_hash est NOT NULL : on pose un
+     aléa de 32 octets, inutilisable pour se connecter. Qui voudra un mot de passe passera par
+     « mot de passe oublié », qui vérifie l'adresse — déjà confirmée par Google de toute façon.
+
+     Le reste de la route ne change pas d'un iota : socle obligatoire, acceptation des documents
+     légaux, parrainage, e-mail de bienvenue, onboarding. Une seule voie de création de compte. */
+  let googleIdentite = null;
+  if (body.google_pre_inscription) {
+    try { googleIdentite = AuthGoogle.verifierPreInscription(body.google_pre_inscription); }
+    catch (e) { return sendJSON(res, 400, { error: e.message, code: e.code }); }
+    email = googleIdentite.email;
+    if (!nom) nom = googleIdentite.nom || googleIdentite.prenom || String(email).split("@")[0];
+    if (!prenom) prenom = googleIdentite.prenom || null;
+    password = crypto.randomBytes(32).toString("hex");
+    /* Adresse déjà inscrite : on le dit clairement, plutôt que de laisser remonter une violation
+       de contrainte d'unicité sous forme d'erreur 500 incompréhensible. */
+    const dejaInscrit = await db.prepare("SELECT id FROM users WHERE email=?").get(email);
+    if (dejaInscrit) {
+      return sendJSON(res, 409, { error: "Un compte existe déjà avec cette adresse Google. Connectez-vous plutôt.", code: "COMPTE_EXISTANT" });
+    }
+  }
+
   if (!nom || !email || !password || !role) return sendJSON(res, 400, { error: "Champs requis manquants (nom, email, password, role)." });
 
   /* Parrainage & Invitations (Phase 1) : une invitation active IMPOSE son domaine, quoi que le
@@ -1150,7 +1180,14 @@ route("POST", "/api/auth/signup", async (req, res, params, body) => {
      try/catch qui entourait cet appel ne pouvait donc rien attraper). Même bug déjà rencontré
      et corrigé sur le projet Acte Fondateur 2026. Désormais attendu, et un échec réel est
      journalisé (jamais silencieux) sans jamais faire échouer l'inscription elle-même. */
-  try {
+  /* Compte créé via Google : l'adresse est déjà vérifiée PAR Google (le claim `email_verified` est
+     exigé par auth-google.js, un compte sans adresse confirmée est refusé en amont). Lui envoyer
+     un e-mail de confirmation serait une étape de plus pour rien, et un compte « non vérifié »
+     alors qu'il l'est. On scelle au passage l'identifiant Google stable sur le compte. */
+  if (googleIdentite) {
+    await db.prepare("UPDATE users SET google_sub=?, email_verifie=1 WHERE id=?").run(googleIdentite.sub, id);
+  }
+  if (!googleIdentite) try {
     const verifToken = crypto.randomBytes(32).toString("hex");
     const verifExpires = Date.now() + 24 * 3600000; // 24h
     await db.prepare("UPDATE users SET email_verif_token=?, email_verif_expires=? WHERE id=?").run(verifToken, verifExpires, id);
@@ -1868,8 +1905,38 @@ async function dbLoginRecord(cle, reussite) {
   } catch (_) {}
 }
 
-/* Fin d'une connexion réussie (mot de passe, ou code provisoire reçu par e-mail) : compteur, session, jeton, registre des connexions, cookies.
-   `email` = adresse du compte en minuscules ; `via` = "mot_de_passe" | "code_email". Renvoie la réponse JSON déjà envoyée. */
+/* Motifs de REFUS d'une connexion, quel que soit le moyen d'identification (mot de passe, code
+   provisoire, « Continuer avec Google »). Renvoie `{ statut, erreur }` à refuser, ou null si la
+   connexion peut se poursuivre.
+
+   Extrait de la route de connexion (2026-12-22, à l'arrivée de Google) : ces contrôles vivaient
+   en ligne dans POST /api/auth/login, et toute nouvelle façon de s'identifier les aurait donc
+   contournés en silence. Une suspension administrative doit tenir, que l'on arrive par mot de
+   passe ou par Google — sinon la sanction n'en est pas une.
+
+   À appeler APRÈS avoir établi l'identité et AVANT toute émission de session. */
+async function refusDeConnexion(user, { ip, email }) {
+  if (user.role === 'administrateur_junior' && await AdminJunior.estVerrouille(db, user.id)) {
+    SEC.logSecurity("login_blocked_junior_lockout", { ip, uid: Number(user.id) });
+    return { statut: 403, erreur: "Ce compte administrateur junior est verrouillé après plusieurs échecs de connexion. Contactez l'administrateur principal." };
+  }
+  if (user.role === 'administrateur_junior' && await AdminJunior.estSuspendu(db, user.id)) {
+    SEC.logSecurity("login_blocked_junior_suspendu", { ip, uid: Number(user.id) });
+    return { statut: 403, erreur: "Ce compte administrateur junior a été suspendu par l'administrateur principal." };
+  }
+  if (user.suspendu_definitif) {
+    SEC.logSecurity("login_blocked_suspension", { ip, uid: Number(user.id), type: "definitive" });
+    return { statut: 403, erreur: "Ce compte a été suspendu définitivement suite à une décision administrative." };
+  }
+  if (user.suspendu_jusqu_au && new Date(user.suspendu_jusqu_au) > new Date()) {
+    SEC.logSecurity("login_blocked_suspension", { ip, uid: Number(user.id), type: "temporaire", jusqu_au: user.suspendu_jusqu_au });
+    return { statut: 403, erreur: `Ce compte est suspendu jusqu'au ${new Date(user.suspendu_jusqu_au).toLocaleDateString('fr-FR')} suite à une décision administrative.` };
+  }
+  return null;
+}
+
+/* Fin d'une connexion réussie (mot de passe, code provisoire reçu par e-mail, ou Google) : compteur, session, jeton, registre des connexions, cookies.
+   `email` = adresse du compte en minuscules ; `via` = "mot_de_passe" | "code_email" | "google". Renvoie la réponse JSON déjà envoyée. */
 async function finaliserConnexion(req, res, user, email, ip, via) {
   await db.prepare("UPDATE users SET nb_connexions = COALESCE(nb_connexions,0) + 1 WHERE id=?").run(user.id);
   const fresh = await db.prepare("SELECT * FROM users WHERE id=?").get(user.id);
@@ -1972,37 +2039,100 @@ route("POST", "/api/auth/login", async (req, res, params, body) => {
   dbLoginRecord(`ip:${ip}`, true);
   dbLoginRecord(`email:${email}`, true);
 
-  /* Verrouillage administrateur junior : vérifié après le mot de passe (pour ne jamais révéler
-     l'existence du compte à un mot de passe incorrect) mais avant toute émission de session. */
-  if (user.role === 'administrateur_junior' && await AdminJunior.estVerrouille(db, user.id)) {
-    SEC.logSecurity("login_blocked_junior_lockout", { ip, uid: Number(user.id) });
-    return sendJSON(res, 403, { error: "Ce compte administrateur junior est verrouillé après plusieurs échecs de connexion. Contactez l'administrateur principal." });
-  }
-  /* Suspension manuelle — distincte du verrouillage ci-dessus, jamais levée automatiquement
-     (ni par rafraîchissement des identifiants, ni par expiration) : seul un administrateur
-     réactivant explicitement le compte y met fin. */
-  if (user.role === 'administrateur_junior' && await AdminJunior.estSuspendu(db, user.id)) {
-    SEC.logSecurity("login_blocked_junior_suspendu", { ip, uid: Number(user.id) });
-    return sendJSON(res, 403, { error: "Ce compte administrateur junior a été suspendu par l'administrateur principal." });
-  }
-
-  /* Compte suspendu (module Signalement de compte & Gestion des litiges) :
-     bloque la connexion tant que la sanction est active. Une suspension temporaire
-     expirée se lève automatiquement (comparaison de date), pas besoin de tâche planifiée. */
-  if (user.suspendu_definitif) {
-    SEC.logSecurity("login_blocked_suspension", { ip, uid: Number(user.id), type: "definitive" });
-    return sendJSON(res, 403, { error: "Ce compte a été suspendu définitivement suite à une décision administrative." });
-  }
-  if (user.suspendu_jusqu_au && new Date(user.suspendu_jusqu_au) > new Date()) {
-    SEC.logSecurity("login_blocked_suspension", { ip, uid: Number(user.id), type: "temporaire", jusqu_au: user.suspendu_jusqu_au });
-    return sendJSON(res, 403, {
-      error: `Ce compte est suspendu jusqu'au ${new Date(user.suspendu_jusqu_au).toLocaleDateString('fr-FR')} suite à une décision administrative.`
-    });
-  }
+  /* Verrouillage junior, suspension junior, suspension de compte : vérifiés APRÈS le mot de passe
+     (pour ne jamais révéler l'existence du compte à un mot de passe incorrect) et AVANT toute
+     émission de session. Ces contrôles vivaient en ligne ici ; ils sont désormais partagés avec
+     « Continuer avec Google », qui les contournerait sinon — voir refusDeConnexion(). */
+  const refus = await refusDeConnexion(user, { ip, email });
+  if (refus) return sendJSON(res, refus.statut, { error: refus.erreur });
 
   /* Le mot de passe suffit (2026-11-04, demande du titulaire) : plus de fenêtre « Confirmez que c'est bien vous », ni code multi-connexion,
      ni DS-ID, quel que soit l'appareil. Qui n'a pas son mot de passe passe par le code provisoire envoyé à son e-mail (voir plus bas). */
   return finaliserConnexion(req, res, user, email, ip, "mot_de_passe");
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════════════
+   « CONTINUER AVEC GOOGLE » (2026-12-22)
+
+   Deux routes seulement, et un principe : Google sert à IDENTIFIER, jamais à créer un compte à
+   lui tout seul. Un compte Diaspo'Actif exige un socle que Google ne connaît pas — pays d'origine,
+   pays de résidence, domaine d'activité, présentation — et surtout l'acceptation des documents
+   légaux. Créer le compte avant tout ça, ce serait un compte sans CGU acceptées, et un compte
+   fantôme à chaque abandon en cours de route.
+
+   D'où le parcours : identification Google → scellé de 15 min → formulaire court → création par
+   la route d'inscription habituelle (POST /api/auth/signup, qui reçoit le scellé). Une seule voie
+   de création de compte dans toute la plateforme.
+   ═══════════════════════════════════════════════════════════════════════════════════════ */
+
+/* GET /api/auth/google/config — identifiant public du client Google, pour que la page initialise
+   le bouton. Ce n'est pas un secret (il voyage dans chaque page qui propose Google) : la
+   vérification du jeton, elle, se fait côté serveur et ne demande aucun secret. */
+route("GET", "/api/auth/google/config", async (req, res) => {
+  sendJSON(res, 200, {
+    actif: AuthGoogle.googleActif,
+    client_id: AuthGoogle.googleActif ? AuthGoogle.CLIENT_ID : null,
+  });
+});
+
+/* POST /api/auth/google — reçoit le jeton d'identité obtenu par le navigateur. { credential }
+   Deux issues :
+     • compte existant → connexion, par le MÊME chemin qu'un mot de passe (finaliserConnexion :
+       registre des connexions, appareil reconnu, jeton, journalisation) et avec les MÊMES refus
+       (suspensions) via refusDeConnexion() ;
+     • compte inconnu  → aucun compte créé, un scellé de pré-inscription est rendu au navigateur.
+
+   Rattachement : par google_sub d'abord (identifiant stable), par e-mail ensuite — et dans ce
+   second cas on scelle google_sub pour les fois suivantes. Le rattachement par e-mail n'est sûr
+   QUE parce que auth-google.js exige le claim `email_verified` : sans lui, quiconque créerait un
+   compte Google affichant l'adresse d'autrui s'emparerait du compte Diaspo'Actif correspondant. */
+route("POST", "/api/auth/google", async (req, res, params, body) => {
+  const ip = SEC.clientIp(req);
+  if (!AuthGoogle.googleActif) {
+    return sendJSON(res, 503, { error: "La connexion avec Google n'est pas disponible pour le moment." });
+  }
+
+  /* Un jeton Google est signé, mais rien n'empêche d'en rejouer un en boucle pour sonder quelles
+     adresses ont un compte — la réponse diffère selon que le compte existe ou non. */
+  const limite = SEC.rateLimit(`google:ip:${ip}`, 20, 600000);
+  if (!limite.allowed) {
+    SEC.logSecurity("google_ratelimited", { ip });
+    return sendJSON(res, 429, { error: `Trop de tentatives. Réessayez dans ${limite.retryAfter}s.` });
+  }
+
+  let identite;
+  try {
+    identite = await AuthGoogle.verifierJetonGoogle(body && body.credential);
+  } catch (e) {
+    SEC.logSecurity("google_token_refuse", { ip, code: e.code });
+    const statut = e.code === "GOOGLE_INDISPONIBLE" ? 503 : 401;
+    return sendJSON(res, statut, { error: e.message, code: e.code });
+  }
+
+  let user = await db.prepare("SELECT * FROM users WHERE google_sub=?").get(identite.sub);
+  if (!user) {
+    user = await db.prepare("SELECT * FROM users WHERE email=?").get(identite.email);
+    if (user) {
+      await db.prepare("UPDATE users SET google_sub=?, email_verifie=1 WHERE id=?").run(identite.sub, user.id);
+      SEC.logSecurity("google_compte_rattache", { ip, uid: Number(user.id) });
+    }
+  }
+
+  if (!user) {
+    return sendJSON(res, 200, {
+      inscription_requise: true,
+      pre_inscription: AuthGoogle.signerPreInscription(identite),
+      expire_dans: AuthGoogle.TTL_PRE_INSCRIPTION_S,
+      email: identite.email,
+      prenom: identite.prenom,
+      nom: identite.nom,
+    });
+  }
+
+  const refusGoogle = await refusDeConnexion(user, { ip, email: identite.email });
+  if (refusGoogle) return sendJSON(res, refusGoogle.statut, { error: refusGoogle.erreur });
+
+  return finaliserConnexion(req, res, user, identite.email, ip, "google");
 });
 
 /* POST /api/auth/forgot-password — demande de réinitialisation */

@@ -445,6 +445,10 @@ const COLONNES_MIGRATION = [
     // users
     ['users', 'da_id', 'TEXT'],
     ['users', 'ds_id', 'TEXT'],
+    // « Continuer avec Google » — identifiant Google stable (claim `sub`). Troisième des trois
+    // endroits de CLAUDE.md §5.1 : sans cette ligne, la colonne existerait en SQLite (local) et
+    // PAS en production, et le bug ne se reproduirait jamais sur le poste de développement.
+    ['users', 'google_sub', 'TEXT'],
     ['users', 'disponibilites', 'TEXT'],
     ['users', 'reseaux_sociaux', 'TEXT'],
     ['users', 'email_verifie', 'INTEGER DEFAULT 0'],

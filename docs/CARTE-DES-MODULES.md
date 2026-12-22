@@ -2,7 +2,7 @@
 
 > Fichier **généré** par `node scripts/carte-des-modules.js` — ne pas le modifier à la main : modifiez `scripts/modules-config.js`, puis relancez la commande.
 
-Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `tests/`) : c'est ce qui permet au site de fonctionner. Cette carte range **chacun des 1075 fichiers** dans **un module de travail**. Pour obtenir un dossier trié par module (copie), lancer : `node scripts/carte-des-modules.js --export <dossier>`.
+Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `tests/`) : c'est ce qui permet au site de fonctionner. Cette carte range **chacun des 1077 fichiers** dans **un module de travail**. Pour obtenir un dossier trié par module (copie), lancer : `node scripts/carte-des-modules.js --export <dossier>`.
 
 ## Les modules
 
@@ -10,7 +10,7 @@ Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `te
 |---|---|---:|
 | [01-socle-technique — Socle technique : serveur, base de données, déploiement, outils](#01-socle-technique) | Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mails, sauvegarde, déploiement Vercel, scripts de migration, banc de test commun. | 78 |
 | [02-design-et-interface — Design, styles et composants communs](#02-design-et-interface) | Feuilles de style communes (thème Nuit dorée, adaptation écran), composants d'interface réutilisables, bannières, icônes, logos, animations. | 59 |
-| [03-comptes-connexion-securite — Comptes, connexion et sécurité](#03-comptes-connexion-securite) | Inscription, connexion, mot de passe, vérification d'e-mail, multi-appareils, comptes liés, comptes administrateur junior, accréditations, sécurité informatique, accès délégué. | 41 |
+| [03-comptes-connexion-securite — Comptes, connexion et sécurité](#03-comptes-connexion-securite) | Inscription, connexion, « Continuer avec Google », mot de passe, vérification d'e-mail, multi-appareils, comptes liés, comptes administrateur junior, accréditations, sécurité informatique, accès délégué. | 43 |
 | [04-profils-annuaire-reseau — Profils, annuaire et recherche](#04-profils-annuaire-reseau) | Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneur, structures et initiatives, immatriculation, score de confiance, QR de profil, contact externe. | 48 |
 | [05-fil-publications-messagerie — Fil d'actualité, publications, reels et messagerie](#05-fil-publications-messagerie) | Fil d'actualité (ordre chronologique, grille), publications et propositions de publication, reels, messagerie et messages sécurisés, relances de messages, notifications, actualités. | 49 |
 | [06-evenements-billetterie — Événements, billetterie et agenda](#06-evenements-billetterie) | Création et page des événements (dont événement flash), inscriptions, billets, scanner, billetterie, agenda, programmation d'alertes, tracker de séances, partage WhatsApp. | 55 |
@@ -217,9 +217,9 @@ Feuilles de style communes (thème Nuit dorée, adaptation écran), composants d
 <a id="03-comptes-connexion-securite"></a>
 ## 03-comptes-connexion-securite — Comptes, connexion et sécurité
 
-Inscription, connexion, mot de passe, vérification d'e-mail, multi-appareils, comptes liés, comptes administrateur junior, accréditations, sécurité informatique, accès délégué.
+Inscription, connexion, « Continuer avec Google », mot de passe, vérification d'e-mail, multi-appareils, comptes liés, comptes administrateur junior, accréditations, sécurité informatique, accès délégué.
 
-41 fichiers.
+43 fichiers.
 
 <details><summary><b>Pages (ce que voit la personne)</b> — 19</summary>
 
@@ -245,8 +245,9 @@ Inscription, connexion, mot de passe, vérification d'e-mail, multi-appareils, c
 
 </details>
 
-<details><summary><b>Interface : scripts, styles, images (assets/)</b> — 10</summary>
+<details><summary><b>Interface : scripts, styles, images (assets/)</b> — 11</summary>
 
+- `assets/auth-google.js`
 - `assets/comptes-lies-nuit-doree.css`
 - `assets/confirmation-appareil.js`
 - `assets/connexion-nuit-doree.css`
@@ -260,11 +261,12 @@ Inscription, connexion, mot de passe, vérification d'e-mail, multi-appareils, c
 
 </details>
 
-<details><summary><b>Serveur : routes et logique (server/, api/)</b> — 8</summary>
+<details><summary><b>Serveur : routes et logique (server/, api/)</b> — 9</summary>
 
 - `server/acces-reserve.js`
 - `server/accreditation-simple.js`
 - `server/admin-junior.js`
+- `server/auth-google.js`
 - `server/confirmation-appareil.js`
 - `server/connexions.js`
 - `server/daa-lang.js`

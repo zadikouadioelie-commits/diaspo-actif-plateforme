@@ -37,8 +37,13 @@ const sanitizeHtml = require("sanitize-html");
 --------------------------------------------------------------- */
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com",
-  "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com",
+  /* accounts.google.com/gsi/* (2026-12-22) : « Continuer avec Google ». Les quatre directives
+     exigées par Google Identity Services sont autorisées au CHEMIN près (/gsi/client, /gsi/style,
+     /gsi/) et non à l'origine entière — le bouton est rendu dans une iframe servie par Google, et
+     sans ces lignes « default-src 'self' » le bloque en silence, sans la moindre erreur visible.
+     Voir server/auth-google.js et assets/auth-google.js. */
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://accounts.google.com/gsi/client",
+  "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com https://accounts.google.com/gsi/style",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com",
   /* jsdelivr : uniquement pour charger les contours réels des continents (world-atlas,
@@ -48,7 +53,7 @@ const CSP = [
   /* video.bunnycdn.com (2026-10-13) : envoi direct des vidéos des Reels vers Bunny Stream (protocole TUS, voir server/reels-upload.js). */
   /* *.b-cdn.net (2026-10-13) : le lecteur HLS des Reels (hls.js) charge la liste de lecture et les segments de la bibliothèque Bunny Stream
      (vz-xxxxxxxx-xxx.b-cdn.net) par requête réseau, pas seulement par balise <video>. */
-  "connect-src 'self' https://diaspoactif-media.b-cdn.net https://*.b-cdn.net https://cdn.jsdelivr.net https://video.bunnycdn.com",
+  "connect-src 'self' https://diaspoactif-media.b-cdn.net https://*.b-cdn.net https://cdn.jsdelivr.net https://video.bunnycdn.com https://accounts.google.com/gsi/",
   "media-src 'self' data: blob: https:",
   /* worker-src blob: (2026-10-08) : la lecture de texte dans le navigateur (tesseract.js, éditeur de prototype de carte de
      membre — assets/carte-proto.js) exécute son moteur dans un Worker créé depuis un blob ; sans cette directive,
@@ -60,7 +65,8 @@ const CSP = [
      domaine externe, y compris youtube.com. */
   /* + player.vimeo.com (2026-10-17) : vidéos jointes aux rubriques d'un business plan (liens YouTube / Vimeo intégrés). */
   /* + *.b-cdn.net (2026-10-30) : lecteur PDF intégré des leçons de formation et du Studio (documents hébergés sur le CDN Bunny). */
-  "frame-src 'self' https://www.youtube.com https://player.vimeo.com https://*.b-cdn.net",
+  /* + accounts.google.com/gsi/ (2026-12-22) : le bouton « Continuer avec Google » est une iframe. */
+  "frame-src 'self' https://www.youtube.com https://player.vimeo.com https://*.b-cdn.net https://accounts.google.com/gsi/",
   "frame-ancestors 'self'",
   "base-uri 'self'",
   "form-action 'self'",
