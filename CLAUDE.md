@@ -303,3 +303,243 @@ régénérez la carte.
 Beaucoup de variables `FAUX_*`, `*_SIMULE`, `*_FAUSSE`, `DESACTIVER_*` existent pour
 neutraliser paiements, IA ou envois en développement et dans les tests. Les utiliser plutôt
 que de modifier le code.
+
+---
+
+## 8. L'infrastructure réelle — ce que le dépôt ne peut pas dire
+
+Cette section existe pour une raison précise : **une nouvelle session de Claude ne sait rien de
+l'état des machines.** Le code dit comment déployer ; il ne dit jamais *où*, ni *si c'est fait*.
+Tenir cette section à jour est la condition pour reprendre le travail sans tout redéduire.
+
+### 8.1 Où en est la migration VPS — relevé du 2026-12-21
+
+> **Machine retenue** : OVHcloud **VPS‑2** — 4 vCores, 8 Go, 75 Go NVMe, ~7,21 à 8,49 € HT/mois.
+> Mode opératoire complet : `docs/MIGRATION-VPS.md`, fait pour être suivi ligne à ligne le jour J.
+
+Déjà écrit et commité :
+
+| Fichier | Rôle | Commit |
+|---|---|---|
+| `docs/MIGRATION-VPS.md` | le mode opératoire | `ca2f2b1` (2026‑12‑16) |
+| `scripts/vps/diaspoactif.service` | unité systemd de production (`TimeoutStartSec=180`, cf. §5.9) | |
+| `scripts/vps/diaspoactif-sauvegarde.{service,timer}` + `sauvegarde-vps.sh` | sauvegarde quotidienne, vérifiée **par restauration réelle** | `34c890c` (2026‑12‑17) |
+| `scripts/vps/crontab-depuis-vercel.js` | convertit les 33 crons de `vercel.json` en crontab | |
+| `scripts/reprise.sh` + `docs/REPRISE.md` | remontée complète depuis une sauvegarde | `0b8ecc1` |
+| préproduction `dev.diaspoactif.com`, base cloisonnée | | `c38f8a5` (2026‑12‑17) |
+
+**La machine — relevée et vérifiée en SSH le 2026‑12‑21 :**
+
+| | |
+|---|---|
+| Hôte SSH | `DiaspoActif` → **159.173.81.117**, utilisateur `ubuntu`, clé `~/.ssh/id_ed25519` |
+| Système | Ubuntu 26.04 LTS (OVHcloud VPS‑2), `vps-0171c437-vps-ovh-net`, Node v24.24.0 |
+| Code | `/opt/diaspoactif` en place |
+| Services | `diaspoactif.service` **actif** (port 3000) · `diaspoactif-dev.service` **actif** (préproduction, port 3001) · nginx et postgresql **actifs** |
+| Nginx | `diaspoactif.com` → `:3000`, `dev.diaspoactif.com` → `:3001`, et un bloc par défaut en `return 444` |
+| Pare‑feu | ufw actif : 22, 80, 443 seulement. Les ports 3000/3001 écoutent sur `*` mais ne sont **pas** exposés. |
+
+> ℹ️ **Un appel par IP ne répond rien, et c'est voulu** : le bloc nginx par défaut fait
+> `return 444` (fermeture sans réponse). Selon le client, ça se lit « 502 » ou « connexion
+> réinitialisée » — **ce n'est pas une panne.** Pour tester réellement l'application :
+> `curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3000/` **depuis la machine** (répond 200).
+
+> ⚠️ Le même `~/.ssh/config` contient un autre hôte, `vps` → `152.228.141.121` (utilisateur
+> `marc`) : **ce n'est pas la machine de Diaspo'Actif.** Ne pas les confondre.
+
+> 🔑 La clé `id_ed25519` a une **phrase de passe**, et le `ssh-add` de **Git Bash ne voit pas
+> l'agent de Windows** (« Could not open a connection to your authentication agent »). La clé
+> est chargée dans le service `ssh-agent` de Windows : **passer par l'outil PowerShell**
+> (`C:\WINDOWS\System32\OpenSSH\ssh.exe`), jamais par Bash, pour toute commande sur le VPS.
+> Attention aussi : PowerShell interprète les `$` — entourer la commande distante de
+> **guillemets simples**.
+
+**État TLS au 2026‑12‑22 — RÉSOLU.** Certificat Let's Encrypt obtenu par défi **DNS‑01** et
+installé dans nginx : `diaspoactif.com` + `www.diaspoactif.com`, expire le **22/03/2027**. Un
+second certificat couvre `dev.diaspoactif.com` (défi HTTP‑01, `certbot.timer` armé).
+Répétition vérifiée **sans toucher au DNS**, par résolution forcée :
+
+```
+curl --resolve diaspoactif.com:443:159.173.81.117 https://diaspoactif.com/   -> HTTP 200, TLS valide
+curl --resolve diaspoactif.com:80:159.173.81.117  http://diaspoactif.com/    -> 308 vers HTTPS
+```
+
+Le VPS sert bien le vrai site (`<title>Diaspo'Actif — Portail mondial…`) et `/api/backup-status`
+répond 200. La sauvegarde quotidienne tourne (dernière : 22/12 à 03:15 UTC, prochaine 03:17).
+**Le VPS est prêt à recevoir le domaine.**
+
+> ⚠️ Le certificat de production vient d'un défi **manuel** : il **ne se renouvellera pas tout
+> seul**. Rejouer `sudo certbot --nginx -d diaspoactif.com -d www.diaspoactif.com` **juste après
+> la bascule** — HTTP‑01 fonctionnera alors — pour rétablir le renouvellement automatique.
+> Sauvegarde de la conf nginx d'avant TLS : `/root/diaspoactif.com.avant-tls`.
+
+**Ce qu'il reste** : les 15 variables d'environnement manquantes (§8.6) et le choix de la fenêtre
+de bascule. Rien n'a encore basculé : le site est toujours servi par Vercel.
+
+### 8.2 Le DNS de `diaspoactif.com`
+
+Relevé le 2026‑12‑21 — `Resolve-DnsName -Name diaspoactif.com -Type NS -Server 8.8.8.8` :
+
+| Enregistrement | Valeur | TTL |
+|---|---|---|
+| NS | `ns1041.ui-dns.de`, `ns1079.ui-dns.com`, `ns1051.ui-dns.biz`, `ns1106.ui-dns.org` → **IONOS** | — |
+| A `@` | `76.76.21.21` → Vercel | 3600 s |
+| CNAME `www` | `cname.vercel-dns.com` → Vercel | 21600 s |
+| MX | `mx00.ionos.fr`, `mx01.ionos.fr` → **messagerie IONOS** | 3600 s |
+
+**Le domaine et sa zone DNS sont chez IONOS**, pas chez Vercel : toute bascule se fait donc dans
+l'espace client IONOS.
+
+La bascule, le jour J : `A @` vers l'IP du VPS, et `www` **cesse d'être un CNAME** vers Vercel
+pour devenir un **A vers la même IP**. La veille : TTL des deux à 300 s — celui de `www`, à 6 h,
+est le vrai frein.
+
+> ⚠️ **Ne jamais toucher aux MX ni aux TXT** (SPF/DKIM) : c'est la messagerie, totalement
+> indépendante du site. Basculer le site ne coupe pas les e-mails — à condition de ne pas y
+> toucher.
+
+> 🚨 **L'ordre est contraint, et une erreur ici coupe le site pour TOUT LE MONDE.**
+>
+> `https://diaspoactif.com` renvoie aujourd'hui l'en‑tête **`Strict-Transport-Security:
+> max-age=63072000`** (HSTS, 2 ans). Tout navigateur ayant déjà visité le site **refuse
+> catégoriquement le HTTP en clair** — pas d'avertissement contournable, page blanche.
+>
+> Or le VPS **n'a aucun certificat** : rien n'écoute sur le 443, `/etc/letsencrypt/live/` est
+> vide (vérifié le 2026‑12‑21).
+>
+> **Donc : ne JAMAIS basculer l'enregistrement A avant que le VPS serve un certificat valide.**
+> La bonne séquence est l'inverse de l'intuition :
+>
+> 1. obtenir le certificat **par défi DNS‑01** (`certbot certonly --manual
+>    --preferred-challenges dns -d diaspoactif.com -d www.diaspoactif.com`), en posant le TXT
+>    `_acme-challenge` chez IONOS — **pendant que le domaine pointe encore sur Vercel** ;
+> 2. activer le bloc nginx en 443 sur le VPS et le vérifier avec `curl --resolve` ;
+> 3. **seulement ensuite** basculer les enregistrements A ;
+> 4. une fois le DNS en place, rejouer `certbot --nginx` pour repasser en défi HTTP‑01 et
+>    retrouver le **renouvellement automatique** (`systemctl list-timers | grep certbot`).
+>
+> Les emplacements `/.well-known/acme-challenge/` sont déjà prévus dans les deux blocs nginx.
+
+> ❗ **Vercel sert le domaine, mais n'en détient ni le registre ni la zone.** `diaspoactif.com`
+> et `www.diaspoactif.com` sont rattachés au projet `diaspo-actif-plateforme`
+> (`prj_xAMKCJE6TNDNhIc1PjOm0tNNF7kN`, équipe `team_gXR6j2ehWDchOiJdeHqFC8iD`) et marqués
+> `verified` — mais le registraire est **1&1 IONOS SE** (IANA 83, RDAP du 2026‑12‑22) et les
+> serveurs de noms sont ceux d'IONOS. **Aucun enregistrement DNS ne se modifie depuis Vercel.**
+> Domaine créé le **21/12/2025**, expire le **21/12/2027**, statut `clientTransferProhibited`.
+
+### 8.3 IONOS : le webmail et l'espace client sont deux interfaces différentes
+
+Piège vécu, qui a coûté une session entière : la connexion renvoie au **webmail**, où le DNS
+n'existe tout simplement pas.
+
+- `mail.ionos.fr` → la boîte aux lettres seule. **Aucun réglage DNS.**
+- `my.ionos.fr` → l'espace client. **Domaines & SSL** → le domaine → onglet **DNS**.
+
+Si « Domaines & SSL » n'apparaît nulle part, c'est le **mauvais contrat** : changer de numéro
+client via le sélecteur en haut à droite.
+
+> 🔁 **Blocage récurrent — constaté sur au moins trois sessions (dont les 21 et 22/12/2026) :
+> personne n'est jamais entré dans l'espace client IONOS.** Recherche déjà faite dans les
+> transcriptions locales (`~/.claude/projects/D--Application-diaspo-actif-plateforme/*.jsonl`) :
+> **aucun numéro de client, aucune adresse de compte titulaire nulle part.** Ne pas relancer
+> cette fouille, elle ne donnera rien.
+>
+> Les deux seules issues :
+> 1. **« Mot de passe oublié ? »** avec `diaspoactif.com` comme identifiant — IONOS affiche
+>    l'adresse de destination **masquée**, ce qui révèle quelle boîte détient le compte ;
+> 2. **le support IONOS par téléphone** (numéro sur `ionos.fr/contact`), muni du nom de domaine,
+>    de la date de création **21/12/2025**, de l'expiration 21/12/2027 et d'une pièce d'identité
+>    du titulaire.
+>
+> Repère pour retrouver la boîte : la confirmation de commande date du **21/12/2025** et la
+> facture de renouvellement de **~21/12/2026**. La messagerie qui contient ces deux messages
+> *est* le compte. `contact@diaspoactif.com` est une **boîte aux lettres**, pas le compte client :
+> son mot de passe n'ouvre que le webmail.
+
+### 8.4 Décisions d'hébergement tranchées — ne pas les rouvrir
+
+| Décision | Date | Motif |
+|---|---|---|
+| **VPS OVH** plutôt que rester en serverless | 2026‑12‑16 | une machine unique porte production, préproduction, les deux bases et Claude en session détachée, pour ~8 € HT/mois |
+| **Pas d'Azure / Microsoft** | 2026‑12‑21 | Azure Media Services est **fermé depuis le 30/06/2024** (plus d'encodage ni de streaming managé) et la bande passante sortante y coûte environ **10× celle de Bunny**. L'équivalent du VPS‑2 revient 5 à 10× plus cher. Les crédits Microsoft for Startups (1 000 $) ne font que repousser la facture d'un an ou deux. |
+| **Les vidéos restent chez Bunny Stream** | | le navigateur envoie la vidéo **directement** à Bunny en TUS (`server/reels-upload.js`) : aucun transit serveur, aucun plafond de taille, reprise après coupure. Déplacer ça ailleurs coûterait plus cher **et** ferait perdre l'encodage et le lecteur. |
+
+### 8.5 Règle de travail : aucun identifiant dans la conversation
+
+Ne jamais demander ni accepter un mot de passe IONOS, OVH, Neon, Stripe ou autre. Un identifiant
+collé dans un échange y reste, et il n'est de toute façon pas nécessaire : **l'utilisateur reste
+connecté dans son navigateur et on le guide**, en pilotant au besoin l'onglet déjà ouvert
+(extension Claude in Chrome). Même principe que §3 : une seule machine au monde connaît l'adresse
+de la base de production.
+
+### 8.6 Les variables manquantes sur le VPS — et pourquoi Vercel ne les rendra pas
+
+Relevé du 2026‑12‑22. `/etc/diaspoactif/env` contient **22** variables ; la production Vercel en
+déclare **28** (hors `VERCEL_*`, `TURBO_*`, `NX_*`). Écart : **11 variables**.
+
+> 🧱 **`vercel env pull` ne les récupérera jamais.** Elles sont déclarées *Sensitive* chez Vercel :
+> l'API répond `[SENSITIVE]` et **le tableau de bord ne les affiche pas non plus**. Vérifié
+> variable par variable. Seule `DATABASE_URL` est lisible (c'est l'URL Neon, nécessaire au
+> `pg_dump` de l'étape 2). **Il faut donc les relire ou les recréer chez chaque prestataire.**
+
+| Variable manquante | Où la retrouver |
+|---|---|
+| `BUNNY_STREAM_LIBRARY_ID` | Bunny → Stream → la bibliothèque → **visible** |
+| `BUNNY_STREAM_HOSTNAME` | idem (`vz-xxx.b-cdn.net`) — **visible** |
+| `BUNNY_STREAM_API_KEY` | Bunny → Stream → bibliothèque → API — **secret** |
+| `BACKUP_BUNNY_ZONE` | Bunny → Storage → nom de la zone — **visible** |
+| `BACKUP_BUNNY_REGION` | Bunny → Storage → région de la zone — **visible, et facultative** : `server/index.js:36072` retombe sur `storage.bunnycdn.com`. À poser seulement si la zone est hors région par défaut. |
+| `BACKUP_BUNNY_KEY` | Bunny → Storage → *FTP & API Access* — **secret** |
+| ~~`STRIPE_WEBHOOK_SECRET_CONNECT`~~ | ✅ **POSÉE le 2026-12-22** sur le VPS (23 variables, service redémarré 12:46 UTC, `POST /api/stripe/webhook` répond 400 = vérification de signature active). |
+| `ANTHROPIC_API_KEY` | console.anthropic.com → **créer une nouvelle clé** (les anciennes ne se réaffichent jamais) |
+| ~~`RESEND_KEY_PROD`~~ | **RIEN À FAIRE** — `server/mailer.js:2` lit `RESEND_API_KEY || RESEND_KEY_PROD`, et `RESEND_API_KEY` est déjà posée sur le VPS. Variable redondante. |
+| `GEONAMES_USERNAME` | le nom d'utilisateur GeoNames — **pas un secret** |
+| `MESSAGES_RELANCES_EMAIL` | **Ce n’est pas une adresse, c’est un interrupteur** : `server/relance-messages.js:69` exige la valeur `1` pour envoyer réellement (sinon la relance tourne « à blanc »). Poser `MESSAGES_RELANCES_EMAIL=1`. |
+
+**Bonne nouvelle : rien n'est perdu.** `PAYPAL_*`, `PUBLIC_ORIGIN`, `BUNNY_PRIVATE_*` et
+`ACCRED_CODE_SECRET` n'existent **pas non plus** chez Vercel : ils ne sont pas configurés en
+production. Leur absence sur le VPS n'est donc **pas** une régression — PayPal n'encaisse rien
+aujourd'hui.
+
+**Ce qui est déjà vérifié bon** : `STRIPE_SECRET_KEY` est **identique** des deux côtés (comparaison
+par empreinte SHA‑256) — les 22 variables du VPS sont donc bien les vraies valeurs de production.
+`AUTH_SECRET`, `TICKET_SECRET`, `INSC_QR_SECRET` et `CRON_SECRET` sont illisibles chez Vercel, donc
+invérifiables : **test d'égalité d'`AUTH_SECRET` avant la bascule** — prendre un cookie de session
+émis par le site en production et vérifier qu'il est accepté par le VPS. S'il l'est, les secrets
+concordent.
+
+**`MESSAGES_SECURISES_CLE` : fausse alerte.** Elle est absente chez Vercel (clé dérivée
+d'`AUTH_SECRET`) mais posée explicitement sur le VPS. `clesHeritees()` dans
+`server/message-securise.js` retente justement la clé dérivée d'`AUTH_SECRET` après échec de la
+clé courante : **les messages chiffrés en production resteront lisibles.** Aucune action.
+
+> ⚠️ Le classificateur de permissions du mode auto bloque aussi bien le connecteur Vercel
+> (`filter_project_envs`) que les commandes SSH manipulant `DATABASE_URL`. Prévoir une
+> autorisation explicite, ou faire exécuter ces commandes par l'utilisateur.
+
+### 8.7 Taille réelle de la production, et ce que la migration coûte
+
+**Mesuré le 2026‑12‑22** via `GET https://diaspoactif.com/api/backup-status` (route publique) :
+
+```
+538 tables · 55 502 lignes · 27,16 Mo · dernière sauvegarde réussie le 22/12 à 03:00
+```
+
+Donc : les tâches planifiées **tournent bien** chez Vercel, et le `pg_dump`/`pg_restore` du jour J
+prendra **des secondes**. La fenêtre de maintenance peut être courte.
+
+**Ce que la bascule change côté facture :**
+
+| Service | Aujourd'hui | Après |
+|---|---|---|
+| Vercel | plan **hobby**, donc 0 € | **plus nécessaire** — garder quelques jours pour le retour arrière |
+| Neon | PostgreSQL | **plus nécessaire** — la base tourne sur le VPS |
+| OVH VPS‑2 | — | **nouveau : ~7,21 à 8,49 € HT/mois** |
+| Bunny, Resend, Stripe/PayPal, API Anthropic, IONOS | inchangés | inchangés |
+
+La migration **n'économise donc rien** par rapport à aujourd'hui : elle ajoute ~8 €/mois. Sa
+justification est ailleurs (plafond de 4,5 Mo supprimé, disque persistant, préproduction avec sa
+propre base, maîtrise des 33 crons) — **et surtout : le plan Hobby de Vercel est réservé aux
+projets non commerciaux.** Une plateforme qui encaisse des paiements devrait passer en Pro
+(~20 $/mois). Le vrai point de comparaison est donc VPS à 8 € **contre** Vercel Pro à 20 $ + Neon
+payant, et non contre le gratuit actuel.
