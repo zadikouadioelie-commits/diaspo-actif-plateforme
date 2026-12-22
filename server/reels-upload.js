@@ -71,7 +71,10 @@ const SPEC_IDA_VIDEO = Object.freeze({ ...SPEC, duree_reel: null, duree_min: 60,
    « Audio Only ») — mais formats et durées propres à l'audio, et cote_min_px à 0 : un fichier audio
    n'a pas de largeur/hauteur, le contrôle de définition (pensé pour la vidéo) ne doit jamais s'y appliquer. */
 const SPEC_IDA_PODCAST = Object.freeze({ ...SPEC, duree_reel: null, duree_min: 60, duree_max: 10800, duree_ideale: [900, 3600], taille_max_mo: 500, cote_min_px: 0, cadre_recommande: null, resolution_recommandee: null, cadres_acceptes: [], formats: ["audio/mpeg", "audio/mp4", "audio/x-m4a", "audio/wav"], extensions: ["mp3", "m4a", "wav"] });
-const specDe = usage => (usage === "evenement" ? SPEC_EVENEMENT : usage === "formation" ? SPEC_FORMATION : usage === "ida_video" ? SPEC_IDA_VIDEO : usage === "ida_podcast" ? SPEC_IDA_PODCAST : SPEC);
+/* Vidéo de GALERIE de profil (2026-12-19, demande explicite : photos et vidéos envoyées depuis l'ordinateur) : même hébergement et même envoi direct ;
+   jusqu'à 5 minutes et 500 Mo, tous cadres, définition minimale souple (240 px). Règles choisies ICI, jamais par le navigateur. */
+const SPEC_GALERIE = Object.freeze({ ...SPEC, duree_reel: null, duree_min: 1, duree_max: 300, duree_ideale: [10, 120], taille_max_mo: 500, cote_min_px: 240, cadre_recommande: null, resolution_recommandee: "1280x720" });
+const specDe = usage => (usage === "galerie" ? SPEC_GALERIE : usage === "evenement" ? SPEC_EVENEMENT : usage === "formation" ? SPEC_FORMATION : usage === "ida_video" ? SPEC_IDA_VIDEO : usage === "ida_podcast" ? SPEC_IDA_PODCAST : SPEC);
 const actif = () => { const c = cfg(); return !!(c.lib && c.cle && c.hote); };
 
 const secret = () => require("./secrets").secretSigne("AUTH_SECRET", "diaspo-actif-2026-secret");
@@ -229,4 +232,4 @@ async function supprimerVideoParUrl(url) {
   return supprimerVideo(String(url).slice(pref.length).split("/")[0]);
 }
 
-module.exports = { verifierVideoEvenement, verifierVideoFormation, verifierVideoIda, supprimerVideoParUrl, SPEC_EVENEMENT, SPEC_FORMATION, SPEC_IDA_VIDEO, SPEC_IDA_PODCAST, registerReelsUpload, SPEC, actif, urlsLecture, etatVideo, supprimerVideo, jetonValide, jetonPour, guidValide, specDe };
+module.exports = { SPEC_GALERIE, verifierVideoEvenement, verifierVideoFormation, verifierVideoIda, supprimerVideoParUrl, SPEC_EVENEMENT, SPEC_FORMATION, SPEC_IDA_VIDEO, SPEC_IDA_PODCAST, registerReelsUpload, SPEC, actif, urlsLecture, etatVideo, supprimerVideo, jetonValide, jetonPour, guidValide, specDe };

@@ -76,7 +76,9 @@ module.exports.register = function register(deps) {
     if (!row) return sendJSON(res, 404, { error: "Reçu introuvable." });
     const estAcheteur = row.payeur_user_id && Number(row.payeur_user_id) === Number(user.id);
     const estVendeur = row.user_id && Number(row.user_id) === Number(user.id);
-    if (!estAcheteur && !estVendeur) return sendJSON(res, 403, { error: "Ce reçu ne vous appartient pas." });
+    /* L'administrateur peut ouvrir le reçu de n'importe quelle transaction depuis l'onglet « Ventes & Transactions » (2026-12-20). */
+    const estAdmin = user.role === 'administrateur';
+    if (!estAcheteur && !estVendeur && !estAdmin) return sendJSON(res, 403, { error: "Ce reçu ne vous appartient pas." });
     if (row.statut !== 'valide') return sendJSON(res, 404, { error: "Aucun reçu disponible pour ce paiement (non confirmé)." });
 
     const datePaiement = new Date(row.created_at).toLocaleDateString('fr-FR');

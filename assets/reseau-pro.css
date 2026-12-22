@@ -483,3 +483,44 @@ html body.rp .rp-haut .rp-menu{top:calc(100% + 6px);bottom:auto}
 html body.rp .rp-card-tete:has(.rp-haut) .rp-id{padding-right:72px}
 html body.rp .rp-card .rp-partenaire{height:auto;min-height:24px;white-space:nowrap}
 @media(max-width:900px){html body.rp .rp-haut .rp-btn-icone,html body.rp .rp-haut .rp-enreg{width:44px;height:44px}html body.rp .rp-card-tete:has(.rp-haut) .rp-id{padding-right:96px}}
+
+/* ---- Contenu d'une liste : cartouches cliquables, bouton Détail, astuce visible (2026-12-18) ---- */
+html body.rp .mcl-vues{display:inline-flex;border:1px solid var(--rp-bord);border-radius:99px;overflow:hidden}
+html body.rp .mcl-vues button{background:transparent;border:0;color:var(--rp-txt2);padding:8px 14px;font-size:.8rem;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-family:inherit}
+html body.rp .mcl-vues button.on{background:var(--rp-or);color:#1a1a1a;font-weight:700}
+html body.rp .mcl-btn-pdf{display:inline-flex;align-items:center;gap:6px;border-color:var(--rp-or)!important;color:var(--rp-or)!important}
+html body.rp .mcl-btn-pdf:hover{background:var(--rp-or)!important;color:#1a1a1a!important}
+html body.rp .mcl-astuce{display:flex;align-items:center;gap:8px;margin:10px 0 0;background:rgba(223,191,118,.1);border:1px solid rgba(223,191,118,.45);border-radius:10px;padding:9px 12px;font-size:.82rem;color:var(--rp-titre)}
+html body.rp .mcl-astuce .ic{color:var(--rp-or)}
+html body.rp #mcl-tableau.mcl-en-cartes{border:0;max-height:none;overflow:visible}
+html body.rp #modal-contenu-liste .modal-box{max-height:94vh;overflow-y:auto}
+html body.rp .mcl-cartes{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;padding:2px}
+html body.rp .mcl-carte{display:flex;flex-direction:column;gap:9px;text-align:left;background:var(--rp-card);border:1px solid var(--rp-bord);border-radius:12px;padding:14px;color:var(--rp-titre);cursor:pointer;font-family:inherit;transition:border-color .15s,background .15s}
+html body.rp .mcl-carte:hover,html body.rp .mcl-carte:focus-visible{border-color:var(--rp-or);background:var(--rp-card-h);outline:none}
+html body.rp .mcl-carte-tete{display:flex;align-items:center;gap:10px}
+html body.rp .mcl-avatar{width:42px;height:42px;border-radius:50%;background:#26355c;color:var(--rp-or);display:flex;align-items:center;justify-content:center;font-weight:700;flex:none;overflow:hidden}
+html body.rp .mcl-avatar img{width:100%;height:100%;object-fit:cover}
+html body.rp .mcl-carte-id{display:flex;flex-direction:column;min-width:0}
+html body.rp .mcl-carte-nom{font-weight:700;font-size:.95rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body.rp .mcl-carte-sous{font-size:.76rem;color:var(--rp-txt2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body.rp .mcl-puces{display:flex;flex-wrap:wrap;gap:6px}
+html body.rp .mcl-puce{font-size:.7rem;padding:2px 9px;border-radius:99px;font-weight:600}
+html body.rp .mcl-puce-ok{background:#17402f;color:#8be0b3}
+html body.rp .mcl-puce-attente{background:#4a3a14;color:#f0cf7e}
+html body.rp .mcl-puce-or{background:rgba(223,191,118,.16);color:var(--rp-or)}
+html body.rp .mcl-puce-bleu{background:#1b3566;color:#9cc2ff}
+html body.rp .mcl-ligne{display:flex;align-items:center;gap:7px;font-size:.78rem;color:var(--rp-txt2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body.rp .mcl-ligne .ic{width:15px;height:15px;flex:0 0 15px}
+html body.rp .mcl-voir{margin-top:auto;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--rp-bord);padding-top:10px;color:var(--rp-or);font-weight:700;font-size:.82rem}
+html body.rp .mcl-ligne-tab:hover td{background:var(--rp-card-h)}
+html body.rp .mcl-detail{background:transparent;border:1px solid var(--rp-or);color:var(--rp-or);border-radius:99px;padding:5px 12px;font-size:.76rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-family:inherit}
+html body.rp .mcl-detail:hover{background:var(--rp-or);color:#1a1a1a}
+html body.rp .mcl-tri{opacity:.5}
+html body.rp #mcl-tableau.mcl-en-cartes{border:0!important;max-height:none!important;overflow:visible!important;border-radius:0!important}
+html body.rp .mcl-carte{align-items:stretch!important;justify-content:flex-start!important;text-align:left!important;width:100%}
+html body.rp .mcl-carte-tete{justify-content:flex-start!important}
+html body.rp .mcl-puces{justify-content:flex-start}
+html body.rp .mcl-ligne{justify-content:flex-start}
+html body.rp #mcl-tableau:not(.mcl-en-cartes) th{background:#0E1526!important;color:var(--rp-titre)!important;text-align:left!important}
+html body.rp #mcl-tableau:not(.mcl-en-cartes) td{text-align:left!important;color:var(--rp-titre)}
+html body.rp #mcl-tableau:not(.mcl-en-cartes) th:last-child,html body.rp #mcl-tableau:not(.mcl-en-cartes) td:last-child{text-align:right!important}

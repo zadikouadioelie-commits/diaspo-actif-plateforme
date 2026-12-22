@@ -2588,6 +2588,10 @@ const MIGRATIONS = [
   ["adhesion_membres", "card_updated_by INTEGER"],
   ["adhesion_membres", "numero_adherent TEXT"],
   ["adhesion_membres", "fonction TEXT"],
+  /* Membres « par affiliation » (2026-12-19, server/adhesion-affiliation.js) : catégorie de la fiche (par paiement / par affiliation) et formule technique
+     « Membre par affiliation » (inactive, jamais proposée sur la page publique « Adhérer »). Fiches existantes = par paiement. */
+  ["adhesion_membres", "origine TEXT DEFAULT 'paiement'"],
+  ["adhesion_formules", "origine TEXT"],
   // Module Paramètres du compte — taxonomie "domaine d'activité" unifiée (2026-09-04) :
   // un domaine (liste fermée avec icône, assets/domaines-activite.js) + jusqu'à 2 sous-domaines
   // en texte libre, partagée entre comptes individuels (users) et initiatives, remplaçant à
@@ -8887,6 +8891,19 @@ db.exec(`
     FOREIGN KEY(initiative_id) REFERENCES initiatives(id)
   );
 
+  -- Journal des demandes de modification du compte bancaire (2026-12-17) : qui a ouvert l'espace Stripe
+  -- pour changer son RIB, quand, depuis quelle adresse. Aucune coordonnée bancaire ici, jamais : seulement
+  -- la trace de la demande (changer de RIB est le geste classique d'un détournement de fonds).
+  CREATE TABLE IF NOT EXISTS connect_rib_journal (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    initiative_id INTEGER NOT NULL,
+    user_id INTEGER,
+    action TEXT NOT NULL,
+    ip TEXT,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_connect_rib_journal_init ON connect_rib_journal(initiative_id, created_at);
+
   -- Comptes vendeurs PayPal (Partner Referrals), même rôle que stripe_connect_accounts ci-dessus
   -- (2026-11-02) : scaffolding posé en attendant l'agrément Partenaire PayPal de Diaspo'Actif —
   -- voir server/paypal-partner.js, inerte tant que PAYPAL_PARTNER_ID n'est pas configuré.
@@ -8897,6 +8914,19 @@ db.exec(`
     tracking_id TEXT,
     payments_receivable INTEGER DEFAULT 0,
     email_confirmed INTEGER DEFAULT 0,
+    statut TEXT DEFAULT 'pending' CHECK(statut IN ('pending','active','restricted')),
+    created_at TEXT DEFAULT (datetime('now')),
+    updated_at TEXT DEFAULT (datetime('now')),
+    FOREIGN KEY(initiative_id) REFERENCES initiatives(id)
+  );
+
+  -- Paiement mobile (Mobile Money) — état de la connexion de chaque initiative (2026-12-20). Table prête avant l'intégration
+  -- de l'opérateur : l'onglet « Paiement mobile » du Centre de réception admin la lit et se remplira à l'ouverture.
+  -- Aucun numéro de téléphone ni identifiant de compte ici : seulement l'opérateur et l'état.
+  CREATE TABLE IF NOT EXISTS mobile_money_comptes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    initiative_id INTEGER NOT NULL UNIQUE,
+    operateur TEXT,
     statut TEXT DEFAULT 'pending' CHECK(statut IN ('pending','active','restricted')),
     created_at TEXT DEFAULT (datetime('now')),
     updated_at TEXT DEFAULT (datetime('now')),

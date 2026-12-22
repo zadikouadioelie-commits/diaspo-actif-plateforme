@@ -921,6 +921,9 @@ const COLONNES_MIGRATION = [
     ['listes_diffusion', 'evenement_id', "INTEGER"],
     ['listes_diffusion', 'type_liste', "TEXT"],
     ['listes_diffusion', 'evenement_json', "TEXT"],
+    // Téléphone (db.js l'ajoute par PRAGMA, donc jamais en PostgreSQL) : sans cette ligne, en production, chaque inscription échouait à
+    // se recopier dans les listes d'événement (« column telephone … does not exist ») et les listes restaient à 0 (2026-12-17).
+    ['listes_diffusion_contacts', 'telephone', "TEXT"],
     ['listes_diffusion_contacts', 'prenom', "TEXT"],
     ['listes_diffusion_contacts', 'nom_famille', "TEXT"],
     ['listes_diffusion_contacts', 'adresse', "TEXT"],
@@ -1298,6 +1301,9 @@ const COLONNES_MIGRATION = [
     ['adhesion_membres', 'card_updated_by', 'INTEGER'],
     ['adhesion_membres', 'numero_adherent', 'TEXT'],
     ['adhesion_membres', 'fonction', 'TEXT'],
+    /* Membres « par affiliation » (2026-12-19, server/adhesion-affiliation.js) : catégorie de la fiche + formule technique. */
+    ['adhesion_membres', 'origine', "TEXT DEFAULT 'paiement'"],
+    ['adhesion_formules', 'origine', 'TEXT'],
     // Module Adhésions — incrément 6 (2026-08-07) : sync avec le module Affiliations (miroir des ALTER db.js)
     ['initiative_membres', 'formule_id', 'INTEGER'],
     ['initiative_membres', 'mode_adhesion', 'TEXT'],

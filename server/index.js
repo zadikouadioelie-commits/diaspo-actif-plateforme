@@ -6759,6 +6759,24 @@ function remplacerPlaceholders(template, vars) {
    redémarrage pour être repris (cas rarissime, valeur quasi permanente). */
 let _daInitiativeOfficielleIdCache = null;
 let _trackerModule = null; // renseigné au montage des routes du Maracana Tracker
+/* Macaron « Membre de Diaspo'Actif » (2026-12-18, demande explicite) : image affichée à la place du logo de
+   l'initiative pour TOUTE affiliation à Diaspo'Actif Officiel (profil, cartouches, badge près du nom). */
+const MACARON_MEMBRE_DIASPOACTIF = '/assets/profil-macaron-membre-diaspoactif.webp';
+
+/* Galerie d'un profil (2026-12-19) : photos ET vidéos, avec titre et légende. Seuls les champs connus sont gardés, longueurs bornées,
+   et une adresse ne peut jamais être javascript:/data:/vbscript: (elle est affichée dans une image ou un lecteur vidéo). */
+function nettoyerGalerie(g) {
+  if (!Array.isArray(g)) return [];
+  const urlOk = u => typeof u === 'string' && u.trim().length >= 3 && u.trim().length <= 2000 && !/[\s<>"']/.test(u.trim()) && !/^(javascript|data|vbscript|file):/i.test(u.trim());
+  const txt = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, n);
+  return g.slice(0, 60).map((x, i) => {
+    if (typeof x === 'string') x = { url: x };
+    if (!x || !urlOk(x.url)) return null;
+    const o = { id: txt(x.id, 40) || ('p' + Date.now() + '_' + i), url: x.url.trim(), titre: txt(x.titre, 120), caption: txt(x.caption, 500) };
+    if (x.type === 'video') { o.type = 'video'; if (urlOk(x.miniature)) o.miniature = x.miniature.trim(); }
+    return o;
+  }).filter(Boolean);
+}
 async function getInitiativeOfficielleId() {
   const envOverride = parseInt(process.env.DA_INITIATIVE_OFFICIELLE_ID, 10);
   if (!isNaN(envOverride)) return envOverride;
@@ -8528,6 +8546,12 @@ route("PUT", "/api/adhesion-membres/:id", async (req, res, params, body) => {
   if (!m) return sendJSON(res, 404, { error: "Membre introuvable." });
   if (Number(m.owner_user_id) !== Number(user.id)) return sendJSON(res, 403, { error: "Réservé au propriétaire." });
   if (!(await exigerPremium(user, res, "adhesions"))) return;
+  /* Membre par affiliation (2026-12-19) : depuis la fiche, régler la date de début, PROGRAMMER LA FIN de l'adhésion, ou la déclarer « sans échéance ».
+     Contrôlé en premier : une date refusée n'enregistre rien d'autre. Réservé aux fiches « par affiliation » (une fiche « par paiement » suit ses règles de paiement). */
+  if (body.date_adhesion !== undefined || body.date_expiration !== undefined || body.sans_echeance !== undefined) {
+    const rd = await AdhesionAffiliation.reglerDates(Number(m.id), { debut: body.date_adhesion, fin: body.date_expiration, sansEcheance: !!body.sans_echeance }, { acteur: user });
+    if (rd.erreur) return sendJSON(res, 400, { error: rd.erreur });
+  }
   const { nom, prenom, email, telephone, adresse, pays, ville, observations, statut, formule_id } = body;
   /* Dossier des adhérents (2026-11-05) : absent du corps = inchangé ; '' = effacé (date de naissance). */
   let naissanceMaj = m.date_naissance || null;
@@ -15652,6 +15676,20 @@ const Partenariats_normaliser = PartenariatsModule.normaliser;
 const Partenariats = PartenariatsModule.creer({ db, creerNotif, envoyerEmail: (m) => require("./mailer").sendEmail(m), journalInit });
 Partenariats.installerRoutes({ route, sendJSON, getCurrentUser, getInitiativeByIdOrSlug });
 
+/* Membres « par affiliation » : une affiliation ACCEPTÉE reconnaît automatiquement le compte comme membre de l'association, sans paiement sur la plateforme
+   (fiche du registre, catégorie « par affiliation », dates de début/fin facultatives) — server/adhesion-affiliation.js. */
+const AdhesionAffiliationModule = require("./adhesion-affiliation");
+const AdhesionAffiliation = AdhesionAffiliationModule.creer({ db, journaliser: journaliserAdhesion });
+
+/* Rattrapage des affiliations DÉJÀ acceptées (même règle que pour les nouvelles). Administrateur seulement. Sans « dry_run: false » dans le corps : comptage à blanc, RIEN n'est écrit. */
+route("POST", "/api/admin/adhesion-affiliation/rattrapage", async (req, res, params, body) => {
+  const admin = await exigerAdmin(req, res); if (!admin) return;
+  const dryRun = !(body && body.dry_run === false);
+  const initiativeId = body && body.initiative_id ? Number(body.initiative_id) : null;
+  const bilan = await AdhesionAffiliation.rattrapage({ dryRun, initiativeId });   // chaque fiche créée s'inscrit elle-même au journal de l'association (« Reconnu membre par affiliation »)
+  sendJSON(res, 200, bilan);
+});
+
 /* ---------- Membres d'une initiative ---------- */
 route("GET", "/api/initiatives/:id/membres", async (req, res, params) => {
   /* Liste réservée au responsable (et à l'administrateur) : elle porte les e-mails des membres et des invités, et n'avait AUCUN contrôle d'accès
@@ -15776,12 +15814,16 @@ route("POST", "/api/initiatives/:id/membres", async (req, res, params, body) => 
   /* Partenaire (2026-12-06) : la case « partenaire » et la durée sont contrôlées AVANT d'inscrire l'invitation, pour ne jamais laisser une invitation à moitié enregistrée. */
   const partenariat = Partenariats_normaliser(body);
   if (partenariat.erreur) return sendJSON(res, 400, { error: partenariat.erreur });
+  /* Membre par affiliation (2026-12-19) : début/fin de l'adhésion, FACULTATIFS (vides = acceptés quand même, sans échéance), contrôlés avant d'inscrire l'invitation. */
+  const datesAdhesion = AdhesionAffiliationModule.normaliserDates(body.adhesion_debut, body.adhesion_fin);
+  if (datesAdhesion.erreur) return sendJSON(res, 400, { error: datesAdhesion.erreur });
   try {
     await db.prepare("INSERT INTO initiative_membres (initiative_id, user_id, fonction, message, statut) VALUES (?, ?, ?, ?, 'en_attente')").run(params.id, userId, fonction || null, message || null);
   } catch(e) {
     if (e.message.includes("UNIQUE")) return sendJSON(res, 409, { error: "Ce membre a déjà été invité." });
     throw e;
   }
+  await AdhesionAffiliation.memoriserDates(Number(params.id), Number(userId), datesAdhesion.debut, datesAdhesion.fin);
   if (partenariat.partenaire) await Partenariats.appliquer(Number(params.id), Number(userId), partenariat);
   try {
     await db.prepare("INSERT INTO notifications (user_id, type, titre, contenu, data_json) VALUES (?, ?, ?, ?, ?)").run(
@@ -15821,9 +15863,20 @@ route("PUT", "/api/initiatives/:id/membres/:userId", async (req, res, params, bo
         : await evaluerProfilDuCompte(user);
       if (evAccepter && evAccepter.pct < Completude.SEUIL_PCT) return sendJSON(res, 403, erreurProfilIncomplet(evAccepter, MSG_PROFIL_INCOMPLET_VALIDER));
     }
+    /* Membre par affiliation (2026-12-19) : le responsable qui ACCEPTE une demande peut fixer début/fin d'adhésion (facultatifs) ; pour une invitation ils ont été choisis à l'envoi. */
+    if (statut === 'accepte' && estDemande && (body.adhesion_debut !== undefined || body.adhesion_fin !== undefined)) {
+      const dAdh = AdhesionAffiliationModule.normaliserDates(body.adhesion_debut, body.adhesion_fin);
+      if (dAdh.erreur) return sendJSON(res, 400, { error: dAdh.erreur });
+      await AdhesionAffiliation.memoriserDates(Number(params.id), Number(params.userId), dAdh.debut, dAdh.fin);
+    }
     await db.prepare("UPDATE initiative_membres SET statut = ?, updated_at = datetime('now') WHERE initiative_id = ? AND user_id = ?").run(statut, params.id, params.userId);
     await syncListeAffiliations(params.id);
     await Partenariats.synchroniser(Number(params.id), Number(params.userId));   // un partenaire n'apparaît sur le profil public qu'une fois l'affiliation acceptée
+    /* Membre par affiliation : acceptée → fiche créée (ou réactivée) dans le registre ; refusée après coup → fiche suspendue. Ne bloque jamais l'affiliation elle-même. */
+    try {
+      if (statut === 'accepte') await AdhesionAffiliation.membreDepuisAffiliation(Number(params.id), Number(params.userId), { acteur: user });
+      else await AdhesionAffiliation.retirerMembreAffiliation(Number(params.id), Number(params.userId), { acteur: user });
+    } catch (e) { console.error('[adhesion-affiliation]', e.message); }
     const u = await db.prepare("SELECT nom, prenom FROM users WHERE id = ?").get(parseInt(params.userId));
     if (estDemande) {
       const msgs = {
@@ -15881,6 +15934,8 @@ route("DELETE", "/api/initiatives/:id/membres/:userId", async (req, res, params)
   await db.prepare("DELETE FROM initiative_membres WHERE initiative_id = ? AND user_id = ?").run(params.id, params.userId);
   await syncListeAffiliations(params.id);
   await Partenariats.synchroniser(Number(params.id), Number(params.userId));   // fin de l'affiliation = le partenaire quitte le profil public
+  /* Membre par affiliation (2026-12-19) : la fiche « par affiliation » est suspendue (jamais supprimée : historique conservé) ; une fiche « par paiement » n'est pas touchée. */
+  try { await AdhesionAffiliation.retirerMembreAffiliation(Number(params.id), Number(params.userId), { acteur: user }); } catch (e) { console.error('[adhesion-affiliation]', e.message); }
   /* Notifier l'autre partie (celle qui n'a pas initié la suppression) */
   const estInitiePasResponsable = user.id === parseInt(params.userId);
   const destinataireId = estInitiePasResponsable ? init.owner_user_id : parseInt(params.userId);
@@ -15919,12 +15974,16 @@ route("POST", "/api/annuaire/inviter-affiliation/:userId", async (req, res, para
   const target = await db.prepare("SELECT id, nom, prenom FROM users WHERE id = ?").get(params.userId);
   if (!target) return sendJSON(res, 404, { error: "Utilisateur introuvable." });
   const { fonction, message } = body;
+  /* Membre par affiliation (2026-12-19) : début/fin d'adhésion facultatifs. */
+  const datesAdhAnnuaire = AdhesionAffiliationModule.normaliserDates(body.adhesion_debut, body.adhesion_fin);
+  if (datesAdhAnnuaire.erreur) return sendJSON(res, 400, { error: datesAdhAnnuaire.erreur });
   try {
     await db.prepare("INSERT INTO initiative_membres (initiative_id, user_id, fonction, message, statut) VALUES (?, ?, ?, ?, 'en_attente')").run(init.id, params.userId, fonction || null, message || null);
   } catch(e) {
     if (e.message.includes("UNIQUE")) return sendJSON(res, 409, { error: "Ce membre a déjà été invité ou est déjà affilié." });
     throw e;
   }
+  await AdhesionAffiliation.memoriserDates(Number(init.id), Number(params.userId), datesAdhAnnuaire.debut, datesAdhAnnuaire.fin);
   try {
     await db.prepare("INSERT INTO notifications (user_id, type, titre, contenu, data_json) VALUES (?, ?, ?, ?, ?)").run(
       params.userId, 'affiliation_initiative',
@@ -16674,6 +16733,17 @@ route("GET", "/api/fil/suggestions-comptes", async (req, res, params, body, quer
 });
 
 /* ---------- GET post unique ---------- */
+/* ---------- Brouillons ----------
+   (2026-12-19) DOIT être déclarée AVANT « GET /api/fil/:id » : le routeur prend la première route qui correspond, et « brouillons » était lu comme un numéro de
+   publication (réponse 404 « Publication introuvable. ») — la liste des brouillons n'a donc jamais pu s'afficher, ni sur le site ni sur le téléphone.
+   enrichPost est asynchrone : sans await, chaque brouillon partait en JSON sous la forme {}. */
+route("GET", "/api/fil/brouillons", async (req, res) => {
+  const user = await getCurrentUser(req);
+  if (!user) return sendJSON(res, 401, { error: "Connexion requise." });
+  const rows = await db.prepare("SELECT * FROM fil_posts WHERE auteur_id=? AND statut='brouillon' ORDER BY created_at DESC").all(user.id);
+  sendJSON(res, 200, { brouillons: await Promise.all(rows.map(p => enrichPost(p, user))) });
+});
+
 route("GET", "/api/fil/:id", async (req, res, params) => {
   const cu = await getCurrentUser(req);
   const p = await db.prepare("SELECT * FROM fil_posts WHERE id=?").get(params.id);
@@ -16874,14 +16944,6 @@ route("GET", "/api/fil/:id/stats", async (req, res, params) => {
     stats: { nb_vues, nb_reactions: totalReactions, reactions: reactionCounts, nb_commentaires, nb_reposts, nb_bookmarks, nb_contributions },
     contributions,
   });
-});
-
-/* ---------- Brouillons ---------- */
-route("GET", "/api/fil/brouillons", async (req, res) => {
-  const user = await getCurrentUser(req);
-  if (!user) return sendJSON(res, 401, { error: "Connexion requise." });
-  const rows = await db.prepare("SELECT * FROM fil_posts WHERE auteur_id=? AND statut='brouillon' ORDER BY created_at DESC").all(user.id);
-  sendJSON(res, 200, { brouillons: rows.map(p => enrichPost(p, user)) });
 });
 
 /* ---------- Republier ---------- */
@@ -17629,8 +17691,8 @@ route("GET", "/api/affiliation-statut-lot", async (req, res, params, body, query
       `).all(userId);
       const affiliations = affiliationsBrutes.map(a => ({
         initiative_id: a.initiative_id, nom: a.nom, slug: a.slug, fonction: a.fonction,
-        badge_image: a.vitrine_banniere_url || a.logo_url || null,
         est_officielle: officielleId != null && Number(a.initiative_id) === Number(officielleId),
+        badge_image: (officielleId != null && Number(a.initiative_id) === Number(officielleId)) ? MACARON_MEMBRE_DIASPOACTIF : (a.vitrine_banniere_url || a.logo_url || null),
       })).sort((a, b) => (b.est_officielle - a.est_officielle));
       let monStatut = null;
       if (monInit) {
@@ -20817,8 +20879,8 @@ route("GET", "/api/profil/:id", async (req, res, params) => {
   const affiliations = affiliationsBrutes
     .map(a => ({
       ...a,
-      badge_image: a.vitrine_banniere_url || a.logo_url || null,
       est_officielle: officielleId != null && Number(a.initiative_id) === Number(officielleId),
+      badge_image: (officielleId != null && Number(a.initiative_id) === Number(officielleId)) ? MACARON_MEMBRE_DIASPOACTIF : (a.vitrine_banniere_url || a.logo_url || null),
     }))
     .sort((a, b) => (b.est_officielle - a.est_officielle));
   const membreOfficielDiaspoActif = affiliations.some(a => a.est_officielle);
@@ -21027,7 +21089,7 @@ route("PUT", "/api/profil", async (req, res, params, body) => {
   if (body.nationalite2 !== undefined) { fields.push("nationalite2=?"); vals.push(body.nationalite2 || null); }
   if (competences !== undefined)     { fields.push("competences=?");      vals.push(JSON.stringify(Array.isArray(competences)?competences:[])); }
   if (experiences !== undefined)     { fields.push("experiences=?");      vals.push(JSON.stringify(Array.isArray(experiences)?experiences:[])); }
-  if (body.galerie !== undefined)    { fields.push("galerie_json=?");     vals.push(JSON.stringify(Array.isArray(body.galerie)?body.galerie:[])); }
+  if (body.galerie !== undefined)    { fields.push("galerie_json=?");     vals.push(JSON.stringify(nettoyerGalerie(body.galerie))); }
   // Profil public Collectivité
   if (body.logo_url !== undefined)               { fields.push("logo_url=?");                vals.push(body.logo_url); }
   if (body.site_local !== undefined)             { fields.push("site_local=?");               vals.push(body.site_local); }
@@ -21937,7 +21999,7 @@ route("GET", "/api/identity/status", async (req, res) => {
    Appelé AVANT readBody() global (nécessite le corps BRUT pour vérifier la signature). */
 /* Crédite le propriétaire d'une formation de sa vente (commission plateforme 4 %, comme Boutique / Billetterie) — commune aux paiements historiques et aux commandes du lot A. */
 async function crediterVenteFormation(f, montant, commandeId) {
-  if (!f || !f.owner_user_id || !(montant > 0)) return;
+  if (!f || !f.owner_user_id || !(montant > 0)) return null;
   /* Taux de l'administration pour ce formateur (4 % par défaut), écrit sur la commande : changer le taux plus tard ne réécrit pas cette vente. */
   const vente = await FormationFinances.enregistrerVente(db, f, montant, commandeId);
   const COMMISSION_RATE = vente.pct / 100;
@@ -21950,6 +22012,8 @@ async function crediterVenteFormation(f, montant, commandeId) {
   await db.prepare(`UPDATE users SET wallet_balance = COALESCE(wallet_balance,0) + ? WHERE id = ?`).run(organizer_amount, f.owner_user_id);
   await db.prepare(`UPDATE platform_wallet SET total_commissions = total_commissions + ?, total_transactions = total_transactions + 1, updated_at = datetime('now') WHERE id = 1`).run(platform_fee);
   creerNotif(f.owner_user_id, "commande_vendue", "Nouvelle inscription payante 🎓", `« ${f.titre} » vendue (+${organizer_amount}€).`, { formation_id: f.id });
+  /* Renvoie la répartition réelle : le registre universel (Observatoire, Centre Financier) y lit la commission (2026-12-20 : elle y restait à 0). */
+  return vente;
 }
 
 async function handleStripeWebhook(req, res) {
@@ -22344,7 +22408,16 @@ async function handleStripeWebhook(req, res) {
       const session = event.data.object;
       const conf = await FormationDroits.confirmerCommande(db, Number(session.metadata.diaspoactif_formation_commande_id), (session.amount_total || 0) / 100);
       if (conf) {
-        await crediterVenteFormation(conf.formation, conf.montant, conf.commande.id);
+        const venteCmdForm = await crediterVenteFormation(conf.formation, conf.montant, conf.commande.id);
+        /* Registre universel : les achats de formation (lot A) n'y étaient écrits qu'à la reprise d'historique, jamais en direct → absents de l'Observatoire et du Centre Financier. */
+        if (conf.montant > 0) {
+          const idtCmdForm = await Ledger.identiteAcheteur(db, conf.commande.user_id);
+          await Ledger.enregistrerTransaction(db, {
+            userId: conf.formation?.owner_user_id || null, module: 'formation_commande', sourceId: conf.commande.id, sourceLabel: conf.formation?.titre || null,
+            payeurUserId: conf.commande.user_id, payeurNom: idtCmdForm.nom ? `${idtCmdForm.prenom || ''} ${idtCmdForm.nom}`.trim() : null, payeurEmail: idtCmdForm.email,
+            montantBrut: conf.montant, commission: venteCmdForm ? venteCmdForm.commission : 0, montantNet: venteCmdForm ? venteCmdForm.net : conf.montant, statut: 'valide',
+          });
+        }
         creerNotif(conf.commande.user_id, "formation", "Paiement confirmé ✅", `Votre paiement pour « ${conf.formation?.titre || ''} » est confirmé : votre accès est ouvert.`, { formation_id: conf.commande.formation_id });
         try {
           const exists = await db.prepare("SELECT id FROM user_formations_suivi WHERE user_id=? AND formation_id=?").get(conf.commande.user_id, conf.commande.formation_id);
@@ -22365,7 +22438,7 @@ async function handleStripeWebhook(req, res) {
         const montant = (session.amount_total || 0) / 100;
         await db.prepare(`UPDATE formation_inscriptions SET paiement_statut='paye', montant_paye=? WHERE id=?`).run(montant, inscriptionId);
         await FormationDroits.activerDepuisInscription(db, inscriptionId, montant);
-        await crediterVenteFormation(f, montant);
+        const venteInscForm = await crediterVenteFormation(f, montant);
         creerNotif(insc.user_id, "formation", "Inscription confirmée ✅", `Votre paiement pour « ${f?.titre||''} » est confirmé. Accédez à la formation depuis « Mes inscriptions ».`, { formation_id: insc.formation_id });
         /* Alimente aussi le suivi de progression (« Mes inscriptions ») — pour le parcours gratuit
            c'est le frontend qui l'appelle juste après l'inscription instantanée ; ici, côté paiement
@@ -22380,7 +22453,7 @@ async function handleStripeWebhook(req, res) {
         const ledgerInscForm = await Ledger.enregistrerTransaction(db, {
           userId: f?.owner_user_id || null, module: 'formation_inscription', sourceId: inscriptionId, sourceLabel: f?.titre || null,
           payeurUserId: insc.user_id, payeurNom: idtInscForm.nom ? `${idtInscForm.prenom || ''} ${idtInscForm.nom}`.trim() : null, payeurEmail: idtInscForm.email,
-          montantBrut: montant, montantNet: montant, statut: 'valide',
+          montantBrut: montant, commission: venteInscForm ? venteInscForm.commission : 0, montantNet: venteInscForm ? venteInscForm.net : montant, statut: 'valide',
         });
         if (ledgerInscForm) await Ledger.envoyerRecuPaiement(db, ledgerInscForm.id);
       }
@@ -23580,7 +23653,116 @@ route("GET", "/api/initiatives/:id/connect/status", async (req, res, params) => 
     organisation_verifiee: !!init.organisation_verifiee,
     organisation_verifiee_le: init.organisation_verifiee_le || null,
     organisation_expire_le: init.organisation_expire_le || null,
+    rib: require("./stripe-compte-bancaire").etatRib(account),
   });
+});
+
+/* ── État du RIB et modification du compte bancaire (2026-12-17) ──────────────────────────────
+   Les comptes de réception sont des comptes Stripe « Express » : le RIB est saisi, vérifié et
+   modifié CHEZ STRIPE, jamais chez nous. Ces routes ne font que (1) dire où en est le RIB, (2) ouvrir
+   au propriétaire son espace Stripe sécurisé pour qu'il change lui-même son compte bancaire. */
+
+/* GET /api/initiatives/:id/connect/compte-bancaire — owner only : état + résumé lu en direct chez Stripe
+   (banque, 4 derniers chiffres). Rien n'est enregistré chez nous ; si Stripe ne répond pas, l'état seul est renvoyé. */
+route("GET", "/api/initiatives/:id/connect/compte-bancaire", async (req, res, params) => {
+  const user = await getCurrentUser(req);
+  if (!user) return sendJSON(res, 401, { error: "Connexion requise." });
+  const init = await db.prepare("SELECT id, owner_user_id FROM initiatives WHERE id=?").get(params.id);
+  if (!init) return sendJSON(res, 404, { error: "Initiative introuvable." });
+  if (Number(init.owner_user_id) !== Number(user.id)) return sendJSON(res, 403, { error: "Réservé au propriétaire de cette initiative." });
+
+  const CB = require("./stripe-compte-bancaire");
+  const account = await db.prepare("SELECT * FROM stripe_connect_accounts WHERE initiative_id=?").get(init.id);
+  const reponse = { rib: CB.etatRib(account), compte: null, blocage: null, modifiable: !!(account && Number(account.details_submitted) === 1) };
+  if (account) {
+    try {
+      const { stripe } = require("./stripe-client");
+      if (stripe) {
+        const resume = CB.resumeCompteBancaire(await stripe.accounts.retrieve(account.stripe_account_id));
+        reponse.compte = resume;
+        reponse.blocage = resume ? CB.libelleBlocage(resume.raison_blocage) : null;
+      }
+    } catch (e) { logError(e, "connect-compte-bancaire-lecture", req); }
+  }
+  sendJSON(res, 200, reponse);
+});
+
+/* POST /api/initiatives/:id/connect/modifier-compte-bancaire — owner only. Ouvre l'espace Stripe où le
+   propriétaire change lui-même son compte bancaire. Garde-fous : mot de passe redemandé, 3 essais par
+   15 minutes, trace dans connect_rib_journal, e-mail d'alerte au titulaire. */
+route("POST", "/api/initiatives/:id/connect/modifier-compte-bancaire", async (req, res, params, body) => {
+  const user = await getCurrentUser(req);
+  if (!user) return sendJSON(res, 401, { error: "Connexion requise." });
+  const init = await db.prepare("SELECT id, nom, owner_user_id FROM initiatives WHERE id=?").get(params.id);
+  if (!init) return sendJSON(res, 404, { error: "Initiative introuvable." });
+  if (Number(init.owner_user_id) !== Number(user.id)) return sendJSON(res, 403, { error: "Réservé au propriétaire de cette initiative." });
+
+  const lim = SEC.rateLimit(`rib-modif:${user.id}`, 3, 15 * 60 * 1000);
+  if (!lim.allowed) return sendJSON(res, 429, { error: `Trop de tentatives. Réessayez dans ${lim.retryAfter}s.` });
+
+  const row = await db.prepare("SELECT email, prenom, nom, password_hash, password_salt FROM users WHERE id=?").get(user.id);
+  if (!row) return sendJSON(res, 404, { error: "Compte introuvable." });
+  if (!body || !body.mot_de_passe || !verifyPassword(String(body.mot_de_passe), row.password_salt, row.password_hash)) {
+    SEC.logSecurity("rib_modif_mdp_incorrect", { uid: Number(user.id), initiative_id: Number(init.id) });
+    return sendJSON(res, 403, { error: "Mot de passe incorrect." });
+  }
+
+  const account = await db.prepare("SELECT * FROM stripe_connect_accounts WHERE initiative_id=?").get(init.id);
+  if (!account) return sendJSON(res, 409, { error: "Aucun compte de réception n'est encore ouvert : activez d'abord les paiements." });
+  if (Number(account.details_submitted) !== 1) {
+    return sendJSON(res, 409, { error: "Le formulaire Stripe n'est pas terminé : complétez-le d'abord (bouton « Gérer / Compléter »), vous pourrez ensuite modifier votre compte bancaire." });
+  }
+
+  const { stripe } = require("./stripe-client");
+  if (!stripe) return sendJSON(res, 503, { error: "Paiements momentanément indisponibles." });
+  try {
+    const lien = await stripe.accounts.createLoginLink(account.stripe_account_id);
+    await db.prepare("INSERT INTO connect_rib_journal (initiative_id, user_id, action, ip) VALUES (?,?,?,?)")
+      .run(init.id, user.id, "ouverture_espace_stripe", SEC.clientIp(req));
+    SEC.logSecurity("rib_modif_ouverte", { uid: Number(user.id), initiative_id: Number(init.id) });
+    try {
+      const { emailChangementCompteBancaire } = require("./mailer");
+      if (row.email) await emailChangementCompteBancaire({ email: row.email, prenom: row.prenom || row.nom, initiative: init.nom, quand: new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris" }) });
+    } catch (e) { logError(e, "connect-rib-email", req); }
+    sendJSON(res, 200, { url: lien.url });
+  } catch (e) {
+    sendJSON(res, 500, SEC.safeError(e, "connect-modifier-compte-bancaire"));
+  }
+});
+
+/* GET /api/admin/comptes-reception — administrateur : où en est chaque initiative, moyen de paiement par moyen.
+   ?moyen=stripe|paypal|mobile (défaut stripe), ?etat=non_cree|inacheve|verification|valide, ?q=nom, ?page=.
+   Aucune coordonnée bancaire ni numéro de compte n'est renvoyé : seulement des états (server/moyens-paiement-admin.js). */
+route("GET", "/api/admin/comptes-reception", async (req, res, params, body, query) => {
+  const user = await getCurrentUser(req);
+  if (!user || user.role !== "administrateur") return sendJSON(res, 403, { error: "Réservé." });
+  try {
+    const MP = require("./moyens-paiement-admin");
+    sendJSON(res, 200, await MP.listeComptes(db, query?.moyen, { etat: query?.etat, q: query?.q, page: query?.page }));
+  } catch (e) {
+    sendJSON(res, 500, SEC.safeError(e, "admin-comptes-reception"));
+  }
+});
+
+/* POST /api/admin/comptes-reception/relancer — administrateur : rappelle à une initiative (initiative_id) ou à toutes celles
+   qui ont commencé sans terminer (tous:true) de finir la connexion du moyen de paiement (moyen). E-mail + notification dans
+   l'application + trace au journal ; jamais deux relances en moins de 24 h pour la même initiative et le même moyen ;
+   refusé tant que le moyen n'est pas réellement ouvert sur la plateforme. */
+route("POST", "/api/admin/comptes-reception/relancer", async (req, res, params, body) => {
+  const user = await getCurrentUser(req);
+  if (!user || user.role !== "administrateur") return sendJSON(res, 403, { error: "Réservé." });
+  try {
+    const MP = require("./moyens-paiement-admin");
+    const { emailRelanceCompteBancaire } = require("./mailer");
+    const r = await MP.relancer(db, {
+      moyen: body && body.moyen, tous: !!(body && body.tous === true), initiativeId: body && body.initiative_id,
+      adminId: user.id, lien: `${getOrigin(req)}/centre-financier.html`, ip: SEC.clientIp(req),
+      envoyerMail: emailRelanceCompteBancaire, journaliser: (e, quoi) => logError(e, "connect-" + quoi, req),
+    });
+    sendJSON(res, r.status, r.body);
+  } catch (e) {
+    sendJSON(res, 500, SEC.safeError(e, "connect-relancer"));
+  }
 });
 
 /* ═══════════════════════════════════════════════════════════════
@@ -30712,10 +30894,13 @@ route("GET", "/api/admin/finances", async (req, res, params, body, query) => {
   // ── 2. Analyse financière ────────────────────────────────────────────────────────────────
   // Évolution 12 mois (revenus + dépenses), toujours sur les 12 derniers mois glissants —
   // indépendant des filtres période ci-dessus, qui portent sur les autres blocs.
+  // Alias `ym` et non `mois` : la table wallet_ledger de PRODUCTION possède une colonne résiduelle `mois`
+  // (entier) ; PostgreSQL résout alors GROUP BY mois vers la colonne et non vers l'alias → erreur 500
+  // « created_at must appear in the GROUP BY ». SQLite local n'a pas cette colonne, d'où le test local vert.
   const evoRevenus = await db.prepare(`
-    SELECT strftime('%Y-%m',created_at) mois, COALESCE(SUM(montant_brut),0) revenus
+    SELECT strftime('%Y-%m',created_at) ym, COALESCE(SUM(montant_brut),0) revenus
     FROM wallet_ledger WHERE statut='valide' AND created_at >= datetime('now','-12 months')
-    GROUP BY mois ORDER BY mois ASC
+    GROUP BY ym ORDER BY ym ASC
   `).all();
   const evoRefunds = await db.prepare(`
     SELECT substr(COALESCE(confirme_at,created_at),1,7) mois, COALESCE(SUM(montant),0) total
@@ -30731,7 +30916,7 @@ route("GET", "/api/admin/finances", async (req, res, params, body, query) => {
   evoRefunds.forEach(r => { depensesParMois[r.mois] = (depensesParMois[r.mois] || 0) + r.total; });
   evoCommissions.forEach(r => { depensesParMois[r.mois] = (depensesParMois[r.mois] || 0) + r.total; });
   const evolution12mois = evoRevenus.map(r => ({
-    mois: r.mois, revenus: C(r.revenus), depenses: C(depensesParMois[r.mois] || 0),
+    mois: r.ym, revenus: C(r.revenus), depenses: C(depensesParMois[r.ym] || 0),
   }));
 
   const parModule = await db.prepare(`
@@ -31197,27 +31382,127 @@ route("GET", "/api/admin/abonnes", async (req, res) => {
    désormais TOUS les circuits (y compris boutique et billetterie, absents de l'ancien UNION), montre
    aussi les échecs (l'ancien UNION codait 'reussi' en dur sur la branche "transactions"), et expose
    l'e-mail de l'acheteur + un filtre mois/année + une vraie pagination. */
+/* Onglet « Ventes & Transactions » enrichi (2026-12-20, demande explicite de l'utilisateur) : cartes de synthèse,
+   filtres (année, mois, module, statut, devise, recherche), colonnes vendeur / commission / net / devise / moyen
+   de paiement, lien vers le reçu, récapitulatifs par module et par mois, export CSV. Tout est lu dans
+   wallet_ledger (registre universel, jamais purgé). Les totaux portent sur TOUTES les lignes du filtre, pas
+   seulement sur la page affichée, et sont séparés par devise (on n'additionne jamais des € et des FCFA).
+   ATTENTION PostgreSQL de production : wallet_ledger y garde d'anciennes colonnes (type, mois, defini_par,
+   updated_at) — ne JAMAIS nommer un alias « type » ou « mois » dans un GROUP BY / ORDER BY (voir finances). */
+const TX_STATUTS = ['en_attente', 'valide', 'rembourse', 'annule', 'echoue'];
+const TX_STATUTS_FR = { valide: 'Payé', echoue: 'Échoué', rembourse: 'Remboursé', annule: 'Annulé', en_attente: 'En attente' };
+function txFiltreLedger(query, { sansMois = false } = {}) {
+  let cond = '';
+  const p = [];
+  const annee = query?.annee ? String(parseInt(query.annee, 10)) : null;
+  const mois = query?.mois ? String(parseInt(query.mois, 10)).padStart(2, '0') : null;
+  if (annee && annee !== 'NaN') { cond += " AND strftime('%Y',wl.created_at)=?"; p.push(annee); }
+  if (mois && mois !== 'NaN' && !sansMois) { cond += " AND strftime('%m',wl.created_at)=?"; p.push(mois); }
+  const module = String(query?.module || '').trim().slice(0, 40);
+  if (module) { cond += ' AND wl.module=?'; p.push(module); }
+  const statut = String(query?.statut || '').trim();
+  if (TX_STATUTS.includes(statut)) { cond += ' AND wl.statut=?'; p.push(statut); }
+  const devise = String(query?.devise || '').trim().toUpperCase().slice(0, 6);
+  if (devise) { cond += ' AND UPPER(wl.devise)=?'; p.push(devise); }
+  const q = String(query?.q || '').trim().toLowerCase().slice(0, 80);
+  if (q) {
+    const like = '%' + q + '%';
+    cond += " AND (LOWER(COALESCE(wl.numero_recu,'')) LIKE ? OR LOWER(COALESCE(wl.payeur_nom,'')) LIKE ? OR LOWER(COALESCE(wl.payeur_email,'')) LIKE ? OR LOWER(COALESCE(wl.source_label,'')) LIKE ? OR LOWER(COALESCE(u.nom,'')) LIKE ? OR LOWER(COALESCE(pu.nom,'')) LIKE ?)";
+    p.push(like, like, like, like, like, like);
+  }
+  return { cond, p };
+}
+const TX_FROM = 'FROM wallet_ledger wl LEFT JOIN users u ON u.id = wl.user_id LEFT JOIN users pu ON pu.id = wl.payeur_user_id';
+const txNum = v => Number(v) || 0;
+
 route("GET", "/api/admin/transactions", async (req, res, params, body, query) => {
   const user = await getCurrentUser(req);
   if (!user || user.role !== "administrateur") return sendJSON(res, 403, { error: "Réservé." });
   const page = Math.max(1, parseInt(query?.page) || 1);
   const limite = 50;
   const offset = (page - 1) * limite;
-  const annee = query?.annee ? String(parseInt(query.annee)) : null;
-  const mois = query?.mois ? String(parseInt(query.mois)).padStart(2, '0') : null;
-  let cond = '';
-  const condParams = [];
-  if (annee) { cond += ` AND strftime('%Y',wl.created_at)=?`; condParams.push(annee); }
-  if (mois) { cond += ` AND strftime('%m',wl.created_at)=?`; condParams.push(mois); }
-  const total = (await db.prepare(`SELECT COUNT(*) AS n FROM wallet_ledger wl WHERE 1=1${cond}`).get(...condParams))?.n || 0;
-  const txs = await db.prepare(`
-    SELECT wl.numero_recu AS reference, COALESCE(wl.payeur_nom, u.nom) AS user_nom, wl.payeur_email AS user_email,
-           wl.module AS type, wl.montant_brut AS montant, wl.statut AS statut, wl.created_at AS date_transaction
-    FROM wallet_ledger wl LEFT JOIN users u ON u.id = wl.user_id
-    WHERE 1=1${cond}
-    ORDER BY wl.created_at DESC LIMIT ? OFFSET ?
-  `).all(...condParams, limite, offset);
-  sendJSON(res, 200, { transactions: txs, total, page, limite });
+  const { cond, p } = txFiltreLedger(query);
+  const total = txNum((await db.prepare("SELECT COUNT(*) AS n " + TX_FROM + " WHERE 1=1" + cond).get(...p))?.n);
+  const rows = await db.prepare(
+    "SELECT wl.id, wl.numero_recu AS reference, wl.module AS module_code, wl.source_label, " +
+    "COALESCE(wl.payeur_nom, pu.nom) AS acheteur_nom, wl.payeur_email AS acheteur_email, u.nom AS vendeur_nom, " +
+    "wl.montant_brut AS montant, wl.commission AS commission, wl.montant_net AS montant_net, wl.devise AS devise_code, " +
+    "wl.moyen_paiement AS moyen, wl.statut AS statut, wl.created_at AS date_transaction " +
+    TX_FROM + " WHERE 1=1" + cond + " ORDER BY wl.created_at DESC, wl.id DESC LIMIT ? OFFSET ?"
+  ).all(...p, limite, offset);
+  const transactions = rows.map(r => ({
+    id: r.id, reference: r.reference, module: r.module_code, source_label: r.source_label,
+    acheteur_nom: r.acheteur_nom, acheteur_email: r.acheteur_email,
+    vendeur_nom: r.vendeur_nom || "Diaspo'Actif",
+    montant: txNum(r.montant), commission: txNum(r.commission), montant_net: txNum(r.montant_net),
+    devise: r.devise_code || 'EUR', moyen_paiement: r.moyen, statut: r.statut, date_transaction: r.date_transaction,
+    lien_recu: r.statut === 'valide' ? '/api/ledger/' + r.id + '/recu' : null,
+    /* Compatibilité avec l'ancien affichage (colonnes de la version d'avant) */
+    user_nom: r.acheteur_nom, user_email: r.acheteur_email, type: r.module_code,
+  }));
+
+  /* Totaux séparés par devise, sur toutes les lignes du filtre */
+  const tot = await db.prepare(
+    "SELECT wl.devise AS dev, COUNT(*) AS nb, " +
+    "SUM(CASE WHEN wl.statut='valide' THEN 1 ELSE 0 END) AS nb_valides, " +
+    "SUM(CASE WHEN wl.statut='echoue' THEN 1 ELSE 0 END) AS nb_echecs, " +
+    "SUM(CASE WHEN wl.statut IN ('rembourse','annule') THEN 1 ELSE 0 END) AS nb_rembourses, " +
+    "SUM(CASE WHEN wl.statut='en_attente' THEN 1 ELSE 0 END) AS nb_attente, " +
+    "COALESCE(SUM(CASE WHEN wl.statut='valide' THEN wl.montant_brut ELSE 0 END),0) AS brut, " +
+    "COALESCE(SUM(CASE WHEN wl.statut='valide' THEN wl.commission ELSE 0 END),0) AS commission, " +
+    "COALESCE(SUM(CASE WHEN wl.statut='valide' THEN wl.montant_net ELSE 0 END),0) AS net, " +
+    "COALESCE(SUM(CASE WHEN wl.statut='rembourse' THEN wl.montant_brut ELSE 0 END),0) AS rembourse_montant " +
+    TX_FROM + " WHERE 1=1" + cond + " GROUP BY wl.devise ORDER BY wl.devise"
+  ).all(...p);
+  const par_devise = tot.map(r => ({
+    devise: r.dev || 'EUR', nb: txNum(r.nb), nb_valides: txNum(r.nb_valides), nb_echecs: txNum(r.nb_echecs),
+    nb_rembourses: txNum(r.nb_rembourses), nb_attente: txNum(r.nb_attente),
+    brut: txNum(r.brut), commission: txNum(r.commission), net: txNum(r.net), rembourse_montant: txNum(r.rembourse_montant),
+  }));
+
+  /* Récapitulatif par module (paiements confirmés), puis par mois (le filtre « mois » est ignoré pour garder le contexte) */
+  const parModuleRows = await db.prepare(
+    "SELECT wl.module AS mod_code, wl.devise AS dev, COUNT(*) AS nb, COALESCE(SUM(wl.montant_brut),0) AS brut, " +
+    "COALESCE(SUM(wl.commission),0) AS commission, COALESCE(SUM(wl.montant_net),0) AS net " +
+    TX_FROM + " WHERE wl.statut='valide'" + cond + " GROUP BY wl.module, wl.devise ORDER BY brut DESC"
+  ).all(...p);
+  const par_module = parModuleRows.map(r => ({ module: r.mod_code, devise: r.dev || 'EUR', nb: txNum(r.nb), brut: txNum(r.brut), commission: txNum(r.commission), net: txNum(r.net) }));
+  const fm = txFiltreLedger(query, { sansMois: true });
+  const parMoisRows = await db.prepare(
+    "SELECT strftime('%Y-%m',wl.created_at) AS ym, wl.devise AS dev, COUNT(*) AS nb, COALESCE(SUM(wl.montant_brut),0) AS brut, " +
+    "COALESCE(SUM(wl.commission),0) AS commission, COALESCE(SUM(wl.montant_net),0) AS net " +
+    TX_FROM + " WHERE wl.statut='valide'" + fm.cond + " GROUP BY ym, wl.devise ORDER BY ym DESC LIMIT 24"
+  ).all(...fm.p);
+  const par_mois = parMoisRows.map(r => ({ ym: r.ym, devise: r.dev || 'EUR', nb: txNum(r.nb), brut: txNum(r.brut), commission: txNum(r.commission), net: txNum(r.net) }));
+
+  /* Listes pour les menus de filtre (sur tout le registre, pas sur le filtre courant) */
+  const modules = (await db.prepare("SELECT DISTINCT wl.module AS m FROM wallet_ledger wl ORDER BY wl.module").all()).map(r => r.m).filter(Boolean);
+  const devises = (await db.prepare("SELECT DISTINCT wl.devise AS d FROM wallet_ledger wl ORDER BY wl.devise").all()).map(r => r.d).filter(Boolean);
+
+  sendJSON(res, 200, { transactions, total, page, limite, par_devise, par_module, par_mois, modules, devises });
+});
+
+/* Export CSV des transactions (mêmes filtres que la liste, toutes les lignes jusqu'à 20 000).
+   Séparateur « ; » et virgule décimale : s'ouvre directement dans Excel en français. Les cellules qui
+   commencent par = + - @ sont neutralisées (injection de formule via un nom ou un libellé saisi par un utilisateur). */
+route("GET", "/api/admin/transactions/export", async (req, res, params, body, query) => {
+  const user = await getCurrentUser(req);
+  if (!user || user.role !== "administrateur") return sendJSON(res, 403, { error: "Réservé." });
+  const { cond, p } = txFiltreLedger(query);
+  const rows = await db.prepare(
+    "SELECT wl.created_at AS d, wl.numero_recu AS ref, wl.module AS mod_code, wl.source_label AS lib, " +
+    "COALESCE(wl.payeur_nom, pu.nom) AS acheteur, wl.payeur_email AS email, u.nom AS vendeur, " +
+    "wl.montant_brut AS brut, wl.commission AS commission, wl.montant_net AS net, wl.devise AS dev, wl.moyen_paiement AS moyen, wl.statut AS st " +
+    TX_FROM + " WHERE 1=1" + cond + " ORDER BY wl.created_at DESC, wl.id DESC LIMIT 20000"
+  ).all(...p);
+  const neutre = v => { const s = String(v == null ? '' : v).replace(/[\r\n]+/g, ' '); return /^[=+\-@\t]/.test(s) ? "'" + s : s; };
+  const cell = v => '"' + neutre(v).replace(/"/g, '""') + '"';
+  const dec = n => String(txNum(n).toFixed(2)).replace('.', ',');
+  const entetes = ['Date', 'Référence', 'Module', 'Détail', 'Acheteur', 'E-mail acheteur', 'Vendeur', 'Montant', 'Commission', 'Net vendeur', 'Devise', 'Moyen de paiement', 'Statut'];
+  const lignes = rows.map(r => [r.d, r.ref || '', r.mod_code, r.lib || '', r.acheteur || '', r.email || '', r.vendeur || "Diaspo'Actif", dec(r.brut), dec(r.commission), dec(r.net), r.dev || 'EUR', r.moyen || '', TX_STATUTS_FR[r.st] || r.st].map(cell).join(';'));
+  const csv = entetes.map(cell).join(';') + '\r\n' + lignes.join('\r\n');
+  res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="ventes-transactions.csv"' });
+  res.end('\uFEFF' + csv);
 });
 
 /* ===== RÉTENTION ===== */
@@ -36270,6 +36555,7 @@ async function handleRequest(req, res) {
     }
     try {
       const { sendEmail } = require('./mailer');
+      /* Les membres « par affiliation » (2026-12-19) sont exclus de la requête ci-dessous : aucune relance « renouvelez votre cotisation » pour quelqu'un qui n'a rien payé ici. */
       const membres = await db.prepare(`
         SELECT m.*, f.nom AS formule_nom, i.nom AS init_nom, u.email AS user_email,
           f.mode_validite AS formule_mode,
@@ -36279,6 +36565,7 @@ async function handleRequest(req, res) {
         JOIN initiatives i ON i.id = m.initiative_id
         LEFT JOIN users u ON u.id = m.linked_user_id
         WHERE m.date_expiration IS NOT NULL AND m.statut NOT IN ('suspendu','radie')
+          AND COALESCE(m.origine,'paiement') <> 'affiliation'
       `).all();
       /* Liens de paiement supplémentaires de chaque association — lecture à part pour qu'une colonne absente ne bloque jamais les relances. */
       const liensParInit = {};
@@ -39511,7 +39798,7 @@ ${jsonLd}
       const liste = await db.prepare(`SELECT * FROM listes_diffusion WHERE id=? AND proprietaire_id=?`).get(lid, me.id);
       if (!liste) return sendJSON(res, 404, { error: 'Liste introuvable.' });
       /* 2026-12-10 : export complet — une colonne par information disponible (prénom, nom, e-mail, téléphone, adresse, réponses du formulaire...). */
-      const csv = DOSSIERS_LIB.csvTexte((await DOSSIERS.contactsDeListe(lid)).plats);
+      const csv = DOSSIERS_LIB.csvTexte((await DOSSIERS.contactsDeListe(lid)).plats, ';'); /* « ; » : séparateur d'Excel en français */
       res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="liste-${lid}.csv"` });
       res.end('﻿'+csv);
       return;
@@ -41145,7 +41432,7 @@ ${jsonLd}
       let connect = null, paypalConnect = null, paysRecommandation = null;
       if (initiative) {
         const acc = await db.prepare(`SELECT statut, charges_enabled, payouts_enabled, details_submitted FROM stripe_connect_accounts WHERE initiative_id=?`).get(initiative.id);
-        connect = { initiative_id: initiative.id, initiative_nom: initiative.nom, connecte: !!acc, statut: acc?.statut || 'non_demarre', payouts_enabled: !!acc?.payouts_enabled };
+        connect = { initiative_id: initiative.id, initiative_nom: initiative.nom, connecte: !!acc, statut: acc?.statut || 'non_demarre', payouts_enabled: !!acc?.payouts_enabled, details_submitted: !!acc?.details_submitted, rib: require('./stripe-compte-bancaire').etatRib(acc) };
 
         const accPaypal = await db.prepare(`SELECT statut, merchant_id_paypal, payments_receivable FROM paypal_connect_accounts WHERE initiative_id=?`).get(initiative.id);
         const PaypalPartner = require("./paypal-partner");
@@ -49177,59 +49464,43 @@ route("GET", "/api/admin/observatoire-eco", async (req, res) => {
   const user = await getCurrentUser(req);
   if (!user || user.role !== "administrateur") return sendJSON(res, 403, { error: "Réservé." });
   const url = new URL("http://x" + req.url);
-  const periode = url.searchParams.get("periode") || "all";
-  const diaspora = url.searchParams.get("diaspora") || "";
-  const pays = url.searchParams.get("pays") || "";
+  /* DONNÉES RÉELLES uniquement, lues dans le registre universel wallet_ledger (tous les circuits de
+     paiement) — voir server/centre-financier-admin.js. Avant le 2026-12-20 la route ne lisait que les
+     tables `transactions` et `commandes_vitrine` : elle affichait « aucune transaction » alors que
+     les paiements existaient bien dans le registre. */
+  try {
+    sendJSON(res, 200, await require("./centre-financier-admin").observatoireEco(db, url.searchParams.get("periode") || "all"));
+  } catch (e) {
+    console.error("[observatoire-eco]", e.message);
+    sendJSON(res, 500, { error: "Lecture de l'observatoire impossible." });
+  }
+});
 
-  /* ── DONNÉES RÉELLES uniquement ──
-     Sources : `transactions` (abonnements/paiements réussis) et `commandes_vitrine`
-     (commandes boutique traitées, valorisées via produits_vitrine.prix).
-     Aucune simulation : tant qu'il n'y a pas de vraies transactions, tout est à 0
-     et les ventilations sont vides. */
-  const stReussi = "('reussi','reussie','paye','payee','succeeded','completed')";
+/* Rattrapage des commissions de formations restées à 0 au registre (aperçu par défaut ; {appliquer:true} pour écrire). Ne touche ni les soldes ni les retraits. */
+route("POST", "/api/admin/centre-financier/rattraper", async (req, res, params, body) => {
+  const user = await getCurrentUser(req);
+  if (!user || user.role !== "administrateur") return sendJSON(res, 403, { error: "Réservé." });
+  try {
+    sendJSON(res, 200, await require("./centre-financier-admin").rattraperCommissionsFormations(db, { appliquer: !!(body && body.appliquer) }));
+  } catch (e) {
+    console.error("[centre-financier-rattrapage]", e.message);
+    sendJSON(res, 500, { error: "Rattrapage impossible." });
+  }
+});
 
-  // Ventes / paiements réels (table transactions)
-  const trx = (await db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(montant),0) AS v FROM transactions WHERE statut IN ${stReussi}`).get()) || { n: 0, v: 0 };
-  // Achats boutique réels (commandes traitées) valorisés au prix produit
-  const cmd = (await db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(pv.prix * cv.quantite),0) AS v
-      FROM commandes_vitrine cv JOIN produits_vitrine pv ON pv.id=cv.produit_id
-      WHERE cv.statut='traitee'`).get()) || { n: 0, v: 0 };
-
-  const nbVentes  = Number(trx.n) || 0;
-  const nbAchats  = Number(cmd.n) || 0;
-  const totalTx   = nbVentes + nbAchats;
-  const totalVal  = parseFloat(((Number(trx.v) || 0) + (Number(cmd.v) || 0)).toFixed(2));
-  const valMoy    = totalTx > 0 ? parseFloat((totalVal / totalTx).toFixed(2)) : 0;
-
-  // Évolution : comptage réel par fenêtre temporelle (transactions + commandes)
-  const cntPeriode = async (since) => {
-    const t = (await db.prepare(`SELECT COUNT(*) AS n FROM transactions WHERE statut IN ${stReussi} AND date_transaction >= ${since}`).get())?.n || 0;
-    const c = (await db.prepare(`SELECT COUNT(*) AS n FROM commandes_vitrine WHERE statut='traitee' AND created_at >= ${since}`).get())?.n || 0;
-    return Number(t) + Number(c);
-  };
-  const txJour = await cntPeriode("date('now')");
-  const txMois = await cntPeriode("datetime('now','-30 days')");
-  const txAn   = await cntPeriode("datetime('now','-365 days')");
-
-  // Ventilations (diasporas, catégories, secteurs, flux, top pays, IA) :
-  // aucune donnée réelle exploitable pour l'instant → listes vides (états « aucune donnée »).
-  const diasporas = [];
-  const categories = [];
-  const secteurs = [];
-  const flux_pays = [];
-  const top_pays = [];
-  const indices = { igcv: 0, idc: 0, ied: 0, icd: 0, ipe: 0 };
-
-  sendJSON(res, 200, {
-    global: { totalVal, totalTx, nbAchats, nbVentes, valMoy, txJour, txMois, txAn, periode },
-    diasporas,
-    categories,
-    secteurs,
-    flux_pays,
-    indices,
-    top_pays,
-    ai_insights: { croissance: [], recherches: [], marches: [], tendances: [], opportunites: [] }
-  });
+/* ── Centre Financier de l'administrateur : commissions de la plateforme par module et par mois. ── */
+route("GET", "/api/admin/centre-financier", async (req, res) => {
+  const user = await getCurrentUser(req);
+  if (!user || user.role !== "administrateur") return sendJSON(res, 403, { error: "Réservé." });
+  const url = new URL("http://x" + req.url);
+  try {
+    sendJSON(res, 200, await require("./centre-financier-admin").centreFinancier(db, {
+      annee: url.searchParams.get("annee"), mois: url.searchParams.get("mois"),
+    }));
+  } catch (e) {
+    console.error("[centre-financier-admin]", e.message);
+    sendJSON(res, 500, { error: "Lecture du Centre Financier impossible." });
+  }
 });
 
 /* ═══════════════════════════════════════════════════════════════════

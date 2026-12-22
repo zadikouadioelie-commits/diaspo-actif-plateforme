@@ -176,7 +176,7 @@
   <link rel="stylesheet" href="/assets/theme-nuit-doree.css?v=8">
   <link rel="stylesheet" href="/assets/pages-initiative-nuit-doree.css?v=1">
   <link rel="stylesheet" href="/assets/reseau-nuit-doree.css?v=1">
-  <link rel="stylesheet" href="/assets/reseau-pro.css?v=8">
+  <link rel="stylesheet" href="/assets/reseau-pro.css?v=10">
   <script src="/assets/dashboard-nuit-doree.js?v=4" defer></script>
 </head>
 <body class="nd rp">
@@ -235,6 +235,9 @@
 <symbol id="ic-rows" viewBox="0 0 24 24"><rect width="18" height="7" x="3" y="3" rx="1"/><rect width="18" height="7" x="3" y="14" rx="1"/></symbol>
 <symbol id="ic-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
 <symbol id="ic-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+<symbol id="ic-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></symbol>
+<symbol id="ic-print" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></symbol>
+<symbol id="ic-mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 7L2 7"/></symbol>
 <symbol id="ic-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
 <symbol id="ic-verif" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#3B82F6" stroke="none"/><path d="m7.8 12.4 2.9 2.9 5.5-5.9" fill="none" stroke="#fff" stroke-width="2.2"/></symbol>
 <symbol id="ic-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
@@ -607,13 +610,18 @@
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
       <input id="mcl-recherche" placeholder="Rechercher (nom, e-mail, ville, réponse…)" oninput="mclRendre()" style="flex:1;min-width:200px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:.84rem;">
+      <div class="mcl-vues" role="group" aria-label="Présentation de la liste">
+        <button type="button" id="mcl-v-cartes" onclick="mclChoisirVue('cartes')"><svg class="ic" aria-hidden="true"><use href="#ic-grid"/></svg>Cartouches</button>
+        <button type="button" id="mcl-v-tableau" onclick="mclChoisirVue('tableau')"><svg class="ic" aria-hidden="true"><use href="#ic-rows"/></svg>Tableau</button>
+      </div>
       <button class="ld-btn" style="background:#1B3A6B;color:#fff;border-color:#1B3A6B;" onclick="ouvrirEcrireListe(mclListeId)">Écrire à la liste</button>
-      <button class="ld-btn" onclick="exporterListe(mclListeId)">CSV complet</button>
+      <button class="ld-btn mcl-btn-pdf" onclick="mclImprimer()" title="Ouvre un document propre à imprimer ou à enregistrer en PDF"><svg class="ic" aria-hidden="true"><use href="#ic-print"/></svg>Imprimer / PDF</button>
+      <button class="ld-btn" onclick="exporterListe(mclListeId)" title="Fichier à ouvrir dans Excel">Tableur (CSV)</button>
       <button class="ld-btn" id="mcl-btn-gerer" style="display:none;" onclick="mclGerer()">Gérer / statistiques</button>
     </div>
     <div style="font-size:.78rem;color:var(--muted);margin-bottom:6px;" id="mcl-compte"></div>
     <div style="overflow:auto;max-height:58vh;border:1px solid var(--border);border-radius:10px;" id="mcl-tableau"></div>
-    <p style="font-size:.74rem;color:var(--muted);margin:8px 0 0;">Cliquez sur une ligne pour ouvrir la fiche complète de la personne. Cliquez sur un en-tête pour trier.</p>
+    <div class="mcl-astuce" id="mcl-astuce"><svg class="ic" aria-hidden="true"><use href="#ic-user"/></svg><span id="mcl-astuce-txt"></span></div>
   </div>
 </div>
 
@@ -1921,6 +1929,8 @@ let dossiersCache=[];
 let dossierOuvert=null;
 let mclListeId=null, mclListe=null, mclPlats=[], mclColonnes=[], mclTriCle=null, mclTriSens=1;
 
+// La liste « Présents » n'est pas affichée dans le Réseau pro (seulement les inscrits, et la liste d'attente si elle existe).
+const listesVisibles=d=>(d.listes||[]).filter(l=>l.type_liste!=='presents');
 const LIBELLES_TYPE_LISTE={inscrits:'Inscrits',presents:'Présents',attente:"Liste d'attente",billets:'Billets achetés',fiche:"Fiche d'inscription"};
 
 function dateCourteFr(d){
@@ -1970,7 +1980,7 @@ function renderDossiers(){
       +'<div class="ld-card-top"><div class="ld-icon" style="background:#1B3A6B22;color:#1B3A6B"><svg class="ic" aria-hidden="true"><use href="#ic-folder"/></svg></div>'
       +'<div style="flex:1;min-width:0;"><div class="ld-card-nom">'+escH(e.titre||'Événement')+' '+etiquette+'</div>'
       +'<p class="ld-card-desc">'+escH([dateCourteFr(e.date_evt),lieu].filter(Boolean).join(' · '))+'</p></div></div>'
-      +'<div class="ld-card-meta"><span>'+(d.nb_contacts||0)+' inscrit(s)</span><span>'+d.listes.length+' liste(s)</span></div></div>';
+      +'<div class="ld-card-meta"><span>'+(d.nb_contacts||0)+' inscrit(s)</span><span>'+listesVisibles(d).length+' liste(s)</span></div></div>';
   }).join('')+'</div>';
 }
 
@@ -1986,7 +1996,7 @@ function renderDossierOuvert(el){
     +'<div class="ld-header"><div><h2 style="margin:0;font-size:1.1rem;">'+escH(e.titre||'Événement')+'</h2>'
     +'<p style="margin:4px 0 0;font-size:.83rem;color:var(--muted);">'+escH([dateCourteFr(e.date_evt),e.heure_debut,lieu].filter(Boolean).join(' · '))
     +(d.supprime?' — <strong style="color:#991b1b;">événement supprimé, participants conservés</strong>':'')+'</p></div></div>'
-    +'<div class="ld-grid">'+d.listes.map(l=>
+    +'<div class="ld-grid">'+listesVisibles(d).map(l=>
       '<div class="ld-card" onclick="ouvrirContenuListe('+l.id+')">'
       +'<div class="ld-card-top"><div class="ld-icon" style="background:#e0760a22;color:#e0760a">'+(l.icone||'📋')+'</div>'
       +'<div style="flex:1;min-width:0;"><div class="ld-card-nom">'+escH(LIBELLES_TYPE_LISTE[l.type_liste]||l.nom)+'</div>'
@@ -2033,22 +2043,135 @@ function mclTrier(cle){
   mclRendre();
 }
 
-function mclRendre(){
+let mclVue='cartes';
+try{ mclVue=localStorage.getItem('rp_mcl_vue')==='tableau'?'tableau':'cartes'; }catch(e){}
+
+function mclChoisirVue(v){
+  mclVue=v==='tableau'?'tableau':'cartes';
+  try{ localStorage.setItem('rp_mcl_vue',mclVue); }catch(e){}
+  mclRendre();
+}
+
+/* Lignes affichées : filtre de recherche + tri, partagées par l'écran et le document imprimable. */
+function mclLignes(){
   const q=document.getElementById('mcl-recherche').value.trim().toLowerCase();
   let lignes=mclPlats.filter(p=>!q||mclColonnes.some(c=>mclValeur(p,c.cle).toLowerCase().indexOf(q)>=0));
   if(mclTriCle) lignes=lignes.slice().sort((a,b)=>mclValeur(a,mclTriCle).localeCompare(mclValeur(b,mclTriCle),'fr',{sensitivity:'base',numeric:true})*mclTriSens);
+  return {lignes,q};
+}
+
+function mclNomPlat(p){ return [p.prenom,p.nom_famille].filter(Boolean).join(' ')||p.nom||p.email||'Contact'; }
+function mclInitiales(nom){ return nom.split(/\s+/).map(w=>w[0]||'').join('').slice(0,2).toUpperCase()||'?'; }
+function mclPuce(texte,type){ return texte?'<span class="mcl-puce mcl-puce-'+type+'">'+escH(texte)+'</span>':''; }
+function mclTypePuceStatut(s){ return /confirm|pr[ée]sent/i.test(s||'')?'ok':'attente'; }
+
+function mclRendre(){
+  const{lignes,q}=mclLignes();
   document.getElementById('mcl-compte').textContent=lignes.length+' personne(s)'+(q?' sur '+mclPlats.length:'');
+  document.getElementById('mcl-v-cartes').classList.toggle('on',mclVue==='cartes');
+  document.getElementById('mcl-v-tableau').classList.toggle('on',mclVue==='tableau');
+  document.getElementById('mcl-astuce-txt').textContent=mclVue==='cartes'
+    ?'Cliquez sur une cartouche pour ouvrir la fiche complète de la personne.'
+    :'Cliquez sur « Détail » (ou sur une ligne) pour ouvrir la fiche complète. Cliquez sur un en-tête pour trier.';
+  const cont=document.getElementById('mcl-tableau');
+  cont.classList.toggle('mcl-en-cartes',mclVue==='cartes');
   if(!mclPlats.length){
-    document.getElementById('mcl-tableau').innerHTML='<div class="ld-empty">Personne dans cette liste pour l\'instant.</div>';
+    cont.innerHTML='<div class="ld-empty">Personne dans cette liste pour l\'instant.</div>';
     return;
   }
-  const entete='<tr>'+mclColonnes.map(c=>'<th onclick="mclTrier(\''+escH(c.cle).replace(/'/g,"\\'")+'\')" style="position:sticky;top:0;background:#f8fafc;text-align:left;padding:8px 10px;font-size:.74rem;white-space:nowrap;cursor:pointer;border-bottom:1px solid var(--border);">'
-    +escH(c.label)+(mclTriCle===c.cle?(mclTriSens>0?' ▲':' ▼'):'')+'</th>').join('')
-    +'<th style="position:sticky;top:0;background:#f8fafc;padding:8px 10px;font-size:.74rem;border-bottom:1px solid var(--border);" title="Joignable sur Diaspo\'Actif">Msg</th></tr>';
-  const corps=lignes.map(p=>'<tr onclick="ouvrirFicheContact('+p.id+')" style="cursor:pointer;" onmouseover="this.style.background=\'#f1f5f9\'" onmouseout="this.style.background=\'\'">'
-    +mclColonnes.map(c=>'<td style="padding:7px 10px;font-size:.8rem;border-bottom:1px solid var(--border);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="'+escH(mclValeur(p,c.cle))+'">'+escH(mclValeur(p,c.cle))+'</td>').join('')
-    +'<td style="padding:7px 10px;font-size:.8rem;border-bottom:1px solid var(--border);" title="'+(p.joignable_diaspoactif?"Joignable sur Diaspo'Actif":'E-mail seulement')+'">'+(p.joignable_diaspoactif?'Oui':'—')+'</td></tr>').join('');
-  document.getElementById('mcl-tableau').innerHTML='<table style="border-collapse:collapse;width:100%;min-width:640px;"><thead>'+entete+'</thead><tbody>'+corps+'</tbody></table>';
+  if(!lignes.length){
+    cont.innerHTML='<div class="ld-empty">Aucune personne ne correspond à cette recherche.</div>';
+    return;
+  }
+  if(mclVue==='cartes'){
+    cont.innerHTML='<div class="mcl-cartes">'+lignes.map(p=>{
+      const nom=mclNomPlat(p);
+      const lieu=[p.ville,p.pays].filter(Boolean).join(', ');
+      return '<button type="button" class="mcl-carte" onclick="ouvrirFicheContact('+p.id+')" aria-label="Ouvrir la fiche de '+escH(nom)+'">'
+        +'<span class="mcl-carte-tete"><span class="mcl-avatar">'+(p.photo_url?'<img src="'+escH(p.photo_url)+'" alt="">':escH(mclInitiales(nom)))+'</span>'
+        +'<span class="mcl-carte-id"><span class="mcl-carte-nom">'+escH(nom)+'</span>'
+        +'<span class="mcl-carte-sous">'+escH([p.role,p.type].filter(Boolean).join(' · ')||' ')+'</span></span></span>'
+        +'<span class="mcl-puces">'+mclPuce(p.statut,mclTypePuceStatut(p.statut))+mclPuce(p.paiement,'or')+(p.joignable_diaspoactif?mclPuce("Sur Diaspo'Actif",'bleu'):'')+'</span>'
+        +(p.email?'<span class="mcl-ligne"><svg class="ic" aria-hidden="true"><use href="#ic-mail"/></svg>'+escH(p.email)+'</span>':'')
+        +(lieu?'<span class="mcl-ligne"><svg class="ic" aria-hidden="true"><use href="#ic-pin"/></svg>'+escH(lieu)+'</span>':'')
+        +'<span class="mcl-voir">Voir la fiche complète<svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></span></button>';
+    }).join('')+'</div>';
+    return;
+  }
+  const th='position:sticky;top:0;background:#f8fafc;text-align:left;padding:8px 10px;font-size:.74rem;white-space:nowrap;border-bottom:1px solid var(--border);';
+  const entete='<tr>'+mclColonnes.map(c=>'<th onclick="mclTrier(\''+escH(c.cle).replace(/'/g,"\\'")+'\')" style="'+th+'cursor:pointer;" title="Cliquer pour trier">'
+    +escH(c.label)+(mclTriCle===c.cle?(mclTriSens>0?' ▲':' ▼'):' <span class="mcl-tri">⇅</span>')+'</th>').join('')
+    +'<th style="'+th+'" title="Joignable sur Diaspo\'Actif">Msg</th><th style="'+th+'text-align:right;">Fiche</th></tr>';
+  const td='padding:7px 10px;font-size:.8rem;border-bottom:1px solid var(--border);';
+  const corps=lignes.map(p=>'<tr class="mcl-ligne-tab" onclick="ouvrirFicheContact('+p.id+')" style="cursor:pointer;">'
+    +mclColonnes.map(c=>'<td style="'+td+'max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="'+escH(mclValeur(p,c.cle))+'">'+escH(mclValeur(p,c.cle))+'</td>').join('')
+    +'<td style="'+td+'" title="'+(p.joignable_diaspoactif?"Joignable sur Diaspo'Actif":'E-mail seulement')+'">'+(p.joignable_diaspoactif?'Oui':'—')+'</td>'
+    +'<td style="'+td+'text-align:right;"><button type="button" class="mcl-detail" onclick="event.stopPropagation();ouvrirFicheContact('+p.id+')" aria-label="Ouvrir la fiche de '+escH(mclNomPlat(p))+'">Détail<svg class="ic" aria-hidden="true"><use href="#ic-chevron"/></svg></button></td></tr>').join('');
+  cont.innerHTML='<table style="border-collapse:collapse;width:100%;min-width:640px;"><thead>'+entete+'</thead><tbody>'+corps+'</tbody></table>';
+}
+
+/* ---- Document imprimable / PDF : logo Diaspo'Actif + logo de l'initiative qui imprime ---- */
+function mclUrlImage(u){
+  const s=String(u||'').trim();
+  if(!/^(https?:\/\/|\/(?!\/))/i.test(s)) return '';
+  try{ return new URL(s,location.origin).href; }catch(e){ return ''; }
+}
+
+function mclImprimer(){
+  const{lignes,q}=mclLignes();
+  if(!lignes.length){ DA.toast('Aucune personne à imprimer.',{type:'danger'}); return; }
+  const w=window.open('','_blank');
+  if(!w){ DA.toast("Autorisez l'ouverture de fenêtres pour imprimer ce document.",{type:'danger'}); return; }
+  const dossier=(dossiersCache||[]).find(d=>mclListe&&d.evenement_id&&d.evenement_id===mclListe.evenement_id);
+  const evt=(dossier&&dossier.evenement)||{};
+  const typ=mclListe&&mclListe.type_liste?(LIBELLES_TYPE_LISTE[mclListe.type_liste]||''):'';
+  const titre=(mclListe&&mclListe.nom)||'Liste';
+  const lieuEvt=[evt.lieu,evt.ville,evt.pays].filter(Boolean).join(', ');
+  const sousTitre=[typ&&evt.titre?typ+' — '+evt.titre:'',dateCourteFr(evt.date_evt),lieuEvt].filter(Boolean).join(' · ');
+  const organisme=(MY_INIT&&MY_INIT.nom)||'';
+  const logoOrg=mclUrlImage(MY_INIT&&MY_INIT.logo_url);
+  const logoDA=location.origin+'/assets/logo.png';
+  const aujourdhui=new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
+  const ligneTxt=(arr)=>arr.filter(Boolean).map(escH).join('<br>');
+  const corps=lignes.map(p=>{
+    const nom=mclNomPlat(p);
+    const adresse=[p.adresse,[p.code_postal,p.ville].filter(Boolean).join(' '),p.pays].filter(Boolean);
+    return '<tr><td class="nom"><b>'+escH(nom)+'</b></td>'
+      +'<td>'+ligneTxt([p.email,p.telephone])+'</td>'
+      +'<td>'+ligneTxt(adresse)+'</td>'
+      +'<td>'+ligneTxt([p.role,p.type])+'</td>'
+      +'<td>'+ligneTxt([p.statut,p.paiement])+'</td>'
+      +'<td class="nb">'+escH(p.inscrit_le||'')+'</td></tr>';
+  }).join('');
+  const reponses=lignes.filter(p=>Object.keys(p.autres||{}).length).map(p=>
+    '<div class="rep"><div class="rep-nom">'+escH(mclNomPlat(p))+'</div>'
+    +Object.entries(p.autres).map(([k,v])=>'<div class="rep-l"><span>'+escH(k)+'</span> '+escH(v)+'</div>').join('')+'</div>').join('');
+  const css='@page{size:A4 landscape;margin:14mm 12mm 16mm;@bottom-right{content:"Page " counter(page) " / " counter(pages);font:9px Arial,sans-serif;color:#667}}'
+    +'*{box-sizing:border-box}body{font:11px/1.45 Arial,Helvetica,sans-serif;color:#1b2333;margin:0}'
+    +'.barre{display:flex;justify-content:flex-end;gap:8px;padding:10px 14px;background:#101a33}'
+    +'.barre button{background:#DFBF76;border:0;border-radius:99px;padding:8px 16px;font-weight:700;cursor:pointer;font-size:12px}'
+    +'.barre button.s{background:transparent;color:#fff;border:1px solid #DFBF76}'
+    +'.page{padding:14px}.entete{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:2px solid #DFBF76;padding-bottom:10px;margin-bottom:12px}'
+    +'.logo{display:flex;align-items:center;gap:10px;min-width:170px}.logo img{max-height:52px;max-width:150px;object-fit:contain}.logo.d{justify-content:flex-end;text-align:right}'
+    +'.logo small{display:block;font-size:10px;color:#667}.centre{flex:1;text-align:center}.centre h1{margin:0;font-size:19px;color:#0e1b3d}.centre p{margin:3px 0 0;color:#556;font-size:11px}'
+    +'.meta{display:flex;justify-content:space-between;color:#556;font-size:10px;margin-bottom:8px}'
+    +'table{width:100%;border-collapse:collapse}thead{display:table-header-group}th{background:#0e1b3d;color:#fff;text-align:left;padding:6px 8px;font-size:10px;text-transform:uppercase;letter-spacing:.04em}'
+    +'td{padding:6px 8px;border-bottom:1px solid #dfe3ec;vertical-align:top}tr{break-inside:avoid}tbody tr:nth-child(even) td{background:#f5f7fb}td.nom{width:17%}td.nb{white-space:nowrap}'
+    +'h2{font-size:13px;color:#0e1b3d;margin:18px 0 8px;border-bottom:1px solid #DFBF76;padding-bottom:4px;break-after:avoid}'
+    +'.reps{columns:2;column-gap:18px}.rep{break-inside:avoid;margin-bottom:10px;border:1px solid #dfe3ec;border-radius:6px;padding:7px 9px}.rep-nom{font-weight:700;margin-bottom:3px}.rep-l span{color:#667}'
+    +'.pied{margin-top:14px;color:#778;font-size:9px;text-align:center}'
+    +'@media print{.barre{display:none}.page{padding:0}th,.logo img{-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
+  const html='<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>'+escH(titre)+' — Diaspo\'Actif</title><style>'+css+'</style></head><body>'
+    +'<div class="barre"><button class="s" onclick="window.close()">Fermer</button><button onclick="window.print()">Imprimer / Enregistrer en PDF</button></div><div class="page">'
+    +'<div class="entete"><div class="logo"><img src="'+escH(logoDA)+'" alt="Diaspo\'Actif"></div>'
+    +'<div class="centre"><h1>'+escH(titre)+'</h1>'+(sousTitre?'<p>'+escH(sousTitre)+'</p>':'')+'</div>'
+    +'<div class="logo d">'+(logoOrg||organisme?'<div>'+(organisme?'<b>'+escH(organisme)+'</b><small>Organisateur</small>':'')+'</div>':'')+(logoOrg?'<img src="'+escH(logoOrg)+'" alt="'+escH(organisme)+'">':'')+'</div></div>'
+    +'<div class="meta"><span>'+lignes.length+' personne(s)'+(q?' (liste filtrée sur « '+escH(q)+' »)':'')+'</span><span>Édité le '+escH(aujourdhui)+'</span></div>'
+    +'<table><thead><tr><th>Nom</th><th>Contact</th><th>Adresse</th><th>Compte / billet</th><th>Statut / paiement</th><th>Inscrit le</th></tr></thead><tbody>'+corps+'</tbody></table>'
+    +(reponses?'<h2>Réponses au formulaire</h2><div class="reps">'+reponses+'</div>':'')
+    +'<div class="pied">Document confidentiel réservé à l\'organisateur — données personnelles à ne pas diffuser. Diaspo\'Actif</div></div>'
+    +'<script>window.addEventListener("load",function(){setTimeout(function(){window.print()},400)})<\/script></body></html>';
+  w.document.open(); w.document.write(html); w.document.close();
 }
 
 function mclGerer(){

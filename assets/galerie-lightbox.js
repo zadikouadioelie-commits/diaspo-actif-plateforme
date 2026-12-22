@@ -12,7 +12,9 @@ async function loadGaleriePhotoCounts(ownerType, ownerId) {
 }
 
 let _gaCurrent = null;
-function openGaleriePhoto(ownerType, ownerId, photoId, url, titre, caption) {
+function openGaleriePhoto(ownerType, ownerId, photoId, url, titre, caption, type) {
+  /* Vidéo (2026-12-19) : un élément de galerie peut être une vidéo (type « video », ou adresse se terminant par .mp4 / .mov / .webm). */
+  const estVideo = type === 'video' || /\.(mp4|mov|webm)(\?|#|$)/i.test(String(url || ''));
   _gaCurrent = { ownerType, ownerId, photoId };
   let bg = document.getElementById('ga-lightbox-bg');
   if (!bg) {
@@ -23,9 +25,9 @@ function openGaleriePhoto(ownerType, ownerId, photoId, url, titre, caption) {
     document.body.appendChild(bg);
   }
   bg.innerHTML = `
-    <div style="background:#fff;border-radius:14px;max-width:560px;width:100%;max-height:92vh;overflow-y:auto;">
+    <div style="background:#fff;color:#1B2238;border-radius:14px;max-width:560px;width:100%;max-height:92vh;overflow-y:auto;">
       <div style="position:relative;background:#000;display:flex;align-items:center;justify-content:center;min-height:200px;">
-        ${url ? `<img src="${_gaEsc(url)}" style="max-width:100%;max-height:60vh;display:block;">` : '<div style="font-size:60px;padding:40px;">🖼</div>'}
+        ${url ? (estVideo ? `<video src="${_gaEsc(url)}" controls playsinline preload="metadata" style="max-width:100%;max-height:60vh;display:block;"></video>` : `<img src="${_gaEsc(url)}" alt="${_gaEsc(titre || caption || '')}" style="max-width:100%;max-height:60vh;display:block;">`) : '<div style="font-size:60px;padding:40px;">🖼</div>'}
         <button onclick="closeGaleriePhoto()" style="position:absolute;top:8px;right:8px;background:rgba(0,0,0,.5);color:#fff;border:none;border-radius:50%;width:32px;height:32px;cursor:pointer;font-size:18px;">×</button>
       </div>
       <div style="padding:16px 18px;">

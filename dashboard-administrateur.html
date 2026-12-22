@@ -117,7 +117,9 @@
       <a href="#revenus-diaspora" data-section="revenus-diaspora">🗺️ Revenus par diaspora</a>
       <a href="#cartographie-competences" data-section="cartographie-competences">🧭 Cartographie des compétences</a>
       <a href="#obs-recensement" data-section="obs-recensement">📋 Observatoire Recensement</a>
+      <a href="#centre-financier" data-section="centre-financier">🏦 Centre Financier</a>
       <a href="#finances" data-section="finances">💰 Finances</a>
+      <a href="#comptes-reception" data-section="comptes-reception">🏦 Comptes de réception (RIB)</a>
       <a href="#ventes" data-section="ventes">🛒 Ventes & Transactions</a>
 
       <span class="sb-group-lbl">🟥 Communication</span>
@@ -1184,6 +1186,15 @@
             <div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:.7;margin-bottom:6px;">📊 Valeur moy.</div>
             <div id="oeg-val-moy" style="font-size:26px;font-weight:800;">—</div>
           </div>
+          <div style="background:#92400e;color:#fff;border-radius:14px;padding:18px;text-align:center;">
+            <div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:.85;margin-bottom:6px;">💰 Commissions</div>
+            <div id="oeg-commissions" style="font-size:26px;font-weight:800;">—</div>
+          </div>
+          <div style="background:#115e59;color:#fff;border-radius:14px;padding:18px;text-align:center;">
+            <div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:.85;margin-bottom:6px;">🏢 Revenus directs</div>
+            <div id="oeg-directs" style="font-size:26px;font-weight:800;">—</div>
+            <div style="font-size:10px;opacity:.8;margin-top:4px;">abonnements, Koffi…</div>
+          </div>
         </div>
 
         <!-- ÉVOLUTION -->
@@ -1630,38 +1641,135 @@
       </section>
 
       <!-- VENTES & TRANSACTIONS -->
-      <section id="section-ventes" style="display:none;">
-        <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
-          <div><h2 style="margin:0;">🛒 Ventes & Transactions</h2>
-            <p style="margin:4px 0 0;color:var(--muted);font-size:13px;">Historique de toutes les transactions (registre universel — succès et échecs, tous modules)</p>
+      <!-- ══ CENTRE FINANCIER (administrateur) — commissions de la plateforme ══ -->
+      <section id="section-centre-financier" style="display:none;">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px;">
+          <div>
+            <h2 style="margin:0;">🏦 Centre Financier — commissions Diaspo'Actif</h2>
+            <p style="margin:4px 0 0;color:var(--muted);font-size:13px;">Ce que la plateforme a encaissé en commission, module par module, et le retrait vers la banque de Diaspo'Actif. Chiffres agrégés, lus dans le registre de tous les paiements.</p>
           </div>
-          <div style="display:flex;gap:8px;margin-left:auto;">
-            <select id="tx-filtre-annee" onchange="txFiltrer()" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;">
-              <option value="">Toutes les années</option>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="cfa-annee" onchange="loadCentreFinancierAdmin()" style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;"><option value="">Toutes les années</option></select>
+            <select id="cfa-mois" onchange="loadCentreFinancierAdmin()" style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;">
+              <option value="">Tous les mois</option><option value="1">Janvier</option><option value="2">Février</option><option value="3">Mars</option><option value="4">Avril</option><option value="5">Mai</option><option value="6">Juin</option><option value="7">Juillet</option><option value="8">Août</option><option value="9">Septembre</option><option value="10">Octobre</option><option value="11">Novembre</option><option value="12">Décembre</option>
             </select>
-            <select id="tx-filtre-mois" onchange="txFiltrer()" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;">
-              <option value="">Tous les mois</option>
-            </select>
+            <button class="btn btn-outline" onclick="loadCentreFinancierAdmin()" style="font-size:13px;">↺ Actualiser</button>
           </div>
         </div>
-        <div class="card" style="padding:0;overflow:hidden;">
+        <div id="cfa-gros" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:16px 0 0;"></div>
+        <div style="font-size:12px;color:var(--muted);margin-top:8px;">Revenus directs = paiements sans vendeur tiers (abonnements Premium, crédits Koffi) : 100 % pour Diaspo'Actif. <button type="button" onclick="cfaRattraper()" style="background:none;border:none;color:#1e40af;text-decoration:underline;cursor:pointer;font-size:12px;padding:0;">🔧 Recalculer les commissions de formations manquantes</button></div>
+        <p style="margin:6px 0 0;font-size:11.5px;color:var(--muted);">La « commission totale » additionne tous les paiements validés du registre. Le montant « retirable » vient du portefeuille de commissions des événements, avec sa réserve de sécurité : les deux chiffres peuvent donc différer.</p>
+        <div id="cfa-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:16px 0;"></div>
+
+        <div class="card" style="margin-bottom:16px;border-left:4px solid var(--orange);">
+          <h3 style="margin:0 0 4px;font-size:15px;">💸 Retirer ma commission vers la banque de Diaspo'Actif</h3>
+          <p style="margin:0 0 10px;font-size:12px;color:var(--muted);">Argent propre à Diaspo'Actif, jamais celui des associations. Une commission fraîchement perçue reste en réserve quelques jours avant de devenir retirable.</p>
+          <div id="cfa-solde" style="font-size:13px;margin-bottom:10px;">Chargement…</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input type="number" id="cfa-montant" min="0" step="0.01" placeholder="Montant en €" style="padding:8px 12px;border:1px solid var(--border);border-radius:8px;width:150px;">
+            <button class="btn btn-orange" onclick="cfaRetirer(false)">Retirer ce montant</button>
+            <button class="btn btn-outline" onclick="cfaRetirer(true)">Tout retirer</button>
+          </div>
+          <div style="margin-top:12px;font-size:12px;font-weight:700;color:var(--muted);">Historique des retraits de commission</div>
+          <div id="cfa-retraits" style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;margin-top:6px;"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px;overflow-x:auto;">
+          <h3 style="margin:0 0 10px;font-size:15px;">📊 Commissions par module</h3>
+          <div id="cfa-modules"></div>
+        </div>
+        <div class="card" style="margin-bottom:16px;overflow-x:auto;">
+          <h3 style="margin:0 0 10px;font-size:15px;">📅 12 derniers mois</h3>
+          <div id="cfa-mois-liste"></div>
+        </div>
+        <p style="font-size:12px;color:var(--muted);">ℹ️ Les commissions prélevées directement par Stripe au moment du paiement (formations, boutiques par carte) arrivent sur le solde Stripe de la plateforme ; elles sont comptées ici dans « Commissions perçues » mais ne passent pas par le bouton de retrait ci-dessus, qui ne gère que le portefeuille de commissions des événements.</p>
+      </section>
+
+      <section id="section-comptes-reception" style="display:none;">
+        <h2 style="margin:0;">🏦 Comptes de réception</h2>
+        <p style="margin:4px 0 14px;color:var(--muted);font-size:13px;">Où en est chaque initiative pour recevoir ses paiements, moyen par moyen. Aucune coordonnée bancaire, aucun numéro de compte ni de téléphone n'est affiché ici : seulement l'état de chaque connexion.</p>
+        <div id="cr-onglets" role="tablist" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;"></div>
+        <div id="cr-statut-moyen" style="margin-bottom:14px;"></div>
+        <div id="cr-compteurs" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px;"></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+          <select id="cr-etat" onchange="crPage=1;loadComptesReception()" style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;"><option value="">Tous les états</option></select>
+          <input id="cr-q" type="search" placeholder="Rechercher une initiative ou un titulaire…" oninput="clearTimeout(window._crT);window._crT=setTimeout(function(){crPage=1;loadComptesReception();},300)" style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;min-width:260px;">
+          <span id="cr-resume" style="font-size:12.5px;color:var(--muted);"></span>
+          <button type="button" id="cr-relancer-tous" class="btn" onclick="crRelancer(null)" style="margin-left:auto;background:#92400e;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:800;cursor:pointer;">🔔 Relancer tous ceux qui n'ont pas terminé</button>
+        </div>
+        <div class="card" style="overflow-x:auto;">
           <table style="width:100%;border-collapse:collapse;font-size:13px;">
-            <thead><tr style="background:var(--surface);border-bottom:2px solid var(--border);">
-              <th style="padding:12px 16px;text-align:left;">Référence</th>
-              <th style="padding:12px 8px;text-align:left;">Utilisateur</th>
-              <th style="padding:12px 8px;text-align:left;">E-mail</th>
-              <th style="padding:12px 8px;text-align:center;">Type</th>
+            <thead><tr style="text-align:left;color:var(--muted);font-size:11.5px;text-transform:uppercase;">
+              <th style="padding:8px;">Initiative</th><th style="padding:8px;">Titulaire</th><th style="padding:8px;">Type</th><th style="padding:8px;">État de la connexion</th><th style="padding:8px;">Dernière mise à jour</th><th style="padding:8px;">Relance</th>
+            </tr></thead>
+            <tbody id="cr-corps"><tr><td colspan="6" style="padding:16px;color:var(--muted);">Chargement…</td></tr></tbody>
+          </table>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:12px;">
+          <button class="btn btn-outline" id="cr-prec" onclick="crPage=Math.max(1,crPage-1);loadComptesReception()">← Précédent</button>
+          <span id="cr-page" style="font-size:12.5px;color:var(--muted);"></span>
+          <button class="btn btn-outline" id="cr-suiv" onclick="crPage++;loadComptesReception()">Suivant →</button>
+        </div>
+      </section>
+
+      <section id="section-ventes" style="display:none;">
+        <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:16px;flex-wrap:wrap;">
+          <div><h2 style="margin:0;">🛒 Ventes & Transactions</h2>
+            <p style="margin:4px 0 0;color:var(--muted);font-size:13px;">Registre universel de tous les paiements de la plateforme — succès et échecs, tous modules. Les totaux couvrent toutes les lignes du filtre choisi.</p>
+          </div>
+          <button type="button" onclick="txExport()" style="margin-left:auto;padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;font-size:12.5px;font-weight:700;">⬇ Exporter en CSV</button>
+        </div>
+
+        <div class="card" style="padding:12px 14px;margin-bottom:16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input id="tx-recherche" type="search" oninput="txRecherche()" placeholder="Rechercher : n° de reçu, acheteur, e-mail, vendeur…" aria-label="Rechercher une transaction" style="flex:1;min-width:220px;padding:7px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;">
+          <select id="tx-filtre-annee" onchange="txFiltrer()" aria-label="Année" style="padding:7px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;"><option value="">Toutes les années</option></select>
+          <select id="tx-filtre-mois" onchange="txFiltrer()" aria-label="Mois" style="padding:7px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;"><option value="">Tous les mois</option></select>
+          <select id="tx-filtre-module" onchange="txFiltrer()" aria-label="Module" style="padding:7px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;"><option value="">Tous les modules</option></select>
+          <select id="tx-filtre-statut" onchange="txFiltrer()" aria-label="Statut" style="padding:7px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;">
+            <option value="">Tous les statuts</option><option value="valide">Payé</option><option value="echoue">Échoué</option><option value="en_attente">En attente</option><option value="rembourse">Remboursé</option><option value="annule">Annulé</option>
+          </select>
+          <select id="tx-filtre-devise" onchange="txFiltrer()" aria-label="Devise" style="padding:7px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;"><option value="">Toutes les devises</option></select>
+          <button type="button" onclick="txReset()" style="padding:7px 12px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;font-size:12.5px;">Réinitialiser</button>
+        </div>
+
+        <div id="tx-cartes" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px;"></div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:16px;margin-bottom:16px;">
+          <div class="card" style="padding:14px 16px;">
+            <h3 style="margin:0 0 8px;font-size:14px;">Récapitulatif par module <span style="font-weight:400;color:var(--muted);font-size:11.5px;">(paiements confirmés)</span></h3>
+            <div style="overflow-x:auto;width:0;min-width:100%;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="color:var(--muted);text-align:right;"><th style="text-align:left;padding:4px 6px;">Module</th><th style="padding:4px 6px;">Ventes</th><th style="padding:4px 6px;">Encaissé</th><th style="padding:4px 6px;">Commission</th></tr></thead><tbody id="tx-recap-module"></tbody></table></div>
+          </div>
+          <div class="card" style="padding:14px 16px;">
+            <h3 style="margin:0 0 8px;font-size:14px;">Récapitulatif par mois <span style="font-weight:400;color:var(--muted);font-size:11.5px;">(24 mois au plus)</span></h3>
+            <div style="overflow-x:auto;width:0;min-width:100%;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="color:var(--muted);text-align:right;"><th style="text-align:left;padding:4px 6px;">Mois</th><th style="padding:4px 6px;">Ventes</th><th style="padding:4px 6px;">Encaissé</th><th style="padding:4px 6px;">Commission</th></tr></thead><tbody id="tx-recap-mois"></tbody></table></div>
+          </div>
+        </div>
+
+        <div class="card" style="padding:0;overflow:hidden;">
+          <div style="overflow-x:auto;width:0;min-width:100%;">
+          <table style="width:100%;border-collapse:collapse;font-size:12.5px;min-width:1100px;">
+            <thead><tr style="background:var(--surface);border-bottom:2px solid var(--border);text-align:left;">
+              <th style="padding:12px 10px;">Date</th>
+              <th style="padding:12px 8px;">Référence</th>
+              <th style="padding:12px 8px;">Acheteur</th>
+              <th style="padding:12px 8px;">Module / détail</th>
+              <th style="padding:12px 8px;">Vendeur</th>
               <th style="padding:12px 8px;text-align:right;">Montant</th>
+              <th style="padding:12px 8px;text-align:right;">Commission</th>
+              <th style="padding:12px 8px;text-align:right;">Net vendeur</th>
+              <th style="padding:12px 8px;text-align:center;">Devise</th>
+              <th style="padding:12px 8px;">Moyen</th>
               <th style="padding:12px 8px;text-align:center;">Statut</th>
-              <th style="padding:12px 8px;text-align:center;">Date</th>
+              <th style="padding:12px 10px;text-align:center;">Reçu</th>
             </tr></thead>
             <tbody id="tx-table"></tbody>
           </table>
+          </div>
           <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;font-size:12.5px;color:var(--muted);">
-            <span id="tx-total">—</span>
+            <span id="tx-total" aria-live="polite">—</span>
             <div style="display:flex;gap:8px;">
-              <button class="btn-sm" onclick="txPage(-1)" style="padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:#fff;cursor:pointer;">← Précédent</button>
-              <button class="btn-sm" onclick="txPage(1)" style="padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:#fff;cursor:pointer;">Suivant →</button>
+              <button class="btn-sm" id="tx-prec" onclick="txPage(-1)" style="padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;">← Précédent</button>
+              <button class="btn-sm" id="tx-suiv" onclick="txPage(1)" style="padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;">Suivant →</button>
             </div>
           </div>
         </div>
@@ -4782,7 +4890,7 @@
                   <th style="padding:10px 8px;">Date</th>
                   <th style="padding:10px 8px;">Actions</th>
                 </tr></thead>
-                <tbody id="da-demandes-body"><tr><td colspan="5" style="padding:24px;text-align:center;color:var(--muted);">Chargement…</td></tr></tbody>
+                <tbody id="da-demandes-body"><tr><td colspan="6" style="padding:24px;text-align:center;color:var(--muted);">Chargement…</td></tr></tbody>
               </table>
             </div>
           </div>
@@ -4796,7 +4904,7 @@
                   <th style="padding:10px 8px;">Date attribution</th>
                   <th style="padding:10px 8px;">Actions</th>
                 </tr></thead>
-                <tbody id="da-actives-body"><tr><td colspan="5" style="padding:24px;text-align:center;color:var(--muted);">Chargement…</td></tr></tbody>
+                <tbody id="da-actives-body"><tr><td colspan="6" style="padding:24px;text-align:center;color:var(--muted);">Chargement…</td></tr></tbody>
               </table>
             </div>
           </div>
@@ -8531,11 +8639,11 @@ function switchDATab(tab){
 
 async function loadDADemandes(){
   const tbody=document.getElementById('da-demandes-body');
-  tbody.innerHTML='<tr><td colspan="5" style="padding:20px;text-align:center;color:var(--muted);">Chargement…</td></tr>';
+  tbody.innerHTML='<tr><td colspan="6" style="padding:20px;text-align:center;color:var(--muted);">Chargement…</td></tr>';
   try{
     const r=await api('GET','/admin/accreditations/demandes?statut=en_attente');
     const rows=r.demandes||[];
-    if(!rows.length){tbody.innerHTML='<tr><td colspan="5" style="padding:20px;text-align:center;color:var(--muted);">Aucune demande en attente.</td></tr>';return;}
+    if(!rows.length){tbody.innerHTML='<tr><td colspan="6" style="padding:20px;text-align:center;color:var(--muted);">Aucune demande en attente.</td></tr>';return;}
     tbody.innerHTML=rows.map(d=>`<tr style="border-bottom:1px solid var(--border);">
       <td style="padding:10px 14px;">
         <div style="font-weight:700;">${escDA(d.user_nom)}</div>
@@ -8551,16 +8659,16 @@ async function loadDADemandes(){
         </div>
       </td>
     </tr>`).join('');
-  }catch(e){tbody.innerHTML='<tr><td colspan="5" style="padding:20px;color:red;">Erreur : '+escDA(e.message)+'</td></tr>';}
+  }catch(e){tbody.innerHTML='<tr><td colspan="6" style="padding:20px;color:red;">Erreur : '+escDA(e.message)+'</td></tr>';}
 }
 
 async function loadDAActives(){
   const tbody=document.getElementById('da-actives-body');
-  tbody.innerHTML='<tr><td colspan="5" style="padding:20px;text-align:center;color:var(--muted);">Chargement…</td></tr>';
+  tbody.innerHTML='<tr><td colspan="6" style="padding:20px;text-align:center;color:var(--muted);">Chargement…</td></tr>';
   try{
     const r=await api('GET','/admin/accreditations-da');
     const rows=r.accreditations||[];
-    if(!rows.length){tbody.innerHTML='<tr><td colspan="5" style="padding:20px;text-align:center;color:var(--muted);">Aucune accréditation enregistrée.</td></tr>';return;}
+    if(!rows.length){tbody.innerHTML='<tr><td colspan="6" style="padding:20px;text-align:center;color:var(--muted);">Aucune accréditation enregistrée.</td></tr>';return;}
     tbody.innerHTML=rows.map(a=>`<tr style="border-bottom:1px solid var(--border);">
       <td style="padding:10px 14px;">
         <div style="font-weight:700;">${escDA(a.user_nom)}</div>
@@ -8581,7 +8689,7 @@ async function loadDAActives(){
         </div>
       </td>
     </tr>`).join('');
-  }catch(e){tbody.innerHTML='<tr><td colspan="5" style="padding:20px;color:red;">Erreur : '+escDA(e.message)+'</td></tr>';}
+  }catch(e){tbody.innerHTML='<tr><td colspan="6" style="padding:20px;color:red;">Erreur : '+escDA(e.message)+'</td></tr>';}
 }
 
 async function loadDAHisto(){
@@ -10060,6 +10168,8 @@ async function submitAccordDirect(){
     'cartographie-competences': apresChargement('loadCartoCompetences'),
     'obs-recensement': () => loadObsRecensement(),
     finances:    () => loadFinances(),
+    'centre-financier': () => loadCentreFinancierAdmin(),
+    'comptes-reception': () => loadComptesReception(),
     ventes:      () => loadTransactions(),
     packages:    () => loadPackages(),
     'deals-admin':       () => loadAdminDeals(),
@@ -10494,6 +10604,8 @@ async function submitAccordDirect(){
       document.getElementById('oeg-nb-achats').textContent=fmtNum(d.global.nbAchats);
       document.getElementById('oeg-nb-ventes').textContent=fmtNum(d.global.nbVentes);
       document.getElementById('oeg-val-moy').textContent=fmtEur(d.global.valMoy);
+      document.getElementById('oeg-commissions').textContent=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(d.global.commissions||0);
+      document.getElementById('oeg-directs').textContent=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(d.global.revenusDirects||0);
       document.getElementById('oeg-tx-jour').textContent=fmtNum(d.global.txJour);
       document.getElementById('oeg-tx-mois').textContent=fmtNum(d.global.txMois);
       document.getElementById('oeg-tx-an').textContent=fmtNum(d.global.txAn);
@@ -11966,6 +12078,190 @@ async function submitAccordDirect(){
   window.finFiltrer = finFiltrer; window.finToggleDevise = finToggleDevise;
   window.finQueryString = finQueryString; window.finDefinirObjectif = finDefinirObjectif;
 
+  /* Centre Financier administrateur (2026-12-20) — commissions de la plateforme (registre wallet_ledger). */
+  /* var (et non let) : l'écran peut être ouvert par l'adresse #centre-financier avant que cette ligne ne s'exécute. */
+  var CFA_SOLDE;
+  function cfaEur(v) { return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(Number(v) || 0); }
+  function cfaEsc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  async function loadCentreFinancierAdmin() {
+    const selA = document.getElementById('cfa-annee');
+    if (selA && selA.options.length <= 1) {
+      const an = new Date().getFullYear();
+      for (let y = an; y >= an - 4; y--) selA.insertAdjacentHTML('beforeend', '<option value="' + y + '">' + y + '</option>');
+    }
+    const qs = new URLSearchParams();
+    if (selA && selA.value) qs.set('annee', selA.value);
+    const m = document.getElementById('cfa-mois');
+    if (m && m.value) qs.set('mois', m.value);
+    const [d, w] = await Promise.all([
+      api('GET', '/admin/centre-financier?' + qs.toString()).catch(() => null),
+      api('GET', '/admin/wallet').catch(() => null)
+    ]);
+    const k = document.getElementById('cfa-kpis');
+    if (!d) { k.innerHTML = '<div class="card" style="grid-column:1/-1;color:#b91c1c;">Lecture impossible pour le moment. Réessayez.</div>'; return; }
+    const carte = (titre, val, sous, fond) => '<div style="background:' + fond + ';color:#fff;border-radius:14px;padding:16px;"><div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:.8;">' + titre + '</div><div style="font-size:24px;font-weight:800;margin-top:4px;">' + val + '</div><div style="font-size:11px;opacity:.8;margin-top:2px;">' + sous + '</div></div>';
+    k.innerHTML = carte('Chiffre d\'affaires brut', cfaEur(d.totaux.brut), 'tous modules confondus', '#1e3a5f')
+      + carte('Reversé aux vendeurs', cfaEur(d.totaux.net), 'net après commission', '#065f46')
+      + carte('Remboursés', cfaEur(d.rembourses.brut), d.rembourses.nb + ' paiement(s)', '#7c2d12')
+      + carte('Paiements échoués', String(d.echecs), 'tentatives non abouties', '#4b5563');
+    // Portefeuille de commission retirable
+    const sol = document.getElementById('cfa-solde');
+    const gros = document.getElementById('cfa-gros');
+    const grosse = function (titre, val, sous, fond) { return '<div style="background:' + fond + ';color:#fff;border-radius:16px;padding:20px 22px;"><div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:.85;">' + titre + '</div><div style="font-size:38px;font-weight:800;line-height:1.15;margin-top:6px;">' + val + '</div><div style="font-size:12px;opacity:.85;margin-top:4px;">' + sous + '</div></div>'; };
+    if (w) {
+      const dejaRetire = (w.commission_retraits || []).filter(function (x) { return x.statut === 'traite'; }).reduce(function (t, x) { return t + (Number(x.montant) || 0); }, 0);
+      gros.innerHTML = grosse('💰 Commission totale perçue', cfaEur(d.totaux.commission), 'prélevée sur les ventes des initiatives', '#92400e')
+        + grosse('🏢 Revenus directs', cfaEur(d.directs.montant), d.directs.nb + ' paiement(s) sans vendeur : abonnements, Koffi…', '#115e59')
+        + grosse('🧮 Gain total de Diaspo\'Actif', cfaEur(d.gain_total), 'commissions + revenus directs', '#6d28d9')
+        + grosse('💸 Retirable maintenant', cfaEur(w.solde_commission_disponible), 'à envoyer vers la banque de Diaspo\'Actif', '#047857')
+        + grosse('⏳ En réserve', cfaEur(w.solde_commission_reserve), 'disponible après ' + (w.reserve_jours || 7) + ' jours', '#1e3a5f')
+        + grosse('🏦 Déjà retiré', cfaEur(dejaRetire), 'virements de commission déjà envoyés', '#4b5563');
+    } else {
+      gros.innerHTML = grosse('💰 Commission totale perçue', cfaEur(d.totaux.commission), 'prélevée sur les ventes des initiatives', '#92400e')
+        + grosse('🏢 Revenus directs', cfaEur(d.directs.montant), d.directs.nb + ' paiement(s) sans vendeur : abonnements, Koffi…', '#115e59')
+        + grosse('🧮 Gain total de Diaspo\'Actif', cfaEur(d.gain_total), 'commissions + revenus directs', '#6d28d9')
+        + '<div class="card" style="color:#b91c1c;display:flex;align-items:center;">Montant retirable indisponible pour le moment.</div>';
+    }
+    if (w) {
+      CFA_SOLDE = Number(w.solde_commission_disponible) || 0;
+      sol.innerHTML = '<strong style="font-size:18px;">' + cfaEur(CFA_SOLDE) + '</strong> retirable maintenant · ' + cfaEur(w.solde_commission_reserve || 0) + ' en réserve (' + (w.reserve_jours || 7) + ' jours)';
+      const r = w.commission_retraits || [];
+      document.getElementById('cfa-retraits').innerHTML = r.length ? r.map(function (x) {
+        const c = x.statut === 'traite' ? '#10b981' : x.statut === 'echoue' ? '#ef4444' : '#f59e0b';
+        const lib = x.statut === 'traite' ? 'versé' : x.statut === 'echoue' ? 'échoué' : 'en cours';
+        return '<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 10px;border-bottom:1px solid var(--border);font-size:12px;"><span>' + cfaEsc(String(x.created_at || '').slice(0, 16).replace('T', ' ')) + ' · ' + cfaEsc(x.admin_nom || '—') + '</span><span><strong>' + cfaEur(x.montant) + '</strong> — <span style="color:' + c + ';">' + lib + '</span>' + (x.erreur_msg ? ' <em style="color:#b91c1c;">(' + cfaEsc(x.erreur_msg) + ')</em>' : '') + '</span></div>';
+      }).join('') : '<div style="color:var(--muted);font-size:12px;padding:10px;">Aucun retrait de commission pour l\'instant.</div>';
+    } else {
+      sol.textContent = 'Solde indisponible pour le moment.';
+    }
+    const th = 'padding:8px 10px;';
+    const tableau = function (entete, lignes) {
+      return '<table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr style="background:#f8fafc;border-bottom:2px solid var(--border);">' + entete.map(function (e, i) { return '<th style="' + th + 'text-align:' + (i ? 'right' : 'left') + ';">' + e + '</th>'; }).join('') + '</tr></thead><tbody>' + lignes + '</tbody></table>';
+    };
+    document.getElementById('cfa-modules').innerHTML = d.par_module.length
+      ? tableau(['Module', 'Paiements', 'Brut', 'Commission', 'Net vendeurs'], d.par_module.map(function (x) {
+        return '<tr style="border-bottom:1px solid var(--border);"><td style="' + th + 'font-weight:600;">' + cfaEsc(x.emoji) + ' ' + cfaEsc(x.nom) + '</td><td style="' + th + 'text-align:right;">' + x.nb + '</td><td style="' + th + 'text-align:right;">' + cfaEur(x.brut) + '</td><td style="' + th + 'text-align:right;font-weight:800;">' + cfaEur(x.commission) + '</td><td style="' + th + 'text-align:right;">' + cfaEur(x.net) + '</td></tr>';
+      }).join(''))
+      : '<div style="color:var(--muted);font-size:13px;padding:8px;">Aucun paiement validé sur cette période.</div>';
+    document.getElementById('cfa-mois-liste').innerHTML = d.par_mois.length
+      ? tableau(['Mois', 'Paiements', 'Brut', 'Commission'], d.par_mois.map(function (x) {
+        return '<tr style="border-bottom:1px solid var(--border);"><td style="' + th + 'font-weight:600;">' + cfaEsc(x.mois) + '</td><td style="' + th + 'text-align:right;">' + x.nb + '</td><td style="' + th + 'text-align:right;">' + cfaEur(x.brut) + '</td><td style="' + th + 'text-align:right;font-weight:800;">' + cfaEur(x.commission) + '</td></tr>';
+      }).join(''))
+      : '<div style="color:var(--muted);font-size:13px;padding:8px;">Aucun paiement sur les 12 derniers mois.</div>';
+  }
+  async function cfaRetirer(tout) {
+    const montant = tout ? (Number(CFA_SOLDE) || 0) : parseFloat(document.getElementById('cfa-montant').value);
+    if (!montant || montant <= 0) { showToast?.('Indiquez un montant valide (ou rien de retirable pour le moment).', 'warning'); return; }
+    if (!confirm('Confirmer le retrait de ' + montant.toFixed(2) + ' € vers la banque de Diaspo\'Actif ?')) return;
+    try {
+      const r = await api('POST', '/admin/wallet/withdraw', { montant });
+      showToast?.(r.statut === 'traite' ? '✅ Virement envoyé vers votre banque.' : 'Retrait enregistré.', 'success');
+      document.getElementById('cfa-montant').value = '';
+      await loadCentreFinancierAdmin();
+    } catch (e) {
+      showToast?.(e.message || 'Erreur lors du retrait.', 'danger');
+    }
+  }
+  /* Rattrapage : commissions de formations restées à 0 au registre. Aperçu d'abord, écriture seulement après confirmation. Ne touche ni soldes ni retraits. */
+  async function cfaRattraper() {
+    try {
+      const ap = await api('POST', '/admin/centre-financier/rattraper', { appliquer: false });
+      if (!ap.lignes) { showToast?.('Rien à rattraper : toutes les commissions de formations sont déjà enregistrées.', 'success'); return; }
+      if (!confirm(ap.lignes + ' paiement(s) de formation sont enregistrés sans commission. Ajouter ' + ap.commission_ajoutee.toFixed(2) + ' € de commission au registre ?\n\n(Les soldes des vendeurs et vos retraits ne sont pas modifiés.)')) return;
+      const r = await api('POST', '/admin/centre-financier/rattraper', { appliquer: true });
+      showToast?.('✅ ' + r.lignes + ' ligne(s) corrigée(s) : +' + r.commission_ajoutee.toFixed(2) + ' € de commission.', 'success');
+      await loadCentreFinancierAdmin();
+    } catch (e) {
+      showToast?.(e.message || 'Rattrapage impossible.', 'danger');
+    }
+  }
+  window.loadCentreFinancierAdmin = loadCentreFinancierAdmin;
+  window.cfaRetirer = cfaRetirer;
+  window.cfaRattraper = cfaRattraper;
+
+  /* Comptes de réception (2026-12-17, onglets par moyen de paiement le 2026-12-20) : états seulement, jamais d'IBAN ni de numéro. */
+  var crPage = 1, CR_MOYEN = 'stripe', CR_DERNIER = null;
+  const CR_MOYENS = [
+    ['stripe', '💳 Stripe (RIB)'], ['paypal', '🅿️ PayPal'], ['mobile', '📱 Paiement mobile']
+  ];
+  const CR_COULEURS = {
+    valide: ['#d1fae5', '#065f46'], verification: ['#dbeafe', '#1e40af'],
+    inacheve: ['#fef3c7', '#92400e'], non_cree: ['#e5e7eb', '#374151']
+  };
+  const crEsc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const crDate = (d) => d ? new Date(String(d).replace(' ', 'T') + (String(d).includes('Z') ? '' : 'Z')).toLocaleDateString('fr-FR') : '—';
+
+  function crChoisirMoyen(code) { CR_MOYEN = code; crPage = 1; document.getElementById('cr-etat').value = ''; document.getElementById('cr-q').value = ''; loadComptesReception(); }
+
+  async function loadComptesReception() {
+    const etat = document.getElementById('cr-etat').value;
+    const q = document.getElementById('cr-q').value.trim();
+    const qs = new URLSearchParams({ page: String(crPage), moyen: CR_MOYEN });
+    if (etat) qs.set('etat', etat);
+    if (q) qs.set('q', q);
+    const r = await api('GET', '/admin/comptes-reception?' + qs.toString()).catch(() => null);
+    const corps = document.getElementById('cr-corps');
+    if (!r) { corps.innerHTML = '<tr><td colspan="6" style="padding:16px;color:#991b1b;">Chargement impossible. Réessayez.</td></tr>'; return; }
+    CR_DERNIER = r;
+
+    document.getElementById('cr-onglets').innerHTML = CR_MOYENS.map(([code, lib]) => {
+      const actif = code === CR_MOYEN;
+      return '<button type="button" role="tab" aria-selected="' + actif + '" onclick="crChoisirMoyen(\'' + code + '\')" style="padding:9px 18px;border-radius:10px;font-weight:800;font-size:13.5px;cursor:pointer;border:1px solid ' + (actif ? '#d4a853' : 'var(--border)') + ';background:' + (actif ? '#1b3a6b' : 'transparent') + ';color:' + (actif ? '#fff' : 'var(--text)') + ';">' + lib + '</button>';
+    }).join('');
+
+    document.getElementById('cr-statut-moyen').innerHTML = r.ouvert
+      ? '<div style="background:#064e3b;color:#fff;border-radius:10px;padding:11px 16px;font-size:13.5px;font-weight:700;">✅ ' + crEsc(r.moyen_libelle) + ' est ouvert sur la plateforme : les initiatives peuvent le connecter, et vous pouvez les relancer.</div>'
+      : '<div style="background:#7c2d12;color:#fff;border-radius:10px;padding:11px 16px;font-size:13.5px;line-height:1.55;"><strong>⛔ ' + crEsc(r.moyen_libelle) + ' n\'est pas encore ouvert.</strong><br>' + crEsc(r.message_ouverture || '') + '<br><span style="opacity:.9;">Les relances sont bloquées tant que ce n\'est pas ouvert, pour ne pas renvoyer les initiatives vers un service qui ne marche pas.</span></div>';
+
+    const sel = document.getElementById('cr-etat'); const garde = sel.value;
+    sel.innerHTML = '<option value="">Tous les états</option>' + ['valide', 'verification', 'inacheve', 'non_cree'].map((c) => '<option value="' + c + '">' + crEsc(r.etats[c]) + '</option>').join('');
+    sel.value = garde;
+
+    document.getElementById('cr-compteurs').innerHTML = ['valide', 'verification', 'inacheve', 'non_cree'].map((code) =>
+      '<div class="card stat-card" style="cursor:pointer;" onclick="document.getElementById(\'cr-etat\').value=\'' + code + '\';crPage=1;loadComptesReception()">' +
+      '<div style="font-size:22px;font-weight:800;color:' + CR_COULEURS[code][1] + ';">' + (r.compteurs[code] || 0) + '</div><div class="stat-label">' + crEsc(r.etats[code]) + '</div></div>').join('');
+    document.getElementById('cr-resume').textContent = r.total + ' initiative(s) avec un titulaire';
+
+    const bt = document.getElementById('cr-relancer-tous');
+    bt.textContent = '🔔 Relancer les ' + (r.nb_relancables_en_masse || 0) + ' qui ont commencé sans terminer';
+    bt.disabled = !r.ouvert || !(r.nb_relancables_en_masse > 0);
+    bt.style.opacity = bt.disabled ? '.45' : '1'; bt.style.cursor = bt.disabled ? 'not-allowed' : 'pointer';
+
+    corps.innerHTML = r.initiatives.length ? r.initiatives.map((l) => {
+      const c = CR_COULEURS[l.etat] || CR_COULEURS.non_cree;
+      const peut = l.relancable && r.ouvert;
+      const rel = l.derniere_relance ? '<div style="font-size:11px;color:var(--muted);margin-top:3px;">Dernière relance : ' + crDate(l.derniere_relance) + (l.nb_relances > 1 ? ' (' + l.nb_relances + ' au total)' : '') + '</div>' : '';
+      const bouton = l.relancable
+        ? '<button type="button" ' + (peut ? '' : 'disabled ') + 'onclick="crRelancer(' + l.initiative_id + ')" style="padding:5px 11px;border-radius:8px;border:1px solid #92400e;background:' + (peut ? '#92400e' : 'transparent') + ';color:' + (peut ? '#fff' : 'var(--muted)') + ';font-weight:800;font-size:12px;cursor:' + (peut ? 'pointer' : 'not-allowed') + ';">🔔 Relancer</button>'
+        : '<span style="font-size:12px;color:var(--muted);">Rien à faire</span>';
+      return '<tr style="border-top:1px solid var(--border);"><td style="padding:8px;font-weight:700;">' + crEsc(l.initiative_nom) + '</td>' +
+        '<td style="padding:8px;">' + crEsc(l.proprietaire_nom || '—') + '</td><td style="padding:8px;">' + crEsc(l.type || '—') + '</td>' +
+        '<td style="padding:8px;"><span style="background:' + c[0] + ';color:' + c[1] + ';font-size:11.5px;font-weight:800;padding:2px 9px;border-radius:99px;">' + crEsc(l.etat_libelle) + '</span></td>' +
+        '<td style="padding:8px;color:var(--muted);">' + crDate(l.derniere_maj) + '</td>' +
+        '<td style="padding:8px;">' + bouton + rel + '</td></tr>';
+    }).join('') : '<tr><td colspan="6" style="padding:16px;color:var(--muted);">Aucune initiative pour ce filtre.</td></tr>';
+    const pages = Math.max(1, Math.ceil((r.nb_affichees || 0) / r.limite));
+    document.getElementById('cr-page').textContent = 'Page ' + r.page + ' / ' + pages;
+    document.getElementById('cr-prec').disabled = r.page <= 1;
+    document.getElementById('cr-suiv').disabled = r.page >= pages;
+  }
+
+  /* Relance : une initiative (id) ou toutes celles qui ont commencé sans terminer (null). Confirmation avant l'envoi en masse. */
+  async function crRelancer(id) {
+    const nom = (CR_MOYENS.find((m) => m[0] === CR_MOYEN) || [])[1] || CR_MOYEN;
+    if (id == null) {
+      const n = CR_DERNIER ? CR_DERNIER.nb_relancables_en_masse : 0;
+      if (!confirm('Envoyer un rappel (e-mail + notification) aux ' + n + ' initiative(s) qui ont commencé ' + nom + ' sans terminer ?\n\nUne initiative déjà relancée il y a moins de 24 h sera ignorée.')) return;
+    } else if (!confirm('Envoyer un rappel (e-mail + notification) à cette initiative pour terminer ' + nom + ' ?')) return;
+    const r = await api('POST', '/admin/comptes-reception/relancer', id == null ? { moyen: CR_MOYEN, tous: true } : { moyen: CR_MOYEN, initiative_id: id }).catch((e) => ({ error: (e && e.message) || 'Envoi impossible.' }));
+    if (r && r.error) { alert(r.error); return; }
+    let msg = r.envoyees + ' rappel(s) envoyé(s) sur ' + r.demandees + '.';
+    if (r.ignorees && r.ignorees.length) msg += '\n' + r.ignorees.length + ' ignoré(s) : ' + r.ignorees.slice(0, 5).map((x) => x.initiative_nom + ' (' + x.raison + ')').join(', ') + (r.ignorees.length > 5 ? '…' : '');
+    alert(msg);
+    loadComptesReception();
+  }
+  window.crChoisirMoyen = crChoisirMoyen; window.crRelancer = crRelancer;
+
   async function loadFinances() {
     finInitFiltres();
     const r = await api("GET", "/admin/finances?" + finQueryString()).catch(() => null);
@@ -12077,52 +12373,134 @@ async function submitAccordDirect(){
   }
 
   // ══ TRANSACTIONS (registre universel wallet_ledger — succès + échecs, tous modules) ═══════
-  let TX_ANNEE = "", TX_MOIS = "", TX_PAGE = 1, TX_LIMITE = 50;
+  /* Enrichi le 2026-12-20 : cartes de synthèse, filtres (année, mois, module, statut, devise, recherche),
+     colonnes vendeur / commission / net / devise / moyen, lien du reçu, récapitulatifs par module et par mois,
+     export CSV. Les totaux viennent du serveur (toutes les lignes du filtre) et sont séparés par devise. */
+  const TX_MODULES = { boutique:"Boutique", billetterie:"Billetterie", inscription:"Inscription à un événement", formation_inscription:"Formation",
+    formation:"Formation", adhesion:"Adhésion", accreditation:"Abonnement Premium", abonnement:"Abonnement", cagnotte:"Cagnotte", kofi:"Koffi" };
+  const TX_STATUTS_FR = { valide:["Payé","#d1fae5","#065f46"], echoue:["Échoué","#fee2e2","#991b1b"], rembourse:["Remboursé","#fef3c7","#92400e"],
+    annule:["Annulé","#f3f4f6","#374151"], en_attente:["En attente","#e0e7ff","#3730a3"] };
+  const TX_MOYENS = { stripe:"Carte (Stripe)", paypal:"PayPal", flutterwave:"Mobile Money", especes:"Espèces", virement:"Virement", cheque:"Chèque" };
+  let TX_PAGE = 1, TX_TOTAL_PAGES = 1, TX_TIMER = null;
+  const txLib = c => TX_MODULES[c] || c || "—";
+  function txMontant(n, devise) {
+    const v = Number(n) || 0;
+    try { return new Intl.NumberFormat("fr-FR", { style:"currency", currency: devise || "EUR" }).format(v); }
+    catch (_) { return v.toLocaleString("fr-FR", { minimumFractionDigits:2, maximumFractionDigits:2 }) + " " + (devise || ""); }
+  }
+  function txMoisLib(ym) {
+    const [a, m] = String(ym || "").split("-");
+    const noms = ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+    return (noms[parseInt(m, 10) - 1] || m || "—") + " " + (a || "");
+  }
   function txInitFiltres() {
     const selAnnee = document.getElementById("tx-filtre-annee");
     if (selAnnee && selAnnee.options.length <= 1) {
       const annee = new Date().getFullYear();
-      for (let i = 0; i < 5; i++) selAnnee.insertAdjacentHTML("beforeend", `<option value="${annee-i}">${annee-i}</option>`);
+      for (let i = 0; i < 5; i++) selAnnee.insertAdjacentHTML("beforeend", '<option value="' + (annee-i) + '">' + (annee-i) + '</option>');
     }
     const selMois = document.getElementById("tx-filtre-mois");
     if (selMois && selMois.options.length <= 1) {
       ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"].forEach((m,i) =>
-        selMois.insertAdjacentHTML("beforeend", `<option value="${String(i+1).padStart(2,"0")}">${m}</option>`));
+        selMois.insertAdjacentHTML("beforeend", '<option value="' + String(i+1).padStart(2,"0") + '">' + m + '</option>'));
     }
   }
-  function txFiltrer() {
-    TX_ANNEE = document.getElementById("tx-filtre-annee")?.value || "";
-    TX_MOIS = document.getElementById("tx-filtre-mois")?.value || "";
-    TX_PAGE = 1;
-    loadTransactions();
+  /* Les menus « module » et « devise » se remplissent avec ce que le registre contient réellement. */
+  function txRemplirMenu(id, valeurs, libelle) {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const actuel = sel.value;
+    const premier = sel.options[0].outerHTML;
+    sel.innerHTML = premier + (valeurs || []).map(v => '<option value="' + esc(v) + '">' + esc(libelle(v)) + '</option>').join("");
+    sel.value = actuel;
   }
-  function txPage(delta) { TX_PAGE = Math.max(1, TX_PAGE + delta); loadTransactions(); }
+  function txFiltres() {
+    const g = id => (document.getElementById(id)?.value || "").trim();
+    return { annee:g("tx-filtre-annee"), mois:g("tx-filtre-mois"), module:g("tx-filtre-module"), statut:g("tx-filtre-statut"), devise:g("tx-filtre-devise"), q:g("tx-recherche") };
+  }
+  function txQuery(extra) {
+    const qs = new URLSearchParams();
+    const f = txFiltres();
+    Object.keys(f).forEach(k => { if (f[k]) qs.set(k, f[k]); });
+    Object.keys(extra || {}).forEach(k => qs.set(k, extra[k]));
+    return qs.toString();
+  }
+  function txFiltrer() { TX_PAGE = 1; loadTransactions(); }
+  function txRecherche() { clearTimeout(TX_TIMER); TX_TIMER = setTimeout(txFiltrer, 350); }
+  function txReset() {
+    ["tx-recherche","tx-filtre-annee","tx-filtre-mois","tx-filtre-module","tx-filtre-statut","tx-filtre-devise"].forEach(id => { const e = document.getElementById(id); if (e) e.value = ""; });
+    txFiltrer();
+  }
+  function txPage(delta) { TX_PAGE = Math.min(Math.max(1, TX_PAGE + delta), TX_TOTAL_PAGES); loadTransactions(); }
+  function txExport() { window.open("/api/admin/transactions/export?" + txQuery(), "_blank", "noopener"); }
+  /* Ce code vit dans une fonction (async () => {...})() : les attributs onclick/onchange du HTML ne voient que window.*.
+     Avant le 2026-12-20, les filtres et la pagination de cet onglet appelaient txFiltrer()/txPage() sans les exposer : ils ne répondaient pas. */
+  Object.assign(window, { txFiltrer, txRecherche, txReset, txPage, txExport });
+
+  function txCartes(r) {
+    const devs = r.par_devise || [];
+    const lignes = champ => devs.length ? devs.map(d => '<div>' + txMontant(d[champ], d.devise) + '</div>').join("") : '<div>—</div>';
+    const nb = champ => devs.reduce((s, d) => s + (d[champ] || 0), 0);
+    const carte = (titre, valeur, couleur, note) => '<div class="card" style="padding:12px 14px;"><div style="font-size:11.5px;color:var(--muted);font-weight:600;">' + titre +
+      '</div><div style="font-size:19px;font-weight:800;margin-top:4px;color:' + couleur + ';line-height:1.35;">' + valeur + '</div>' + (note ? '<div style="font-size:11px;color:var(--muted);margin-top:2px;">' + note + '</div>' : '') + '</div>';
+    document.getElementById("tx-cartes").innerHTML =
+      carte("Encaissé (payé)", lignes("brut"), "#065f46", nb("nb_valides") + " paiement(s) confirmé(s)") +
+      carte("Commission Diaspo'Actif", lignes("commission"), "#1B3A6B", "sur les paiements confirmés") +
+      carte("Net reversé aux vendeurs", lignes("net"), "#374151", "montant − commission − frais") +
+      carte("Paiements échoués", '<div>' + nb("nb_echecs") + '</div>', nb("nb_echecs") ? "#991b1b" : "#374151", nb("nb_attente") + " en attente") +
+      carte("Remboursés / annulés", '<div>' + nb("nb_rembourses") + '</div>', "#92400e", devs.some(d => d.rembourse_montant) ? devs.filter(d => d.rembourse_montant).map(d => txMontant(d.rembourse_montant, d.devise)).join(" · ") : "");
+  }
+  function txRecaps(r) {
+    const lignesModule = (r.par_module || []).map(x => '<tr style="border-top:1px solid var(--border);text-align:right;"><td style="text-align:left;padding:6px;font-weight:600;">' + esc(txLib(x.module)) + '</td><td style="padding:6px;">' + x.nb + '</td><td style="padding:6px;">' + txMontant(x.brut, x.devise) + '</td><td style="padding:6px;">' + txMontant(x.commission, x.devise) + '</td></tr>').join("");
+    document.getElementById("tx-recap-module").innerHTML = lignesModule || '<tr><td colspan="4" style="padding:14px;text-align:center;color:var(--muted);">Aucun paiement confirmé pour ce filtre.</td></tr>';
+    const maxParDevise = {};
+    (r.par_mois || []).forEach(x => { maxParDevise[x.devise] = Math.max(maxParDevise[x.devise] || 0, x.brut); });
+    const lignesMois = (r.par_mois || []).map(x => {
+      const pct = maxParDevise[x.devise] ? Math.round(x.brut / maxParDevise[x.devise] * 100) : 0;
+      return '<tr style="border-top:1px solid var(--border);text-align:right;"><td style="text-align:left;padding:6px;font-weight:600;white-space:nowrap;">' + esc(txMoisLib(x.ym)) +
+        '<div style="height:4px;border-radius:3px;background:#e5e7eb;margin-top:4px;min-width:70px;"><div style="height:4px;border-radius:3px;background:#2563EB;width:' + pct + '%;"></div></div></td><td style="padding:6px;">' + x.nb +
+        '</td><td style="padding:6px;">' + txMontant(x.brut, x.devise) + '</td><td style="padding:6px;">' + txMontant(x.commission, x.devise) + '</td></tr>';
+    }).join("");
+    document.getElementById("tx-recap-mois").innerHTML = lignesMois || '<tr><td colspan="4" style="padding:14px;text-align:center;color:var(--muted);">Aucun paiement confirmé pour ce filtre.</td></tr>';
+  }
   async function loadTransactions() {
     txInitFiltres();
-    const qs = new URLSearchParams();
-    if (TX_ANNEE) qs.set("annee", TX_ANNEE);
-    if (TX_MOIS) qs.set("mois", TX_MOIS);
-    qs.set("page", TX_PAGE);
-    const r = await api("GET", `/admin/transactions?${qs.toString()}`).catch(() => ({}));
-    const STATUT_TX = { valide:"#d1fae5:#065f46", echoue:"#fee2e2:#991b1b", rembourse:"#fef3c7:#92400e", annule:"#fef3c7:#92400e", en_attente:"#e0e7ff:#3730a3" };
+    const r = await api("GET", "/admin/transactions?" + txQuery({ page: TX_PAGE })).catch(() => null);
     const tbody = document.getElementById("tx-table");
     if (!tbody) return;
-    tbody.innerHTML = (r.transactions||[]).map(t => {
-      const [bg,col] = (STATUT_TX[t.statut]||"#f3f4f6:#374151").split(":");
-      return `<tr style="border-bottom:1px solid var(--border);">
-        <td style="padding:10px 16px;font-family:monospace;font-size:11px;color:var(--muted);">${t.reference||"—"}</td>
-        <td style="padding:8px;font-size:13px;font-weight:600;">${esc(t.user_nom||"—")}</td>
-        <td style="padding:8px;font-size:12px;color:var(--muted);">${esc(t.user_email||"—")}</td>
-        <td style="padding:8px;text-align:center;font-size:12px;">${t.type||"—"}</td>
-        <td style="padding:8px;text-align:right;font-weight:700;">${(t.montant||0).toFixed(2)} €</td>
-        <td style="padding:8px;text-align:center;">
-          <span style="background:${bg};color:${col};padding:2px 10px;border-radius:20px;font-size:11px;font-weight:700;">${t.statut}</span>
-        </td>
-        <td style="padding:8px;text-align:center;font-size:11px;color:var(--muted);">${(t.date_transaction||"").slice(0,16)}</td>
-      </tr>`;
-    }).join("") || `<tr><td colspan="7" style="padding:24px;text-align:center;color:var(--muted);">Aucune transaction.</td></tr>`;
+    if (!r || !r.transactions) {
+      tbody.innerHTML = '<tr><td colspan="12" style="padding:24px;text-align:center;color:#991b1b;">Impossible de charger les transactions. Réessayez dans un instant.</td></tr>';
+      return;
+    }
+    txRemplirMenu("tx-filtre-module", r.modules, txLib);
+    txRemplirMenu("tx-filtre-devise", r.devises, v => v);
+    txCartes(r);
+    txRecaps(r);
+    tbody.innerHTML = (r.transactions || []).map(t => {
+      const st = TX_STATUTS_FR[t.statut] || [t.statut, "#f3f4f6", "#374151"];
+      const date = String(t.date_transaction || "").slice(0, 16).replace("T", " ");
+      const moyen = t.moyen_paiement ? (TX_MOYENS[t.moyen_paiement] || t.moyen_paiement) : "—";
+      return '<tr style="border-bottom:1px solid var(--border);">' +
+        '<td style="padding:9px 10px;white-space:nowrap;color:var(--muted);font-size:11.5px;">' + esc(date) + '</td>' +
+        '<td style="padding:8px;font-family:monospace;font-size:11px;color:var(--muted);">' + esc(t.reference || "—") + '</td>' +
+        '<td style="padding:8px;"><div style="font-weight:600;">' + esc(t.acheteur_nom || "—") + '</div><div style="font-size:11px;color:var(--muted);">' + esc(t.acheteur_email || "") + '</div></td>' +
+        '<td style="padding:8px;"><div style="font-weight:600;">' + esc(txLib(t.module)) + '</div><div style="font-size:11px;color:var(--muted);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + esc(t.source_label || "") + '">' + esc(t.source_label || "") + '</div></td>' +
+        '<td style="padding:8px;">' + esc(t.vendeur_nom || "—") + '</td>' +
+        '<td style="padding:8px;text-align:right;font-weight:700;white-space:nowrap;">' + txMontant(t.montant, t.devise) + '</td>' +
+        '<td style="padding:8px;text-align:right;white-space:nowrap;">' + txMontant(t.commission, t.devise) + '</td>' +
+        '<td style="padding:8px;text-align:right;white-space:nowrap;">' + txMontant(t.montant_net, t.devise) + '</td>' +
+        '<td style="padding:8px;text-align:center;font-size:11.5px;">' + esc(t.devise || "") + '</td>' +
+        '<td style="padding:8px;font-size:11.5px;">' + esc(moyen) + '</td>' +
+        '<td style="padding:8px;text-align:center;"><span style="background:' + st[1] + ';color:' + st[2] + ';padding:2px 10px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap;">' + esc(st[0]) + '</span></td>' +
+        '<td style="padding:8px 10px;text-align:center;">' + (t.lien_recu ? '<a href="' + esc(t.lien_recu) + '" target="_blank" rel="noopener" style="color:#2563EB;font-weight:700;text-decoration:none;font-size:12px;">🧾 Reçu</a>' : '<span style="color:var(--muted);">—</span>') + '</td>' +
+        '</tr>';
+    }).join("") || '<tr><td colspan="12" style="padding:24px;text-align:center;color:var(--muted);">Aucune transaction pour ce filtre.</td></tr>';
+    TX_TOTAL_PAGES = Math.max(1, Math.ceil((r.total || 0) / (r.limite || 50)));
     const totalEl = document.getElementById("tx-total");
-    if (totalEl) totalEl.textContent = `${r.total||0} transaction(s) — page ${r.page||1}`;
+    if (totalEl) totalEl.textContent = (r.total || 0) + " transaction(s) — page " + (r.page || 1) + " / " + TX_TOTAL_PAGES;
+    const pr = document.getElementById("tx-prec"), su = document.getElementById("tx-suiv");
+    if (pr) pr.disabled = (r.page || 1) <= 1;
+    if (su) su.disabled = (r.page || 1) >= TX_TOTAL_PAGES;
   }
 
   // ══ MEMBRES ═════════════════════════════════════════════════

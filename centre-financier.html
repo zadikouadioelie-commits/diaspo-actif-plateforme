@@ -41,6 +41,11 @@
 .cf-table th{color:var(--muted,#6b7280);font-size:11px;text-transform:uppercase;}
 .cf-badge{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:99px;text-transform:uppercase;}
 .cf-badge.valide,.cf-badge.traite,.cf-badge.active{background:#d1fae5;color:#065f46;}
+.cf-badge.rib-valide{background:#d1fae5;color:#065f46;}
+.cf-badge.rib-verification{background:#dbeafe;color:#1e40af;}
+.cf-badge.rib-inacheve{background:#fef3c7;color:#92400e;}
+.cf-badge.rib-non_cree{background:#e5e7eb;color:#374151;}
+.cf-badge{text-transform:none;font-size:12px;}
 .cf-badge.en_attente,.cf-badge.demande,.cf-badge.pending{background:#fef3c7;color:#92400e;}
 .cf-badge.rembourse,.cf-badge.annule,.cf-badge.echoue,.cf-badge.rejected{background:#fee2e2;color:#991b1b;}
 .cf-provider-row{display:flex;align-items:center;justify-content:space-between;padding:12px;border:1px solid var(--border,#e5e7eb);border-radius:10px;margin-bottom:8px;}
@@ -233,11 +238,12 @@ function cfRenderComptes(el) {
         <div class="cf-provider-row">
           <div>
             <strong>${cfEsc(d.connect.initiative_nom)}</strong>
-            <div style="font-size:12px;color:var(--muted);margin-top:2px;">Statut : <span class="cf-badge ${d.connect.statut}">${cfEsc(d.connect.statut)}</span>
-              ${d.connect.payouts_enabled ? ' · ✅ Virements activés' : ' · ⏳ Virements non encore activés'}</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px;">Compte bancaire (RIB) : <span class="cf-badge rib-${cfEsc(d.connect.rib ? d.connect.rib.code : 'non_cree')}">${cfEsc(d.connect.rib ? d.connect.rib.libelle : 'Compte non créé')}</span></div>
+            ${d.connect.rib ? `<div style="font-size:12px;color:var(--muted);margin-top:4px;">${cfEsc(d.connect.rib.detail)}</div>` : ''}
           </div>
           <button class="btn-primary btn-sm" onclick="cfConnectOnboard(${d.connect.initiative_id}${d.connect.connecte ? '' : ", 'cf-connect-type'"})">${d.connect.connecte ? 'Gérer / Compléter' : 'Connecter Stripe'}</button>
         </div>
+        ${d.connect.connecte ? `<div id="cf-rib-zone" style="margin-top:12px;border-top:1px solid var(--border);padding-top:12px;font-size:13px;"></div>` : ''}
       ` : `
         <div class="cf-empty">Vous devez posséder une Initiative pour connecter un compte de réception. <a href="dashboard-initiative.html">Créer mon initiative →</a></div>
       `}
@@ -266,6 +272,7 @@ function cfRenderComptes(el) {
       <p style="font-size:12.5px;color:var(--muted);margin-top:-6px;">Non connectés pour l'instant — l'architecture est prête à les accueillir dès que les intégrations officielles seront disponibles (mobile money, etc.).</p>
     </div>
   `;
+  if (d.connect && d.connect.connecte) cfChargerRib(d.connect.initiative_id);
 }
 /* Choix « particulier ou structure » (2026-12-03) — affiché uniquement quand le compte reste à
    créer : le type est transmis à Stripe à la création et n'est plus modifiable ensuite. Même
@@ -292,6 +299,61 @@ async function cfConnectOnboard(initiativeId, zoneChoix) {
     const r = await api('POST', `/initiatives/${initiativeId}/connect/onboard`, coche ? { business_type: coche.value } : undefined);
     if (r.url) window.location.href = r.url;
   } catch(e) { cfToast(e.message || 'Erreur Stripe Connect', 'error'); }
+}
+/* ── Compte bancaire (RIB) — état lu chez Stripe + modification (2026-12-17) ──
+   Le RIB n'est jamais saisi ni conservé ici : « Modifier » ouvre l'espace sécurisé de Stripe, après
+   confirmation du mot de passe. On n'affiche que la banque et les 4 derniers chiffres, lus en direct. */
+async function cfChargerRib(initiativeId) {
+  const zone = document.getElementById('cf-rib-zone');
+  if (!zone) return;
+  zone.innerHTML = '<span style="color:var(--muted);">Lecture du compte bancaire chez Stripe…</span>';
+  try {
+    const r = await api('GET', `/initiatives/${initiativeId}/connect/compte-bancaire`);
+    const c = r.compte;
+    let ligne;
+    if (c && c.rib_present) {
+      ligne = `🏦 <strong>${cfEsc(c.banque || 'Compte bancaire')}</strong> · •••• ${cfEsc(c.quatre_derniers || '????')}${c.pays ? ' · ' + cfEsc(c.pays) : ''}${c.devise ? ' · ' + cfEsc(c.devise) : ''}`;
+    } else if (c) {
+      ligne = '🏦 Aucun compte bancaire n\'est encore enregistré chez Stripe.';
+    } else {
+      ligne = '🏦 Le détail du compte bancaire n\'est pas disponible pour le moment.';
+    }
+    const attente = c && c.pieces_demandees > 0 ? `<div style="margin-top:6px;color:#92400e;">⏳ Stripe attend encore ${c.pieces_demandees} information(s) : utilisez « Gérer / Compléter ».</div>` : '';
+    const blocage = r.blocage ? `<div style="margin-top:6px;color:#991b1b;">⚠️ ${cfEsc(r.blocage)}</div>` : '';
+    const bouton = r.modifiable
+      ? `<button class="btn-outline btn-sm" style="margin-top:10px;" onclick="cfOuvrirModifRib(${initiativeId})">✏️ Modifier mon compte bancaire</button>`
+      : `<div style="margin-top:8px;color:var(--muted);">Terminez d'abord le formulaire Stripe (« Gérer / Compléter ») : vous pourrez ensuite modifier votre compte bancaire ici.</div>`;
+    zone.innerHTML = `<div>${ligne}</div>${attente}${blocage}${bouton}<div id="cf-rib-form"></div>
+      <p style="font-size:11.5px;color:var(--muted);margin:10px 0 0;">Votre RIB est saisi et conservé uniquement par Stripe : Diaspo'Actif ne le voit jamais.</p>`;
+  } catch (e) {
+    zone.innerHTML = '<span style="color:#991b1b;">Impossible de lire l\'état du compte bancaire pour le moment.</span>';
+  }
+}
+function cfOuvrirModifRib(initiativeId) {
+  const f = document.getElementById('cf-rib-form');
+  if (!f) return;
+  f.innerHTML = `<div style="margin-top:10px;padding:12px;border:1px solid var(--border);border-radius:10px;">
+    <p style="margin:0 0 8px;font-size:12.5px;">Pour votre sécurité, confirmez votre mot de passe. Vous serez ensuite redirigé vers l'espace sécurisé de Stripe, et un e-mail d'alerte vous sera envoyé.</p>
+    <input type="password" id="cf-rib-mdp" autocomplete="current-password" placeholder="Votre mot de passe" style="padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-family:inherit;width:240px;">
+    <button class="btn-primary btn-sm" id="cf-rib-go" onclick="cfModifierRib(${initiativeId})">Ouvrir mon espace Stripe</button>
+    <button class="btn-outline btn-sm" onclick="document.getElementById('cf-rib-form').innerHTML=''">Annuler</button>
+  </div>`;
+  const champ = document.getElementById('cf-rib-mdp');
+  if (champ) { champ.focus(); champ.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') cfModifierRib(initiativeId); }); }
+}
+async function cfModifierRib(initiativeId) {
+  const champ = document.getElementById('cf-rib-mdp');
+  const bouton = document.getElementById('cf-rib-go');
+  if (!champ || !champ.value) { cfToast('Saisissez votre mot de passe.', 'error'); return; }
+  if (bouton) bouton.disabled = true;
+  try {
+    const r = await api('POST', `/initiatives/${initiativeId}/connect/modifier-compte-bancaire`, { mot_de_passe: champ.value });
+    champ.value = '';
+    if (r.url) window.location.href = r.url;
+  } catch (e) {
+    cfToast(e.message || 'Impossible d\'ouvrir l\'espace Stripe.', 'error');
+    if (bouton) bouton.disabled = false;
+  }
 }
 async function cfPaypalOnboard(initiativeId) {
   try {

@@ -80,11 +80,13 @@
       .cda-verified{display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;border-radius:50%;background:#2563EB;color:#fff;font-size:11px;}
       .cda-officiel-badge{display:inline-flex;align-items:center;gap:5px;background:#0D2B4E;color:#fff;font-size:11px;font-weight:800;padding:4px 10px 4px 6px;border-radius:99px;white-space:nowrap;}
       .cda-officiel-badge img{width:16px;height:16px;border-radius:50%;background:#fff;object-fit:cover;}
+      .cda-officiel-badge img.cda-macaron{width:26px;height:26px;background:transparent;object-fit:contain;margin:-4px 0;}
       .cda-name-badges{display:inline-flex;flex-wrap:wrap;gap:6px;vertical-align:middle;}
       .cda-affil-badge{background:#EEF2FF;color:#3730A3;border:1px solid #C7D2FE;}
       .cda-affil-badge span.cda-affil-badge-emoji{font-size:12px;}
       .cda-partenaire-badge{background:#FFF4EC;color:#B8460E;border:1px solid #F9C6A3;}
-      .cda-affil-item.cda-affil-officiel .cda-affil-logo{border:2px solid #F26422;box-shadow:0 0 0 3px rgba(242,100,34,.15);}
+      .cda-affil-item.cda-affil-officiel .cda-affil-logo{width:64px;height:64px;border:0;background:transparent;box-shadow:none;overflow:visible;}
+      .cda-affil-item.cda-affil-officiel .cda-affil-logo img{object-fit:contain;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35));}
       .cda-affil-item.cda-affil-officiel .cda-affil-nom{color:#0D2B4E;font-weight:800;}
       .cda-affil-officiel-tag{display:block;font-size:9px;color:#F26422;font-weight:800;text-transform:uppercase;margin-top:1px;}
       .cda-actions{padding-top:62px;margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;}
@@ -195,10 +197,11 @@
       const titreInfobulle = officiel
         ? "Adhérent officiel de l'association Diaspo'Actif"
         : `Affilié à ${esc(a.nom)}${a.fonction ? ' — ' + esc(a.fonction) : ''}`;
-      const icone = a.badge_image
+      /* Macaron « Membre de Diaspo'Actif » (2026-12-18) : remplace le logo pour toute affiliation officielle. */
+      const icone = officiel
+        ? `<img class="cda-macaron" src="assets/profil-macaron-membre-diaspoactif.webp" alt="" onerror="this.remove()">`
+        : a.badge_image
         ? `<img src="${esc(a.badge_image)}" alt="" onerror="this.remove()">`
-        : officiel
-        ? `<img src="assets/logo.png" alt="" onerror="this.remove()">`
         : `<span class="cda-affil-badge-emoji">🏢</span>`;
       return `<span class="cda-officiel-badge${officiel ? '' : ' cda-affil-badge'}" title="${titreInfobulle}">${icone}${label}</span>`;
     }

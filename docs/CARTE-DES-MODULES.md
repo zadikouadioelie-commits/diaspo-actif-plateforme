@@ -2,7 +2,7 @@
 
 > Fichier **généré** par `node scripts/carte-des-modules.js` — ne pas le modifier à la main : modifiez `scripts/modules-config.js`, puis relancez la commande.
 
-Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `tests/`) : c'est ce qui permet au site de fonctionner. Cette carte range **chacun des 1060 fichiers** dans **un module de travail**. Pour obtenir un dossier trié par module (copie), lancer : `node scripts/carte-des-modules.js --export <dossier>`.
+Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `tests/`) : c'est ce qui permet au site de fonctionner. Cette carte range **chacun des 1075 fichiers** dans **un module de travail**. Pour obtenir un dossier trié par module (copie), lancer : `node scripts/carte-des-modules.js --export <dossier>`.
 
 ## Les modules
 
@@ -11,12 +11,12 @@ Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `te
 | [01-socle-technique — Socle technique : serveur, base de données, déploiement, outils](#01-socle-technique) | Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mails, sauvegarde, déploiement Vercel, scripts de migration, banc de test commun. | 78 |
 | [02-design-et-interface — Design, styles et composants communs](#02-design-et-interface) | Feuilles de style communes (thème Nuit dorée, adaptation écran), composants d'interface réutilisables, bannières, icônes, logos, animations. | 59 |
 | [03-comptes-connexion-securite — Comptes, connexion et sécurité](#03-comptes-connexion-securite) | Inscription, connexion, mot de passe, vérification d'e-mail, multi-appareils, comptes liés, comptes administrateur junior, accréditations, sécurité informatique, accès délégué. | 41 |
-| [04-profils-annuaire-reseau — Profils, annuaire et recherche](#04-profils-annuaire-reseau) | Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneur, structures et initiatives, immatriculation, score de confiance, QR de profil, contact externe. | 44 |
-| [05-fil-publications-messagerie — Fil d'actualité, publications, reels et messagerie](#05-fil-publications-messagerie) | Fil d'actualité (ordre chronologique, grille), publications et propositions de publication, reels, messagerie et messages sécurisés, relances de messages, notifications, actualités. | 48 |
+| [04-profils-annuaire-reseau — Profils, annuaire et recherche](#04-profils-annuaire-reseau) | Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneur, structures et initiatives, immatriculation, score de confiance, QR de profil, contact externe. | 48 |
+| [05-fil-publications-messagerie — Fil d'actualité, publications, reels et messagerie](#05-fil-publications-messagerie) | Fil d'actualité (ordre chronologique, grille), publications et propositions de publication, reels, messagerie et messages sécurisés, relances de messages, notifications, actualités. | 49 |
 | [06-evenements-billetterie — Événements, billetterie et agenda](#06-evenements-billetterie) | Création et page des événements (dont événement flash), inscriptions, billets, scanner, billetterie, agenda, programmation d'alertes, tracker de séances, partage WhatsApp. | 55 |
 | [07-comptes-rendus — Comptes-rendus d'événements](#07-comptes-rendus) | Rédiger, publier, partager et relancer les comptes-rendus d'événements ; cartouche de rappel ; espace public des comptes-rendus. | 11 |
 | [08-boutiques-vitrines-commerce — Boutiques, vitrines et commerce](#08-boutiques-vitrines-commerce) | Boutiques des comptes (types, rubriques, événements, finance, impact, portfolio, vidéo), exemples de boutiques, panier multi-vendeurs, devis, livraison, retours, commissions, avis. | 147 |
-| [09-paiements-adhesions-cagnottes — Paiements, adhésions, cotisations et cagnottes](#09-paiements-adhesions-cagnottes) | Stripe, PayPal, Mobile Money, remboursements, centre financier, adhésions et cotisations, gestion des adhérents et cartes de membre, cagnottes, bouton Soutenir, litiges. | 41 |
+| [09-paiements-adhesions-cagnottes — Paiements, adhésions, cotisations et cagnottes](#09-paiements-adhesions-cagnottes) | Stripe, PayPal, Mobile Money, remboursements, centre financier, adhésions et cotisations, gestion des adhérents et cartes de membre, cagnottes, bouton Soutenir, litiges. | 50 |
 | [10-premium-abonnements — Premium et abonnements](#10-premium-abonnements) | Offre Premium (avantages, découverte, cycle de vie, renonciation), abonnement des comptes, parrainage, réductions de comptes liés, abonnements Réseau Pro. | 20 |
 | [11-formations — Formations en ligne](#11-formations) | Catalogue, studio de création, parcours, quiz, certificats PDF, documents, paiements des formations, relances, formations en boutique, FORMATION DIASPORA. | 70 |
 | [12-business-plan — Business Plan](#12-business-plan) | Éditeur de Business Plan (canvas, prévisionnel, SWOT, marché, dossier complet, Excel), exemples, évaluation de projets. | 45 |
@@ -29,7 +29,7 @@ Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `te
 | [19-version-telephone — Version téléphone (application)](#19-version-telephone) | L'application téléphone m.html : écran de chaque module, redirection téléphone, installation (PWA), téléchargement de l'appli, invitation. | 48 |
 | [20-administration — Administration et tableaux de bord](#20-administration) | Tableaux de bord de chaque type de compte (utilisateur, initiative, collectivité, partenaire, administrateur…), panneaux d'administration, modération, statistiques, menus. | 24 |
 | [21-medias-films-tutoriels — Médias, films, musiques et tutoriels](#21-medias-films-tutoriels) | Bibliothèque de génériques, animations, musiques et sons ; films « Comment ça marche » et leurs voix ; scénarios de motion ; centre des tutoriels et vidéos tutoriels. | 90 |
-| [22-legal-conformite — Documents légaux et conformité](#22-legal-conformite) | CGU, CGV, mentions légales, politique de confidentialité et de cookies, charte, conformité interne, bandeau de cookies, pied de page légal. | 13 |
+| [22-legal-conformite — Documents légaux et conformité](#22-legal-conformite) | CGU, CGV, mentions légales, politique de confidentialité et de cookies, charte, conformité interne, bandeau de cookies, pied de page légal. | 14 |
 | [23-documentation — Documentation](#23-documentation) | Notes de conception et cahiers des charges. | 4 |
 | [24-outils-de-conception-claude — Outils de conception (Claude Code, Impeccable)](#24-outils-de-conception-claude) | Compétences et réglages de l'assistant de développement (Claude Code) et du contrôle de design (Impeccable). Ne fait pas partie du site. | 1 |
 
@@ -287,7 +287,7 @@ Inscription, connexion, mot de passe, vérification d'e-mail, multi-appareils, c
 
 Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneur, structures et initiatives, immatriculation, score de confiance, QR de profil, contact externe.
 
-44 fichiers.
+48 fichiers.
 
 <details><summary><b>Pages (ce que voit la personne)</b> — 11</summary>
 
@@ -305,7 +305,7 @@ Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneu
 
 </details>
 
-<details><summary><b>Interface : scripts, styles, images (assets/)</b> — 23</summary>
+<details><summary><b>Interface : scripts, styles, images (assets/)</b> — 25</summary>
 
 - `assets/annuaire-cards.css`
 - `assets/annuaire-nuit-doree.css`
@@ -319,6 +319,8 @@ Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneu
 - `assets/immat-type.js`
 - `assets/profil-accueil.js`
 - `assets/profil-checklist.js`
+- `assets/profil-galerie-envoi.js`
+- `assets/profil-macaron-membre-diaspoactif.webp`
 - `assets/profil-nuit-doree.css`
 - `assets/profile-qr.js`
 - `assets/prolonger-fiche.js`
@@ -345,10 +347,12 @@ Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneu
 
 </details>
 
-<details><summary><b>Tests automatiques</b> — 3</summary>
+<details><summary><b>Tests automatiques</b> — 5</summary>
 
 - `tests/invitation-apercu-lien.test.js`
 - `tests/profil-clic-boutique.test.js`
+- `tests/profil-coordonnees-lisibles.test.js`
+- `tests/profil-macaron-galerie.test.js`
 - `tests/reseau-comptes-supprimes.test.js`
 
 </details>
@@ -358,7 +362,7 @@ Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneu
 
 Fil d'actualité (ordre chronologique, grille), publications et propositions de publication, reels, messagerie et messages sécurisés, relances de messages, notifications, actualités.
 
-48 fichiers.
+49 fichiers.
 
 <details><summary><b>Pages (ce que voit la personne)</b> — 4</summary>
 
@@ -414,10 +418,11 @@ Fil d'actualité (ordre chronologique, grille), publications et propositions de 
 
 </details>
 
-<details><summary><b>Tests automatiques</b> — 9</summary>
+<details><summary><b>Tests automatiques</b> — 10</summary>
 
 - `tests/fichiers-refus-messages.test.js`
 - `tests/fil-accueil.test.js`
+- `tests/fil-brouillons.test.js`
 - `tests/message-securise-cle-heritee.test.js`
 - `tests/message-securise.test.js`
 - `tests/mp3-couper.test.js`
@@ -727,7 +732,7 @@ Boutiques des comptes (types, rubriques, événements, finance, impact, portfoli
 
 Stripe, PayPal, Mobile Money, remboursements, centre financier, adhésions et cotisations, gestion des adhérents et cartes de membre, cagnottes, bouton Soutenir, litiges.
 
-41 fichiers.
+50 fichiers.
 
 <details><summary><b>Pages (ce que voit la personne)</b> — 9</summary>
 
@@ -762,11 +767,14 @@ Stripe, PayPal, Mobile Money, remboursements, centre financier, adhésions et co
 
 </details>
 
-<details><summary><b>Serveur : routes et logique (server/, api/)</b> — 12</summary>
+<details><summary><b>Serveur : routes et logique (server/, api/)</b> — 16</summary>
 
+- `server/adhesion-affiliation.js`
 - `server/cagnotte-invitations.js`
+- `server/centre-financier-admin.js`
 - `server/ledger-historique.js`
 - `server/ledger.js`
+- `server/moyens-paiement-admin.js`
 - `server/payments/index.js`
 - `server/payments/paypal-provider.js`
 - `server/payments/pays-couverture.js`
@@ -776,17 +784,23 @@ Stripe, PayPal, Mobile Money, remboursements, centre financier, adhésions et co
 - `server/paypal-client.js`
 - `server/paypal-partner.js`
 - `server/stripe-client.js`
+- `server/stripe-compte-bancaire.js`
 
 </details>
 
-<details><summary><b>Tests automatiques</b> — 6</summary>
+<details><summary><b>Tests automatiques</b> — 11</summary>
 
 - `tests/_faux-stripe-preload.js`
+- `tests/adhesion-affiliation.test.js`
 - `tests/cagnotte-acces.test.js`
+- `tests/centre-financier-admin.test.js`
 - `tests/connect-particuliers.test.js`
 - `tests/fiche-liaison-fin-assistant.test.js`
 - `tests/ledger-historique.test.js`
+- `tests/moyens-paiement-admin.test.js`
 - `tests/paiement-direct.test.js`
+- `tests/stripe-compte-bancaire.test.js`
+- `tests/ventes-transactions-enrichi.test.js`
 
 </details>
 
@@ -1627,7 +1641,7 @@ Bibliothèque de génériques, animations, musiques et sons ; films « Comment �
 
 CGU, CGV, mentions légales, politique de confidentialité et de cookies, charte, conformité interne, bandeau de cookies, pied de page légal.
 
-13 fichiers.
+14 fichiers.
 
 <details><summary><b>Pages (ce que voit la personne)</b> — 7</summary>
 
@@ -1653,6 +1667,12 @@ CGU, CGV, mentions légales, politique de confidentialité et de cookies, charte
 <details><summary><b>Serveur : routes et logique (server/, api/)</b> — 1</summary>
 
 - `server/legal.js`
+
+</details>
+
+<details><summary><b>Tests automatiques</b> — 1</summary>
+
+- `tests/confidentialite-textes-lisibles.test.js`
 
 </details>
 

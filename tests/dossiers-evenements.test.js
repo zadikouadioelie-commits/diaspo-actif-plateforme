@@ -61,6 +61,15 @@ test("colonnesVisibles masque les colonnes vides ; l'export CSV est complet et p
   assert.ok(csv.split("\r\n")[2].endsWith('"Oui"'), "le contact avec compte est joignable sur Diaspo'Actif");
 });
 
+test("CSV pour Excel français : séparateur « ; » et numéro de téléphone groupé pour garder le 0", () => {
+  const plats = [D.aplatirContact({ id: 1, nom: "A B", prenom: "A", nom_famille: "B", email: "a@x.org", telephone: "0679682316" })];
+  const csv = D.csvTexte(plats, ";");
+  const [entete, ligne] = csv.split("\r\n");
+  assert.ok(entete.startsWith('"Prénom";"Nom";"E-mail"'), "colonnes séparées par des points-virgules");
+  assert.ok(ligne.includes('"06 79 68 23 16"'), "le 0 de tête du téléphone survit à Excel");
+  assert.ok(D.csvTexte(plats).split("\r\n")[0].includes('","'), "séparateur par défaut inchangé");
+});
+
 /* ---------- Intégration ---------- */
 let env;
 test.before(async () => { env = await H.demarrer('dossiers-evenements'); });
@@ -197,4 +206,18 @@ test("une personne inscrite est joignable sans demande de contact (message direc
   sql("INSERT INTO contacts_bloques (bloqueur_id, bloque_id) VALUES (?,?)", inscrit.id, orga.id);
   const bloque = await env.call(orga.jar, 'POST', '/api/conversations', { user_id: inscrit.id });
   assert.equal(bloque.status, 403);
+});
+
+test("chaque colonne de contact utilisée par les listes d'événement existe aussi en PostgreSQL (la production)", () => {
+  // db.js ajoute certaines colonnes par PRAGMA (SQLite seulement) : sans miroir dans pg-init.js, la production plante
+  // (« column telephone … does not exist », 2026-12-17) et les listes d'inscrits restent vides.
+  const fs = require("node:fs"), path = require("node:path");
+  const pg = fs.readFileSync(path.join(__dirname, "..", "server", "pg-init.js"), "utf8");
+  const insert = fs.readFileSync(path.join(__dirname, "..", "server", "dossiers-evenements.js"), "utf8")
+    .match(/INSERT INTO listes_diffusion_contacts \(([^)]+)\)/);
+  assert.ok(insert, "requête d'insertion introuvable");
+  const dansLeSchemaDeBase = ["id", "liste_id", "user_id", "email", "nom", "created_at"];
+  for (const col of insert[1].split(",").map((c) => c.trim()).filter((c) => !dansLeSchemaDeBase.includes(c))) {
+    assert.ok(pg.includes("['listes_diffusion_contacts', '" + col + "'"), "colonne absente de pg-init.js : " + col);
+  }
 });

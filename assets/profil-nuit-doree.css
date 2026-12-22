@@ -105,6 +105,12 @@ html body.nd .privacy-section :is(.privacy-label,.p-sec-hd h3,strong,.privacy-se
 html body.nd .privacy-section h3:not([style*="color"]){color:#0D2B4E!important}
 html body.nd .pvz-card .privacy-section :is(.privacy-sub,p,.codes-sub,label){color:#475569!important}
 html body.nd .privacy-section p:not([style*="color:#dc2626"]){color:#475569!important}
+/* 2026-12-19 : « Mes coordonnées » (e-mail, téléphone) était écrit en clair sur le fond blanc de la carte — le texte sans couleur propre héritait de la couleur
+   claire du thème. Tout texte du panneau reprend l'encre foncée ; les champs de saisie (Modifier) aussi ; le vert « confirmée » est assombri pour rester lisible. */
+html body.nd .privacy-section{color:#0D2B4E!important}
+html body.nd .privacy-section :is(#coord-card-body,#identity-card-body,#del-req-zone,#mes-signalements-zone) :is(div,span,b,strong,li):not([style*="color"]){color:#0D2B4E}
+html body.nd .privacy-section :is(input,textarea,select):not(#_){color:#0D2B4E!important;background:#F8FAFC!important;border-color:#CBD5E1!important}
+html body.nd .privacy-section [style*="color:#16a34a" i]:not(#_){color:#15803D!important}
 /* Étiquettes des formulaires dans les cartes sombres */
 html body.nd :is(.pp-side-card,.side-card,.init-section,.cda-box) label{color:var(--nd-doux)!important}
 html body.nd .avz-link-btn{color:#FCA5A5!important}
