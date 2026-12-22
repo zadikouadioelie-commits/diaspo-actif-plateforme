@@ -83,8 +83,11 @@ const MODULES = [
   },
   {
     id: "03-comptes-connexion-securite", nom: "Comptes, connexion et sécurité",
-    desc: "Inscription, connexion, mot de passe, vérification d'e-mail, multi-appareils, comptes liés, comptes administrateur junior, accréditations, sécurité informatique, accès délégué.",
-    regles: [/(^|\/)(login|connexion|inscription|reset-password|mot-de-passe|verifier-email|restaurer-compte|bienvenue)/, /comptes-lies/, /comptes-test/, /multi-connexion/, /(^|\/)connexions?[.-]/, /confirmation-appareil/, /confirmation-code/, /connexion-code/, /accreditation/, /admin-(junior|acces)/, /acces-reserve/, /securite-informatique/, /(^|\/)security[.]/, /profil-obligatoire/, /(^|\/)onboarding/, /password-toggle/, /parametres-compte/, /daa-lang/],
+    desc: "Inscription, connexion, « Continuer avec Google », mot de passe, vérification d'e-mail, multi-appareils, comptes liés, comptes administrateur junior, accréditations, sécurité informatique, accès délégué.",
+    /* `auth-google` placé ici, et non dans le module d'infrastructure : la règle /^server\// de
+       celui-ci attraperait server/auth-google.js, mais c'est bien de connexion qu'il s'agit — et
+       assets/auth-google.js ne tombait, lui, dans aucun module (le test l'a signalé). */
+    regles: [/auth-google/, /(^|\/)(login|connexion|inscription|reset-password|mot-de-passe|verifier-email|restaurer-compte|bienvenue)/, /comptes-lies/, /comptes-test/, /multi-connexion/, /(^|\/)connexions?[.-]/, /confirmation-appareil/, /confirmation-code/, /connexion-code/, /accreditation/, /admin-(junior|acces)/, /acces-reserve/, /securite-informatique/, /(^|\/)security[.]/, /profil-obligatoire/, /(^|\/)onboarding/, /password-toggle/, /parametres-compte/, /daa-lang/],
   },
   {
     id: "17-newsletter-communication", nom: "Newsletter, influenceurs, assistance et FAQ",

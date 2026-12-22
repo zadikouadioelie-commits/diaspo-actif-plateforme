@@ -1718,15 +1718,26 @@ document.getElementById("u-submit").addEventListener("click",async()=>{
     const bio=document.getElementById("u-bio").value.trim();
     req(erreurs,bio,"Biographie","u-bio");
     if(!document.getElementById("u-photo").files.length)erreurs.push({msg:"La photo de profil est obligatoire : elle rend votre profil humain et facilite la mise en relation.",id:"u-photo"});
-    req(erreurs,email,"Email","u-email");req(erreurs,pwd,"Mot de passe","u-pwd");
-    if(pwd&&pwd2&&pwd!==pwd2)erreurs.push({msg:"Les mots de passe ne correspondent pas.",id:"u-pwd2"});
-    if(pwd&&pwd.length<8)erreurs.push({msg:"Le mot de passe doit comporter au moins 8 caracteres.",id:"u-pwd"});
+    req(erreurs,email,"Email","u-email");
+    /* Arrivée par « Continuer avec Google » : aucun mot de passe n'est demandé — l'identité est
+       déjà établie par Google et scellée dans le jeton de pré-inscription, que le serveur
+       revérifie (POST /api/auth/signup). Les champs sont masqués par hydraterGoogle(). */
+    const scelleGoogle = window.DA_GOOGLE_SCELLE || null;
+    if(!scelleGoogle){
+      req(erreurs,pwd,"Mot de passe","u-pwd");
+      if(pwd&&pwd2&&pwd!==pwd2)erreurs.push({msg:"Les mots de passe ne correspondent pas.",id:"u-pwd2"});
+      if(pwd&&pwd.length<8)erreurs.push({msg:"Le mot de passe doit comporter au moins 8 caracteres.",id:"u-pwd"});
+    }
     if(!document.getElementById("u-charte").checked)erreurs.push({msg:"Vous devez lire et accepter la Charte Institutionnelle pour créer un compte.",id:"u-charte"});
     if(erreurs.length){afficherErreursFormulaire(erreurs,"u-error");return;}
     const interests=[...document.querySelectorAll("#u-interests input:checked")].map(c=>c.value);
     const sitpro=[...document.querySelectorAll('.u-sitpro:checked')].map(c=>c.value).join(", ")||null;
     await submitForm("u-submit","u-error",{
       role:"utilisateur",nom,prenom,email,password:pwd,bio,acceptations:["cgu","confidentialite","charte"],
+      /* Scellé Google (2026-12-22) : quand il est présent, le serveur IMPOSE l'e-mail et le nom
+         qu'il contient — ceux envoyés ici sont alors ignorés — et pose un mot de passe aléatoire
+         inutilisable. Voir server/auth-google.js et POST /api/auth/signup. */
+      ...(scelleGoogle ? { google_pre_inscription: scelleGoogle } : {}),
       date_naissance:dob,nationalite1:nat1,
       nationalite2:document.getElementById("u-nat2").value.trim()||null,
       nationalite3:document.getElementById("u-nat3").value.trim()||null,
@@ -2131,6 +2142,77 @@ function collecterTerritoires(){
 <script src="/assets/cookies-banner.js"></script>
   <script src="/assets/theme-manager.js"></script>
 <script src="assets/password-toggle.js"></script>
+<!-- « Continuer avec Google » (2026-12-22) : expose window.DaGoogle (lecture du scellé). Le bouton
+     lui-même n'est pas sur cette page — on y ARRIVE depuis la page de connexion. -->
+<script src="/assets/auth-google.js"></script>
+<script>
+/* ── Arrivée depuis « Continuer avec Google » ──────────────────────────────────────────────
+   La page de connexion a rangé dans sessionStorage un scellé de 15 minutes attestant que Google
+   a vérifié cette identité, puis nous a envoyés ici avec ?google=1. AUCUN compte n'existe encore :
+   ce formulaire réclame le socle que Google ne connaît pas (pays d'origine, pays de résidence,
+   domaine, présentation) et surtout l'acceptation des documents légaux. C'est sa validation qui
+   crée le compte, par la route d'inscription habituelle.
+
+   Ce qu'on fait ici : pré-remplir ce que Google nous a donné, VERROUILLER l'e-mail (le serveur
+   impose de toute façon celui du scellé — autant ne pas laisser croire qu'il est modifiable), et
+   retirer les champs de mot de passe, qui n'ont plus d'objet. */
+(function(){
+  "use strict";
+  if (new URLSearchParams(location.search).get("google") !== "1") return;
+  var scelle = window.DaGoogle && window.DaGoogle.lireScelle();
+  if (!scelle || !scelle.pre_inscription) return;   // scellé absent → formulaire normal
+
+  /* Expiration : 15 minutes côté serveur. Inutile de laisser remplir vingt champs pour se faire
+     refuser à la fin — on prévient dès l'arrivée si le délai est déjà dépassé. */
+  var resteMs = (scelle.pose_a || 0) + ((scelle.expire_dans || 900) * 1000) - Date.now();
+  if (resteMs <= 0) {
+    window.DaGoogle.oublierScelle();
+    alert("Votre inscription Google a expiré (15 minutes). Recommencez depuis la page de connexion.");
+    return;
+  }
+
+  window.DA_GOOGLE_SCELLE = scelle.pre_inscription;
+
+  function poser(id, valeur, verrouiller){
+    var el = document.getElementById(id);
+    if (!el || !valeur) return;
+    el.value = valeur;
+    if (verrouiller) { el.readOnly = true; el.style.background = "#f3f4f6"; el.style.cursor = "not-allowed"; }
+  }
+  poser("u-email", scelle.email, true);
+  poser("u-prenom", scelle.prenom, false);
+  poser("u-nom", scelle.nom, false);
+
+  /* Masquer les champs de mot de passe : on remonte jusqu'au bloc qui les contient plutôt que de
+     cacher l'<input> seul, sinon son libellé et la jauge de robustesse resteraient affichés. */
+  ["u-pwd", "u-pwd2"].forEach(function(id){
+    var el = document.getElementById(id);
+    if (!el) return;
+    var bloc = el.closest("div");
+    (bloc || el).style.display = "none";
+  });
+  ["u-sbar", "u-shint"].forEach(function(id){
+    var el = document.getElementById(id);
+    if (el) el.style.display = "none";
+  });
+
+  /* Bandeau d'explication, inséré au-dessus du champ e-mail : sans lui, la personne ne comprend
+     pas pourquoi son adresse est grisée ni pourquoi aucun mot de passe n'est demandé. */
+  var ancre = document.getElementById("u-email");
+  if (ancre && ancre.parentElement) {
+    var bandeau = document.createElement("div");
+    bandeau.style.cssText = "margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:13px;line-height:1.5";
+    bandeau.innerHTML = "<strong>Identité confirmée par Google.</strong> Votre adresse est déjà vérifiée et aucun mot de passe ne vous sera demandé. Il reste à compléter votre profil ci-dessous pour créer le compte.";
+    ancre.parentElement.insertBefore(bandeau, ancre);
+  }
+
+  /* Le scellé a servi : on le retire dès la création réussie du compte, pour qu'un rechargement
+     de la page ne rejoue pas un formulaire pré-rempli au nom d'une inscription déjà faite. */
+  window.addEventListener("beforeunload", function(){
+    if (window.DA_GOOGLE_COMPTE_CREE) window.DaGoogle.oublierScelle();
+  });
+})();
+</script>
 <script src="/assets/guided-tour.js"></script>
 <script src="/assets/tours/tour-inscription.js"></script>
 <script src="assets/immat-type.js?v=1"></script>

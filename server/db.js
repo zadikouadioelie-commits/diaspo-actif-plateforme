@@ -54,6 +54,11 @@ db.exec(`
     email TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
     password_salt TEXT NOT NULL,
+    -- Identifiant Google STABLE (claim "sub" du jeton d'identité), pour « Continuer avec Google ».
+    -- Surtout pas l'e-mail : celui d'un compte Google peut changer, "sub" jamais.
+    -- (Pas d'accent grave dans ce commentaire : il vit dans un littéral de gabarit JavaScript.)
+    -- NULL = compte créé par mot de passe seul. Voir server/auth-google.js.
+    google_sub TEXT,
     -- 'officiel'/'institutionnel' sont déjà utilisés en prod hors de cette liste (rôles consolidés
     -- vers administrateur/collectivite) sans problème : CREATE TABLE IF NOT EXISTS ne touche jamais
     -- une table existante, donc ce CHECK n'est vérifié qu'à la toute première création de la table.
@@ -1830,6 +1835,10 @@ const MIGRATIONS = [
   // E-mail de bienvenue "Sceau" (Initiative/Utilisateur, 2026-09-07) — horodatage pour
   // déclencher une fois par compte (création ET rattrapage rétroactif), jamais deux fois.
   ["users", "bienvenue_envoyee_at TEXT"],
+  // « Continuer avec Google » : identifiant Google stable (claim `sub`). Pour les bases déjà
+  // créées — le CREATE TABLE ci-dessus ne s'applique qu'à une base neuve. L'équivalent
+  // PostgreSQL est dans server/pg-init.js : les trois endroits de CLAUDE.md §5.1.
+  ["users", "google_sub TEXT"],
   // Pont Billetterie → Mobiliser la diaspora (2026-09-07, demande explicite) : relie une ligne
   // "evenements" à l'événement Billetterie ("events") qui l'a générée, pour la mettre à jour
   // ou la supprimer au lieu d'en recréer une à chaque synchronisation.

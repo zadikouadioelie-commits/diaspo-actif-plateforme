@@ -569,3 +569,35 @@ fenêtre, pas après.
 
 Branche prête, **non fusionnée** : `chore/bascule-production` (3 commits — CLAUDE.md,
 `scripts/vps/transfert-base.sh`, retrait des crons de `vercel.json`).
+
+### 8.9 LA BASCULE A EU LIEU — 22 décembre 2026, 16 h 15 UTC
+
+**La production est servie par le VPS.** Les §8.1 et §8.2 ci-dessus décrivent l'état *d'avant* ;
+voici ce qui est vrai depuis :
+
+| | |
+|---|---|
+| DNS | `diaspoactif.com` **A → 159.173.81.117** · `www` **A → 159.173.81.117** (le CNAME Vercel a disparu) · TTL **60 s** |
+| Transfert de base | `sudo /root/transfert-base.sh --go` à 16:12 — **538 tables, 55 597 lignes des deux côtés, identiques** |
+| Code | `main` à `acc1ab1` (PR #20 fusionnée à 16:07 UTC) |
+| Crons | **33 tâches sur le VPS** (`crontab -l` sous `diaspoactif`, `TZ=UTC`, appels sur `http://127.0.0.1:3000`), **retirées de `vercel.json`** |
+| TLS | certificat réémis via **nginx/HTTP‑01** — `authenticator = nginx`, `certbot.timer` armé : **le renouvellement est de nouveau automatique** |
+| Contrôles | apex et `www` : HTTP 200, TLS valide, servis par `159.173.81.117` · `/api/backup-status` : 200, et il renvoie l'enregistrement écrit par le cron de **Vercel dans Neon** le matin même — preuve que les données restaurées sont bien celles de la production |
+| Préproduction | `dev.diaspoactif.com` : 401 (auth\_basic), toujours debout |
+| Filet | `diaspo-actif-plateforme.vercel.app` répond encore 200 — **Vercel et Neon restent en place** |
+
+**Retour arrière, tant que le filet existe** : remettre `A @` et `A www` sur `76.76.21.21` chez
+IONOS (TTL 60 s → effet en une minute), puis remettre le bloc `crons` dans `vercel.json`. **Ne pas
+rebasculer la base** : les écritures faites sur le VPS depuis 16:12 seraient perdues.
+
+**Ce qui reste à faire, par ordre d'échéance :**
+
+1. contrôles humains : connexion d'un compte réel, achat d'essai, et surtout **scan d'un QR déjà
+   émis** — c'est lui qui prouve que rien de ce qui a été vendu n'est cassé ;
+2. révoquer le jeton Vercel, supprimer le projet parasite `vercel-pull` ;
+3. supprimer les deux enregistrements TXT `_acme-challenge` chez IONOS (ils ne servent plus) ;
+4. **dans une semaine**, si tout est stable : remonter les TTL à 3600 s, supprimer la base Neon et
+   le projet Vercel. Le mot de passe Neon ayant été exposé, la suppression vaut rotation ;
+5. les variables encore absentes (§8.6) : `BUNNY_STREAM_*` (envoi de vidéo), `BACKUP_BUNNY_*`
+   (sauvegarde hors machine), `ANTHROPIC_API_KEY` (Koffi), `GEONAMES_USERNAME`,
+   `MESSAGES_RELANCES_EMAIL=1`.
