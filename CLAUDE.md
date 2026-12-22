@@ -601,3 +601,26 @@ rebasculer la base** : les écritures faites sur le VPS depuis 16:12 seraient pe
 5. les variables encore absentes (§8.6) : `BUNNY_STREAM_*` (envoi de vidéo), `BACKUP_BUNNY_*`
    (sauvegarde hors machine), `ANTHROPIC_API_KEY` (Koffi), `GEONAMES_USERNAME`,
    `MESSAGES_RELANCES_EMAIL=1`.
+
+### 8.10 « Continuer avec Google » — en production depuis le 22/12/2026
+
+| | |
+|---|---|
+| Activation | `GOOGLE_AUTH_CLIENT_ID` dans `/etc/diaspoactif/env` **et** `/etc/diaspoactif-dev/env`. Absente = bouton absent, le mot de passe continue de fonctionner. |
+| Aucun secret | Le flux ne vérifie qu'un jeton d'identité signé par Google : **pas de secret client**, rien à faire tourner (§5.8). |
+| Console Google | Origines JavaScript autorisées : `https://diaspoactif.com`, `https://www.diaspoactif.com`, `https://dev.diaspoactif.com`. Aucune URI de redirection. Une origine ajoutée met quelques minutes à se propager — un `origin_mismatch` juste après n'est pas un bug du code. |
+| Parcours | Google **identifie** ; il ne crée pas le compte. Compte inconnu → scellé de 15 min → `inscription.html?google=1` → création par `POST /api/auth/signup`, qui reçoit le scellé. **Une seule voie de création de compte.** |
+| Colonne | `users.google_sub` (claim `sub`, jamais l'e-mail), posée aux trois endroits du §5.1 et **vérifiée présente dans les deux bases PostgreSQL**. |
+
+> ⚠️ **`refusDeConnexion()`** (`server/index.js`) : les contrôles de suspension vivaient en ligne
+> dans la route de connexion. Toute NOUVELLE façon de s'identifier les contournerait en silence —
+> une sanction administrative n'en serait plus une. Ils sont désormais partagés. **Un futur moyen
+> de connexion doit appeler cette fonction**, pas réécrire les contrôles.
+
+> ℹ️ Le bouton est sur le **site** (`login.html`). L'application mobile (`assets/m.js`) a son propre
+> écran de connexion, qui ne l'a pas.
+
+**Rappel qui vaut pour toute nouvelle intégration tierce** : `server/security.js` impose une
+politique de sécurité du contenu stricte. Un script, une iframe ou un `fetch` vers un domaine non
+déclaré est bloqué **en silence, sans erreur visible**. Quatre directives ont dû être étendues pour
+Google (`script-src`, `style-src`, `connect-src`, `frame-src`), au chemin près.
