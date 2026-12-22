@@ -543,3 +543,29 @@ propre base, maîtrise des 33 crons) — **et surtout : le plan Hobby de Vercel 
 projets non commerciaux.** Une plateforme qui encaisse des paiements devrait passer en Pro
 (~20 $/mois). Le vrai point de comparaison est donc VPS à 8 € **contre** Vercel Pro à 20 $ + Neon
 payant, et non contre le gratuit actuel.
+
+### 8.8 Le piège des crons le jour J — vérifié le 2026‑12‑22
+
+`scripts/vps/crontab-depuis-vercel.js:36` **dérive la crontab de `vercel.json`**. Or le dépôt du
+VPS (`/opt/diaspoactif`) suit la branche **`main`** (relevé : commit `a5cb187`, 33 crons encore
+présents, crontab **vide**).
+
+> ⚠️ **Conséquence : ne jamais faire `git pull` sur le VPS entre la fusion du retrait des crons et
+> la génération de la crontab.** Le script lirait un `vercel.json` sans crons et ne produirait
+> rien. Il le dit lui-même (ligne 38) mais ne peut pas l'empêcher.
+
+**Ordre corrigé, qui remplace le point 4 de `docs/MIGRATION-VPS.md` §5 :**
+
+1. maintenance, puis `sudo /root/transfert-base.sh --go` ;
+2. **générer et installer la crontab sur le VPS** — pendant que son `vercel.json` porte encore les
+   33 tâches ;
+3. **puis** fusionner le retrait des crons dans `main`, et laisser Vercel redéployer ;
+4. **puis** mettre le code du VPS à jour (`git pull`, `npm ci --omit=dev`, redémarrage) — la
+   crontab étant déjà posée, le `vercel.json` vidé n'a plus d'importance ;
+5. bascule DNS, `certbot --nginx`, levée de la maintenance, contrôles.
+
+Le VPS tourne aujourd'hui sur un `main` **en retard** : prévoir cette mise à jour du code dans la
+fenêtre, pas après.
+
+Branche prête, **non fusionnée** : `chore/bascule-production` (3 commits — CLAUDE.md,
+`scripts/vps/transfert-base.sh`, retrait des crons de `vercel.json`).
