@@ -2,13 +2,13 @@
 
 > Fichier **généré** par `node scripts/carte-des-modules.js` — ne pas le modifier à la main : modifiez `scripts/modules-config.js`, puis relancez la commande.
 
-Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `tests/`) : c'est ce qui permet au site de fonctionner. Cette carte range **chacun des 1071 fichiers** dans **un module de travail**. Pour obtenir un dossier trié par module (copie), lancer : `node scripts/carte-des-modules.js --export <dossier>`.
+Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `tests/`) : c'est ce qui permet au site de fonctionner. Cette carte range **chacun des 1075 fichiers** dans **un module de travail**. Pour obtenir un dossier trié par module (copie), lancer : `node scripts/carte-des-modules.js --export <dossier>`.
 
 ## Les modules
 
 | Module | Contenu | Fichiers |
 |---|---|---:|
-| [01-socle-technique — Socle technique : serveur, base de données, déploiement, outils](#01-socle-technique) | Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mails, sauvegarde, déploiement Vercel, scripts de migration, banc de test commun. | 74 |
+| [01-socle-technique — Socle technique : serveur, base de données, déploiement, outils](#01-socle-technique) | Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mails, sauvegarde, déploiement Vercel, scripts de migration, banc de test commun. | 78 |
 | [02-design-et-interface — Design, styles et composants communs](#02-design-et-interface) | Feuilles de style communes (thème Nuit dorée, adaptation écran), composants d'interface réutilisables, bannières, icônes, logos, animations. | 59 |
 | [03-comptes-connexion-securite — Comptes, connexion et sécurité](#03-comptes-connexion-securite) | Inscription, connexion, mot de passe, vérification d'e-mail, multi-appareils, comptes liés, comptes administrateur junior, accréditations, sécurité informatique, accès délégué. | 41 |
 | [04-profils-annuaire-reseau — Profils, annuaire et recherche](#04-profils-annuaire-reseau) | Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneur, structures et initiatives, immatriculation, score de confiance, QR de profil, contact externe. | 48 |
@@ -38,7 +38,7 @@ Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `te
 
 Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mails, sauvegarde, déploiement Vercel, scripts de migration, banc de test commun.
 
-74 fichiers.
+78 fichiers.
 
 <details><summary><b>Pages (ce que voit la personne)</b> — 1</summary>
 
@@ -103,7 +103,7 @@ Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mai
 
 </details>
 
-<details><summary><b>Configuration et outils</b> — 26</summary>
+<details><summary><b>Configuration et outils</b> — 30</summary>
 
 - `.dockerignore`
 - `.env.example`
@@ -128,7 +128,11 @@ Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mai
 - `scripts/sauvegarde-verifiee.sh`
 - `scripts/verifier-regressions.js`
 - `scripts/vps/crontab-depuis-vercel.js`
+- `scripts/vps/diaspoactif-sauvegarde.service`
+- `scripts/vps/diaspoactif-sauvegarde.timer`
 - `scripts/vps/diaspoactif.service`
+- `scripts/vps/sauvegarde-vps.sh`
+- `scripts/vps/transfert-base.sh`
 - `start-local.ps1`
 - `vercel.json`
 
