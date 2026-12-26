@@ -12,6 +12,8 @@
 #   3. recomptage table par table, source ↔ restauré
 #   4. suppression de la base jetable
 #   5. rotation : 7 copies quotidiennes, plus une par semaine pendant 8 semaines
+#   6. copie hors-site, dont la taille est RELUE et comparée à l'octet près
+#   7. écriture du journal lu par /api/backup-status
 #
 # L'étape 2-3 est la seule qui compte vraiment. `server/backup.js` produisait un
 # export JSON que *rien* ne savait relire : un fichier jamais restauré n'est pas
@@ -20,8 +22,12 @@
 # ⚠️ CE QUI MANQUE ENCORE, ET QU'IL FAUT DIRE : ces copies vivent sur le DISQUE DE
 #    LA MACHINE SAUVEGARDÉE. Elles protègent d'une erreur humaine, d'une migration
 #    ratée, d'une table vidée par mégarde. Elles ne protègent de RIEN si la machine
-#    est perdue, saisie ou compromise. La copie hors-site s'active en posant
-#    BACKUP_BUNNY_KEY / _ZONE / _REGION dans /etc/diaspoactif/env (voir plus bas).
+#    est perdue, saisie ou compromise. La copie hors-site s'active en posant, dans
+#    /etc/diaspoactif/env, SOIT `BACKUP_RCLONE_REMOTE` + les `RCLONE_CONFIG_*`
+#    correspondantes (recommandé : n'importe quel stockage compatible S3), SOIT les
+#    anciennes `BACKUP_BUNNY_KEY/_ZONE/_REGION`. Voir l'étape 5 et .env.example.
+#    Tant qu'aucune des deux n'est posée, le script le DIT à chaque passage plutôt que
+#    de laisser croire qu'une copie distante existe.
 # ═══════════════════════════════════════════════════════════════════════════
 set -uo pipefail
 
@@ -116,9 +122,52 @@ echo "   $(ls -1 "$DEST"/$BASE-*.dump 2>/dev/null | wc -l) copies conservées, $
 echo "   place occupée : $(du -sh "$DEST" | cut -f1) — libre sur le disque : $(df -h "$DEST" | tail -1 | awk '{print $4}')"
 
 echo "── 5. Copie hors-site ──"
-# Tant que les identifiants Bunny de sauvegarde ne sont pas reposés, on le DIT à
-# chaque passage plutôt que de laisser croire que la copie existe.
-if [ -n "${BACKUP_BUNNY_KEY:-}" ] && [ -n "${BACKUP_BUNNY_ZONE:-}" ]; then
+# DEUX destinations possibles, essayées dans cet ordre :
+#
+#   1. BACKUP_RCLONE_REMOTE — n'importe quel stockage compatible S3 (Cloudflare R2,
+#      Backblaze B2, Scaleway, Wasabi, AWS…). C'est la voie recommandée : elle ne
+#      dépend d'aucun prestataire en particulier, et une sauvegarde chez l'hébergeur
+#      du serveur qu'elle sauvegarde n'est qu'à moitié une sauvegarde.
+#   2. BACKUP_BUNNY_* — l'historique, conservé tel quel pour ne rien casser.
+#
+# rclone se configure ENTIÈREMENT par variables d'environnement
+# (RCLONE_CONFIG_<REMOTE>_*), donc aucun fichier de configuration à écrire : c'est ce
+# qui rend la chose compatible avec ProtectSystem=full et NoNewPrivileges=true de
+# l'unité systemd. Exemple complet dans .env.example.
+#
+# ⚠️ Le dépôt n'est JAMAIS présumé réussi sur la foi du code de sortie : on relit la
+#    taille du fichier distant et on la compare à l'octet près. C'est la même exigence
+#    qu'à l'étape 2 — un fichier qu'on n'a pas vérifié n'est pas une sauvegarde.
+if [ -n "${BACKUP_RCLONE_REMOTE:-}" ]; then
+  if ! command -v rclone >/dev/null 2>&1; then
+    echo "   ÉCHEC : BACKUP_RCLONE_REMOTE est définie mais rclone n'est pas installé."
+    echo "   Installer : sudo apt install rclone   (ou https://rclone.org/install.sh)"
+    CODE=1
+  else
+    CIBLE="${BACKUP_RCLONE_REMOTE%/}"
+    NOM=$(basename "$FICHIER")
+    # --config= : aucun fichier de configuration, tout vient de l'environnement.
+    if rclone --config= copy "$FICHIER" "$CIBLE/" --retries 3 --low-level-retries 3 \
+         --timeout 300s --stats 0 2>/tmp/rclone.err; then
+      TAILLE_LOCALE=$(stat -c%s "$FICHIER")
+      TAILLE_DISTANTE=$(rclone --config= size "$CIBLE/$NOM" --json 2>/dev/null \
+                        | grep -oE '"bytes":[0-9]+' | cut -d: -f2)
+      if [ "${TAILLE_DISTANTE:-0}" = "$TAILLE_LOCALE" ]; then
+        echo "   déposée hors-site : $CIBLE/$NOM ($TAILLE_LOCALE octets, taille vérifiée)"
+      else
+        echo "   ÉCHEC : taille distante ${TAILLE_DISTANTE:-absente} ≠ locale $TAILLE_LOCALE octets."
+        CODE=1
+      fi
+    else
+      echo "   ÉCHEC du dépôt hors-site :"; sed 's/^/     /' /tmp/rclone.err | tail -5
+      CODE=1
+    fi
+    # Rotation distante — large exprès : le disque local fait déjà le ménage fin, et
+    # une suppression distante trop zélée est le genre d'erreur qu'on ne rattrape pas.
+    rclone --config= delete "$CIBLE/" --min-age 90d --include "$BASE-*.dump" \
+      --stats 0 >/dev/null 2>&1 || true
+  fi
+elif [ -n "${BACKUP_BUNNY_KEY:-}" ] && [ -n "${BACKUP_BUNNY_ZONE:-}" ]; then
   REGION="${BACKUP_BUNNY_REGION:-}"
   HOTE="storage.bunnycdn.com"; [ -n "$REGION" ] && HOTE="$REGION.storage.bunnycdn.com"
   HTTP=$(curl -s -o /dev/null -w '%{http_code}' --max-time 300 -X PUT \
@@ -130,9 +179,30 @@ if [ -n "${BACKUP_BUNNY_KEY:-}" ] && [ -n "${BACKUP_BUNNY_ZONE:-}" ]; then
     echo "   ÉCHEC du dépôt hors-site (HTTP $HTTP)"; CODE=1
   fi
 else
-  echo "   AUCUNE — BACKUP_BUNNY_KEY/_ZONE absentes."
+  echo "   AUCUNE — ni BACKUP_RCLONE_REMOTE, ni BACKUP_BUNNY_KEY/_ZONE."
   echo "   Les copies ne sont QUE sur le disque de la machine sauvegardée :"
   echo "   elles ne protègent pas de la perte de la machine."
+fi
+
+# ── 6. Journal lu par /api/backup-status et /api/cron/backup-verify ──────────
+# Sans cette écriture, l'API croirait qu'aucune sauvegarde n'a eu lieu depuis la
+# dernière exécution de /api/cron/backup — et l'alerte de retard partirait chaque nuit
+# alors que la sauvegarde tourne très bien. C'est CE script qui sauvegarde sur le VPS ;
+# c'est donc à lui de dire la vérité au journal.
+# `ran_at` est écrit explicitement au format que l'API renvoie (YYYY-MM-DD HH24:MI:SS,
+# en UTC) plutôt que de dépendre d'une valeur par défaut traduite de SQLite.
+echo "── 6. Journal ──"
+if [ "$CODE" -eq 0 ]; then
+  if psql -qtAc "INSERT INTO backup_journal (ran_at, succes, tables_count, rows_count, taille_octets)
+       VALUES (to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS'), 1, ${NB:-0}, ${LIGNES:-0}, $(stat -c%s "$FICHIER"))" "$BASE" >/dev/null 2>&1; then
+    echo "   succès enregistré (${NB:-0} tables, ${LIGNES:-0} lignes)"
+  else
+    echo "   avertissement : journal non écrit (la sauvegarde, elle, est bonne)"
+  fi
+else
+  psql -qtAc "INSERT INTO backup_journal (ran_at, succes, erreur)
+       VALUES (to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS'), 0, 'sauvegarde-vps.sh : voir journalctl -u diaspoactif-sauvegarde')" "$BASE" >/dev/null 2>&1 || true
+  echo "   échec enregistré"
 fi
 
 echo

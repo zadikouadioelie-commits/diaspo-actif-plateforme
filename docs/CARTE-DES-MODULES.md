@@ -2,15 +2,15 @@
 
 > Fichier **généré** par `node scripts/carte-des-modules.js` — ne pas le modifier à la main : modifiez `scripts/modules-config.js`, puis relancez la commande.
 
-Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `tests/`) : c'est ce qui permet au site de fonctionner. Cette carte range **chacun des 1077 fichiers** dans **un module de travail**. Pour obtenir un dossier trié par module (copie), lancer : `node scripts/carte-des-modules.js --export <dossier>`.
+Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `tests/`) : c'est ce qui permet au site de fonctionner. Cette carte range **chacun des 1079 fichiers** dans **un module de travail**. Pour obtenir un dossier trié par module (copie), lancer : `node scripts/carte-des-modules.js --export <dossier>`.
 
 ## Les modules
 
 | Module | Contenu | Fichiers |
 |---|---|---:|
-| [01-socle-technique — Socle technique : serveur, base de données, déploiement, outils](#01-socle-technique) | Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mails, sauvegarde, déploiement Vercel, scripts de migration, banc de test commun. | 78 |
+| [01-socle-technique — Socle technique : serveur, base de données, déploiement, outils](#01-socle-technique) | Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mails, sauvegarde, déploiement Vercel, scripts de migration, banc de test commun. | 79 |
 | [02-design-et-interface — Design, styles et composants communs](#02-design-et-interface) | Feuilles de style communes (thème Nuit dorée, adaptation écran), composants d'interface réutilisables, bannières, icônes, logos, animations. | 59 |
-| [03-comptes-connexion-securite — Comptes, connexion et sécurité](#03-comptes-connexion-securite) | Inscription, connexion, « Continuer avec Google », mot de passe, vérification d'e-mail, multi-appareils, comptes liés, comptes administrateur junior, accréditations, sécurité informatique, accès délégué. | 43 |
+| [03-comptes-connexion-securite — Comptes, connexion et sécurité](#03-comptes-connexion-securite) | Inscription, connexion, « Continuer avec Google », mot de passe, vérification d'e-mail, multi-appareils, comptes liés, comptes administrateur junior, accréditations, sécurité informatique, accès délégué. | 44 |
 | [04-profils-annuaire-reseau — Profils, annuaire et recherche](#04-profils-annuaire-reseau) | Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneur, structures et initiatives, immatriculation, score de confiance, QR de profil, contact externe. | 48 |
 | [05-fil-publications-messagerie — Fil d'actualité, publications, reels et messagerie](#05-fil-publications-messagerie) | Fil d'actualité (ordre chronologique, grille), publications et propositions de publication, reels, messagerie et messages sécurisés, relances de messages, notifications, actualités. | 49 |
 | [06-evenements-billetterie — Événements, billetterie et agenda](#06-evenements-billetterie) | Création et page des événements (dont événement flash), inscriptions, billets, scanner, billetterie, agenda, programmation d'alertes, tracker de séances, partage WhatsApp. | 55 |
@@ -38,7 +38,7 @@ Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `te
 
 Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mails, sauvegarde, déploiement Vercel, scripts de migration, banc de test commun.
 
-78 fichiers.
+79 fichiers.
 
 <details><summary><b>Pages (ce que voit la personne)</b> — 1</summary>
 
@@ -103,7 +103,7 @@ Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mai
 
 </details>
 
-<details><summary><b>Configuration et outils</b> — 30</summary>
+<details><summary><b>Configuration et outils</b> — 31</summary>
 
 - `.dockerignore`
 - `.env.example`
@@ -132,6 +132,7 @@ Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mai
 - `scripts/vps/diaspoactif-sauvegarde.timer`
 - `scripts/vps/diaspoactif.service`
 - `scripts/vps/sauvegarde-vps.sh`
+- `scripts/vps/taches-planifiees.json`
 - `scripts/vps/transfert-base.sh`
 - `start-local.ps1`
 - `vercel.json`
@@ -219,7 +220,7 @@ Feuilles de style communes (thème Nuit dorée, adaptation écran), composants d
 
 Inscription, connexion, « Continuer avec Google », mot de passe, vérification d'e-mail, multi-appareils, comptes liés, comptes administrateur junior, accréditations, sécurité informatique, accès délégué.
 
-43 fichiers.
+44 fichiers.
 
 <details><summary><b>Pages (ce que voit la personne)</b> — 19</summary>
 
@@ -275,10 +276,11 @@ Inscription, connexion, « Continuer avec Google », mot de passe, vérification
 
 </details>
 
-<details><summary><b>Tests automatiques</b> — 4</summary>
+<details><summary><b>Tests automatiques</b> — 5</summary>
 
 - `tests/accreditation-simple.test.js`
 - `tests/admin-junior.test.js`
+- `tests/auth-google.test.js`
 - `tests/connexion-code-email.test.js`
 - `tests/multi-connexion.test.js`
 
