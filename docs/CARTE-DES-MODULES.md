@@ -2,18 +2,18 @@
 
 > Fichier **généré** par `node scripts/carte-des-modules.js` — ne pas le modifier à la main : modifiez `scripts/modules-config.js`, puis relancez la commande.
 
-Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `tests/`) : c'est ce qui permet au site de fonctionner. Cette carte range **chacun des 1079 fichiers** dans **un module de travail**. Pour obtenir un dossier trié par module (copie), lancer : `node scripts/carte-des-modules.js --export <dossier>`.
+Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `tests/`) : c'est ce qui permet au site de fonctionner. Cette carte range **chacun des 1083 fichiers** dans **un module de travail**. Pour obtenir un dossier trié par module (copie), lancer : `node scripts/carte-des-modules.js --export <dossier>`.
 
 ## Les modules
 
 | Module | Contenu | Fichiers |
 |---|---|---:|
 | [01-socle-technique — Socle technique : serveur, base de données, déploiement, outils](#01-socle-technique) | Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mails, sauvegarde, déploiement Vercel, scripts de migration, banc de test commun. | 78 |
-| [02-design-et-interface — Design, styles et composants communs](#02-design-et-interface) | Feuilles de style communes (thème Nuit dorée, adaptation écran), composants d'interface réutilisables, bannières, icônes, logos, animations. | 59 |
+| [02-design-et-interface — Design, styles et composants communs](#02-design-et-interface) | Feuilles de style communes (thème Nuit dorée, adaptation écran), composants d'interface réutilisables, bannières, icônes, logos, animations. | 61 |
 | [03-comptes-connexion-securite — Comptes, connexion et sécurité](#03-comptes-connexion-securite) | Inscription, connexion, « Continuer avec Google », mot de passe, vérification d'e-mail, multi-appareils, comptes liés, comptes administrateur junior, accréditations, sécurité informatique, accès délégué. | 44 |
 | [04-profils-annuaire-reseau — Profils, annuaire et recherche](#04-profils-annuaire-reseau) | Profil public (obligatoire, checklist), annuaire, recherche, comptes à l'honneur, structures et initiatives, immatriculation, score de confiance, QR de profil, contact externe. | 48 |
 | [05-fil-publications-messagerie — Fil d'actualité, publications, reels et messagerie](#05-fil-publications-messagerie) | Fil d'actualité (ordre chronologique, grille), publications et propositions de publication, reels, messagerie et messages sécurisés, relances de messages, notifications, actualités. | 49 |
-| [06-evenements-billetterie — Événements, billetterie et agenda](#06-evenements-billetterie) | Création et page des événements (dont événement flash), inscriptions, billets, scanner, billetterie, agenda, programmation d'alertes, tracker de séances, partage WhatsApp. | 56 |
+| [06-evenements-billetterie — Événements, billetterie et agenda](#06-evenements-billetterie) | Création et page des événements (dont événement flash), inscriptions, billets, scanner, billetterie, agenda, programmation d'alertes, tracker de séances, partage WhatsApp. | 57 |
 | [07-comptes-rendus — Comptes-rendus d'événements](#07-comptes-rendus) | Rédiger, publier, partager et relancer les comptes-rendus d'événements ; cartouche de rappel ; espace public des comptes-rendus. | 11 |
 | [08-boutiques-vitrines-commerce — Boutiques, vitrines et commerce](#08-boutiques-vitrines-commerce) | Boutiques des comptes (types, rubriques, événements, finance, impact, portfolio, vidéo), exemples de boutiques, panier multi-vendeurs, devis, livraison, retours, commissions, avis. | 147 |
 | [09-paiements-adhesions-cagnottes — Paiements, adhésions, cotisations et cagnottes](#09-paiements-adhesions-cagnottes) | Stripe, PayPal, Mobile Money, remboursements, centre financier, adhésions et cotisations, gestion des adhérents et cartes de membre, cagnottes, bouton Soutenir, litiges. | 50 |
@@ -25,7 +25,7 @@ Le code du site est « à plat » (pages à la racine, `assets/`, `server/`, `te
 | [15-sondages-votes — Sondages, scrutins et votes](#15-sondages-votes) | Création et passation de sondages, portefeuilles de sondages, rapports, partage ; votes sécurisés. | 16 |
 | [16-good-deal-associe-collaborations — Good Deal, Mon Associé, collaborations, offres](#16-good-deal-associe-collaborations) | Marché solidaire Good Deal, module Mon Associé, appels à contribution, offres et opportunités, annonces officielles. | 20 |
 | [17-newsletter-communication — Newsletter, influenceurs, assistance et FAQ](#17-newsletter-communication) | Newsletter (abonnés, campagnes, administration), Influenceur Diaspo'Actif (IDA), partage de comptes, support technique, assistance, FAQ. | 25 |
-| [18-site-vitrine-partenaires — Portail d'accueil, site vitrine et partenaires](#18-site-vitrine-partenaires) | Le site de présentation de Diaspo'Actif (qui sommes-nous, nos actions, rapports, FAQ), partenaires officiels et partenariats, photos et équipe. | 66 |
+| [18-site-vitrine-partenaires — Portail d'accueil, site vitrine et partenaires](#18-site-vitrine-partenaires) | Le site de présentation de Diaspo'Actif (qui sommes-nous, nos actions, rapports, FAQ), partenaires officiels et partenariats, photos et équipe. | 67 |
 | [19-version-telephone — Version téléphone (application)](#19-version-telephone) | L'application téléphone m.html : écran de chaque module, redirection téléphone, installation (PWA), téléchargement de l'appli, invitation. | 48 |
 | [20-administration — Administration et tableaux de bord](#20-administration) | Tableaux de bord de chaque type de compte (utilisateur, initiative, collectivité, partenaire, administrateur…), panneaux d'administration, modération, statistiques, menus. | 24 |
 | [21-medias-films-tutoriels — Médias, films, musiques et tutoriels](#21-medias-films-tutoriels) | Bibliothèque de génériques, animations, musiques et sons ; films « Comment ça marche » et leurs voix ; scénarios de motion ; centre des tutoriels et vidéos tutoriels. | 90 |
@@ -143,12 +143,14 @@ Serveur Node.js, base de données (SQLite/Neon), authentification, envoi d'e-mai
 
 Feuilles de style communes (thème Nuit dorée, adaptation écran), composants d'interface réutilisables, bannières, icônes, logos, animations.
 
-59 fichiers.
+61 fichiers.
 
-<details><summary><b>Pages (ce que voit la personne)</b> — 2</summary>
+<details><summary><b>Pages (ce que voit la personne)</b> — 4</summary>
 
 - `design-system-docs.html`
 - `ds-audit.html`
+- `maquettes-design/accueil-A-prestige.html`
+- `maquettes-design/accueil-B-nuit-doree.html`
 
 </details>
 
@@ -441,7 +443,7 @@ Fil d'actualité (ordre chronologique, grille), publications et propositions de 
 
 Création et page des événements (dont événement flash), inscriptions, billets, scanner, billetterie, agenda, programmation d'alertes, tracker de séances, partage WhatsApp.
 
-56 fichiers.
+57 fichiers.
 
 <details><summary><b>Pages (ce que voit la personne)</b> — 9</summary>
 
@@ -495,9 +497,10 @@ Création et page des événements (dont événement flash), inscriptions, bille
 
 </details>
 
-<details><summary><b>Tests automatiques</b> — 19</summary>
+<details><summary><b>Tests automatiques</b> — 20</summary>
 
 - `tests/dossiers-evenements.test.js`
+- `tests/evenement-chacun-regle-sa-part.test.js`
 - `tests/evenement-date-fin.test.js`
 - `tests/evenement-fiche-vue-ensemble-ouverte.test.js`
 - `tests/evenement-publication-robuste.test.js`
@@ -1319,10 +1322,11 @@ Newsletter (abonnés, campagnes, administration), Influenceur Diaspo'Actif (IDA)
 
 Le site de présentation de Diaspo'Actif (qui sommes-nous, nos actions, rapports, FAQ), partenaires officiels et partenariats, photos et équipe.
 
-66 fichiers.
+67 fichiers.
 
-<details><summary><b>Pages (ce que voit la personne)</b> — 16</summary>
+<details><summary><b>Pages (ce que voit la personne)</b> — 17</summary>
 
+- `demo-nuit-doree.html`
 - `demo.html`
 - `index.html`
 - `partenaires.html`
