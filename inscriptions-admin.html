@@ -1172,6 +1172,7 @@ async function iaConfirmerCreerFiche() {
     state.modalCreerFicheEvenementId = null;
     state.modalCreerFicheOuvert = false;
     state.selectedFicheId = fiche.id; state.view = 'detail'; state.activeTab = 'overview';
+    state.editionInfosOuverte = true; /* Vue d'ensemble : panneau d'édition déjà ouvert (2026-12-27) */
     state.icModeGestion = false; state.icTransitionVisible = false;
     await iaChargerFiche(fiche.id);
     render();
@@ -3567,6 +3568,7 @@ function renderHistorique() {
 const actions = {
   async selectFiche(el) {
     state.selectedFicheId = parseInt(el.dataset.id); state.view = 'detail'; state.activeTab = 'overview'; state.selectedTypeId = null;
+    state.editionInfosOuverte = true; /* Vue d'ensemble : panneau d'édition déjà ouvert, comme si « Modifier » avait été cliqué (2026-12-27) */
     state.icModeGestion = false; state.icTransitionVisible = false;
     await iaChargerFiche(state.selectedFicheId);
   },
@@ -3580,6 +3582,7 @@ const actions = {
      plus bas, déclenchée ici directement depuis la liste plutôt qu'en fin d'assistant. */
   async gererFicheListe(el) {
     state.selectedFicheId = parseInt(el.dataset.id); state.view = 'detail'; state.activeTab = 'validation'; state.selectedTypeId = null;
+    state.editionInfosOuverte = true; /* ouvert aussi si l'on repasse ensuite par la Vue d'ensemble (2026-12-27) */
     state.icModeGestion = true; state.icTransitionVisible = false;
     await iaChargerFiche(state.selectedFicheId);
     try { await iaChargerOnglet('validation'); } catch (e) { ia_toast(e.message, false); }
@@ -4653,6 +4656,7 @@ root.addEventListener('change', function (e) {
     const ficheIdParam = new URLSearchParams(location.search).get('fiche');
     if (ficheIdParam && state.fiches.some(f => f.id === parseInt(ficheIdParam))) {
       state.selectedFicheId = parseInt(ficheIdParam); state.view = 'detail';
+      state.editionInfosOuverte = true; /* Vue d'ensemble : panneau d'édition déjà ouvert (2026-12-27) */
       await iaChargerFiche(state.selectedFicheId);
       /* ?onglet=fields : ouvre directement l'espace « Formulaire » (champs et options) — utilisé après la création d'un formulaire d'engagement. */
       const ongletParam = new URLSearchParams(location.search).get('onglet');
