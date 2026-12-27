@@ -134,6 +134,7 @@ function systemePour() {
 
 /* ── Recherche ──────────────────────────────────────────────────────────────────────────────────────── */
 function typeParticipation(e) {
+  if (e.type_participation === "chacun_paye") return "chacun";
   if (e.type_participation === "partiellement_payant") return "partiel";
   if (Number(e.prix_min) > 0 || e.type_participation === "payant") return "payant";
   return "gratuit";

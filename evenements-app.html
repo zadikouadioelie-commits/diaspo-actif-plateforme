@@ -562,7 +562,7 @@
       <input type="date" id="f-date" title="À partir de cette date">
       <div class="evt-ic-field"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-tag"/></svg><select id="f-domaine" title="Domaine de l'événement"><option value="">Domaine de l'événement</option><option>Entrepreneuriat</option><option>Formation</option><option>Culture</option><option>Sante</option><option>Agriculture</option><option>Technologie</option><option>Sport</option><option>Action Sociale</option><option>Business</option><option>Diaspora</option><option>Gastronomie</option><option>Economique</option><option>Politique</option><option>Panafricanisme</option><option>Autre</option></select></div>
       <div class="evt-ic-field"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-users"/></svg><select id="f-type" title="Forme de l'événement"><option value="">Forme de l'événement</option><option value="evenement">Événement</option><option value="forum">Forum</option><option value="atelier">Atelier</option><option value="webinaire">Webinaire</option><option value="conference">Conférence</option><option value="gala">Gala</option><option value="marche">Marché / Foire</option><option value="networking">Networking</option><option value="debat">Débat</option><option value="concours">Concours</option><option value="trophee_diaspora">Trophée diaspora</option><option value="autre">Autre</option></select></div>
-      <div class="evt-ic-field"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-ticket"/></svg><select id="f-gratuit" title="Gratuit / payant"><option value="">Gratuit ou payant</option><option value="1">Gratuit</option><option value="partiel">Partiellement payant</option><option value="0">Payant</option></select></div>
+      <div class="evt-ic-field"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-ticket"/></svg><select id="f-gratuit" title="Gratuit / payant"><option value="">Gratuit ou payant</option><option value="1">Gratuit</option><option value="partiel">Partiellement payant</option><option value="0">Payant</option><option value="chacun">Chacun règle sa part</option></select></div>
       <button class="btn btn-orange btn-block btn-ic" id="btn-search" style="font-size:12px;"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-search"/></svg>Rechercher</button>
       <button class="btn btn-block btn-ic" id="btn-search-global" style="font-size:12px;"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-globe"/></svg>Rechercher sur tout Diaspo'Actif</button>
       <button class="btn btn-block" id="btn-reset" style="font-size:12px;">Réinitialiser</button>
@@ -714,7 +714,7 @@
          payante. -->
     <div style="margin-bottom:14px;">
       <label style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;display:block;margin-bottom:6px;">Type de participation</label>
-      <div style="display:flex;gap:8px;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <label id="e-gratuit-lbl" style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;padding:10px 10px;border:1.5px solid #16a34a;border-radius:8px;background:#F0FDF4;font-weight:600;font-size:12.5px;">
           <input type="radio" name="e-gratuit-payant" id="e-radio-gratuit" value="gratuit" checked style="accent-color:#16a34a;width:16px;height:16px;">
           🟢 Gratuit
@@ -727,9 +727,16 @@
           <input type="radio" name="e-gratuit-payant" id="e-radio-payant" value="payant" style="accent-color:#DC2626;width:16px;height:16px;">
           🔴 Payant
         </label>
+        <label id="e-chacun-lbl" style="flex:1 1 100%;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;padding:10px 10px;border:1.5px solid var(--border);border-radius:8px;font-weight:600;font-size:12.5px;">
+          <input type="radio" name="e-gratuit-payant" id="e-radio-chacun" value="chacun_paye" style="accent-color:#B45309;width:16px;height:16px;">
+          🍽️ Chacun règle sa part
+        </label>
       </div>
       <div id="e-payant-notice" style="display:none;margin-top:8px;padding:10px 12px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;font-size:12px;color:#92400E;">
         ⚠️ Liez ou créez ci-dessous une fiche d'inscription avec au moins un tarif payant — le prix affiché sur la fiche de l'événement (« À partir de X € ») en sera déduit automatiquement.
+      </div>
+      <div id="e-chacun-notice" style="display:none;margin-top:8px;padding:10px 12px;background:#FFF7ED;border:1px solid #FED7AA;border-radius:8px;font-size:12px;color:#9A3412;">
+        🍽️ Entrée libre : chacun règle sur place ce qu'il consomme — idéal pour un dîner au restaurant, un café entre amis ou une sortie en groupe. Aucun paiement ne passe par la plateforme ; pensez à indiquer le lieu et l'heure pour que chacun puisse vous rejoindre.
       </div>
       <div id="e-gratuit-notice" style="display:none;margin-top:8px;padding:10px 12px;background:#F0FDF4;border:1px solid #BBF7D0;border-radius:8px;font-size:12px;color:#166534;">
         ✅ Événement totalement gratuit : pas besoin de lier une fiche d'inscription. Si vous voulez tout de même suivre qui participe, utilisez le bouton « 🗂️ Gérer les inscrits » disponible une fois l'événement créé.
@@ -1456,6 +1463,7 @@ function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;'
 // que côté serveur (fiche liée > choix manuel, voir participationEffective/
 // inscSyncPrixMinEvenements dans server/index.js).
 function badgeParticipation(evt) {
+  if (evt.type_participation === 'chacun_paye') return '<span class="evt-tag" style="color:#B45309;">🍽️ Chacun règle sa part</span>';
   if (evt.type_participation === 'partiellement_payant') {
     return '<span class="evt-tag" style="color:#D97706;">🟡 Partiellement payant' + (evt.prix_min ? ' · à partir de '+Number(evt.prix_min).toLocaleString('fr-FR')+' €' : '') + '</span>';
   }
@@ -1934,6 +1942,7 @@ function ouvrirModaleEdition(id) {
   // valeur reçue reflète donc déjà la bonne priorité, plus besoin de relire prix_min ici.
   document.getElementById(
     evt.type_participation === 'partiellement_payant' ? 'e-radio-partiel'
+    : evt.type_participation === 'chacun_paye' ? 'e-radio-chacun'
     : evt.type_participation === 'payant' ? 'e-radio-payant'
     : 'e-radio-gratuit'
   ).checked = true;
@@ -1982,6 +1991,7 @@ function majToggleParticipation() {
     gratuit:              { id: 'e-gratuit-lbl', couleur: '#16a34a', fond: '#F0FDF4' },
     partiellement_payant: { id: 'e-partiel-lbl',  couleur: '#D97706', fond: '#FFFBEB' },
     payant:               { id: 'e-payant-lbl',   couleur: '#DC2626', fond: '#FEF2F2' },
+    chacun_paye:          { id: 'e-chacun-lbl',   couleur: '#B45309', fond: '#FFF7ED' },
   };
   Object.entries(styles).forEach(([cle, s]) => {
     const lbl = document.getElementById(s.id);
@@ -1992,7 +2002,10 @@ function majToggleParticipation() {
   /* Événement flash en modification : deux états seulement (Gratuit / Payant), sans les rappels sur la fiche d'inscription — comme dans la fenêtre de création d'un flash. */
   /* !important en ligne : evenement-flash-nuit-doree.css impose display:block !important à tout label sans display:flex littéral dans son style. */
   document.getElementById('e-partiel-lbl').style.setProperty('display', orgEditFlash ? 'none' : 'flex', 'important');
-  document.getElementById('e-payant-notice').style.display = (valeur !== 'gratuit' && !orgEditFlash) ? '' : 'none';
+  document.getElementById('e-payant-notice').style.display = ((valeur === 'payant' || valeur === 'partiellement_payant') && !orgEditFlash) ? '' : 'none';
+  document.getElementById('e-chacun-notice').style.display = (valeur === 'chacun_paye' && !orgEditFlash) ? '' : 'none';
+  /* Événement flash : « chacun règle sa part » n'existe pas (deux états seulement). */
+  document.getElementById('e-chacun-lbl').style.setProperty('display', orgEditFlash ? 'none' : 'flex', 'important');
   document.getElementById('e-gratuit-notice').style.display = (valeur === 'gratuit' && !orgEditFlash) ? '' : 'none';
 }
 document.querySelectorAll('input[name="e-gratuit-payant"]').forEach(r => r.addEventListener('change', majToggleParticipation));

@@ -83,8 +83,9 @@
   function typeLib(e) { return TYPES[e.type_evt] || texte(e.domaine) || 'Événement'; }
   function categorie(e) { return typeLib(e); }
   function prixMin(e) { var p = Number(e.prix_min); return p > 0 ? p : 0; }
-  function payant(e) { return e.type_participation === 'payant' || e.type_participation === 'partiellement_payant' || prixMin(e) > 0; }
+  function payant(e) { return e.type_participation !== 'chacun_paye' && (e.type_participation === 'payant' || e.type_participation === 'partiellement_payant' || prixMin(e) > 0); }
   function prixTexte(e) {
+    if (e.type_participation === 'chacun_paye') return 'Chacun règle sa part';
     if (e.type_participation === 'partiellement_payant') return prixMin(e) ? 'À partir de ' + eur(prixMin(e)) : 'Partiellement payant';
     if (prixMin(e)) return 'À partir de ' + eur(prixMin(e));
     return e.type_participation === 'payant' ? 'Payant' : 'Gratuit';

@@ -24417,6 +24417,7 @@ const alerteNorm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f
 const alerteTxt = (s, n) => String(s || '').trim().slice(0, n) || null;
 
 function alerteEvtPart(e) {
+  if (e.type_participation === 'chacun_paye') return 'chacun';
   return e.type_participation === 'partiellement_payant' ? 'partiel' : ((Number(e.prix_min) > 0 || e.type_participation === 'payant') ? '0' : '1');
 }
 function alerteCorrespond(a, e, u) {
@@ -26550,6 +26551,7 @@ route("GET", "/api/evenements", async (req, res, params, body, query) => {
   if (query.gratuit === '1') rows = rows.filter(r => participationEffective(r) === 'gratuit');
   else if (query.gratuit === '0') rows = rows.filter(r => participationEffective(r) === 'payant');
   else if (query.gratuit === 'partiel') rows = rows.filter(r => participationEffective(r) === 'partiellement_payant');
+  else if (query.gratuit === 'chacun') rows = rows.filter(r => participationEffective(r) === 'chacun_paye');
   if (query.q) { const q = query.q.toLowerCase(); rows = rows.filter(r => (r.titre+r.lieu+r.description||"").toLowerCase().includes(q)); }
   const withCounts = inscritsVisiblesPour(await avecNbInscrits(rows), meListe);
   sendJSON(res, 200, { evenements: await protegerPdfListe(await enrichirAvecFicheMedia(withCounts), req, { alleger: true }) });
@@ -26561,6 +26563,9 @@ route("GET", "/api/evenements", async (req, res, params, body, query) => {
 // (type_participation='partiellement_payant', voir inscSyncPrixMinEvenements), sinon un vrai
 // tarif payant (prix_min) ou, à défaut, le choix manuel du formulaire.
 function participationEffective(evt) {
+  /* 2026-12-27, demande explicite : « chacun règle sa part » (dîner au restaurant, sortie entre amis) — entrée libre,
+     chacun paie sur place ce qu'il consomme. Choix manuel de l'organisateur : il passe avant la fiche liée. */
+  if (evt.type_participation === 'chacun_paye') return 'chacun_paye';
   if (evt.type_participation === 'partiellement_payant') return 'partiellement_payant';
   if (evt.prix_min > 0 || evt.type_participation === 'payant') return 'payant';
   return 'gratuit';
@@ -26797,7 +26802,7 @@ route("POST", "/api/evenements", async (req, res, params, body) => {
     .run(
       titre, organisateur || await nomCompteAffichage(user.id), date_evt, lieu||null, pays||null, ville||null, origine||null,
       descriptionSafe||null, type_evt||"evenement", domaine||null, zone_diffusion||null,
-      ['payant','partiellement_payant'].includes(type_participation) ? type_participation : 'gratuit', ouverture_inscriptions||null, places_max||null,
+      ['payant','partiellement_payant','chacun_paye'].includes(type_participation) ? type_participation : 'gratuit', ouverture_inscriptions||null, places_max||null,
       inscription_ouverte!==false?1:0, lien_inscription||null, coverImg, statutFinal, user.id,
       heure_debut||null, heure_fin||null, date_fin||null, lienVisio, visibilite||'public',
       coverImg, galerie,
@@ -26962,7 +26967,7 @@ route("PUT", "/api/evenements/:id", async (req, res, params, body) => {
     WHERE id=?`)
     .run(
       titre, date_evt, dateFinFinale, heure_debut || null, heure_fin || null, type_evt || "evenement", domaine || null, zone_diffusion || null,
-      ['payant','partiellement_payant'].includes(type_participation) ? type_participation : 'gratuit', ouverture_inscriptions || null, statutFinal,
+      ['payant','partiellement_payant','chacun_paye'].includes(type_participation) ? type_participation : 'gratuit', ouverture_inscriptions || null, statutFinal,
       pays || null, lieu || null, ville || null, lieu_gps || null, origine || null, descriptionSafe || null,
       places_max || null, masquerInscritsFinal, visibilite || "public", lienVisio, whatsapp_lien || null,
       coverImg, coverImg, galerie, programmeJson, inscriptionRapideActive, lienInfo, video1Url, orgNom, orgLogo, evt.id
@@ -54025,7 +54030,7 @@ async function inscSyncPrixMinEvenements(ficheId) {
     const typeParticipation = !types.length ? null : (aGratuit && aPayant ? 'partiellement_payant' : (aPayant ? 'payant' : 'gratuit'));
     const evenementIds = (await db.prepare("SELECT evenement_id FROM insc_fiches_evenements WHERE fiche_id=?").all(ficheId)).map(r => r.evenement_id);
     for (const eid of evenementIds) {
-      if (typeParticipation) await db.prepare("UPDATE evenements SET prix_min=?, type_participation=? WHERE id=?").run(prixMin, typeParticipation, eid);
+      if (typeParticipation) await db.prepare("UPDATE evenements SET prix_min=?, type_participation=CASE WHEN type_participation='chacun_paye' THEN type_participation ELSE ? END WHERE id=?").run(prixMin, typeParticipation, eid);
       else await db.prepare("UPDATE evenements SET prix_min=? WHERE id=?").run(prixMin, eid);
     }
   } catch (e) { console.error("[insc-sync-prix-min]", e.message); }
