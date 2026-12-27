@@ -333,7 +333,9 @@ function ia_toast(msg, ok) {
    `confirm('... OK = Gratuit, Annuler = Payant')` forçait à retenir une correspondance
    arbitraire entre les boutons OK/Annuler du navigateur et le sens réel du choix, jamais
    affichée sur les boutons eux-mêmes. Remplacé par deux vrais boutons explicites. Retourne
-   une Promise<boolean> (true = gratuit) pour s'insérer telle quelle à la place de confirm(). */
+   une Promise<boolean> (true = gratuit) pour s'insérer telle quelle à la place de confirm().
+   2026-12-27 : 3e choix « Consommation individuelle » → renvoie la chaîne 'conso' (truthy, donc
+   traitée comme « gratuit » par les appelants : aucun prix demandé) ; null si on ferme la fenêtre. */
 function ia_choixGratuitPayant() {
   return new Promise(resolve => {
     const overlay = document.createElement('div');
@@ -345,11 +347,14 @@ function ia_choixGratuitPayant() {
           <button type="button" id="ia-choix-gratuit" style="flex:1;padding:12px;border-radius:10px;border:1.5px solid #15803d;background:#F0FDF4;color:#15803d;font-weight:700;font-size:13.5px;cursor:pointer;">🆓 Gratuit</button>
           <button type="button" id="ia-choix-payant" style="flex:1;padding:12px;border-radius:10px;border:1.5px solid #1565C0;background:#EAF2FE;color:#1565C0;font-weight:700;font-size:13.5px;cursor:pointer;">💶 Payant</button>
         </div>
+        <button type="button" id="ia-choix-conso" style="width:100%;margin-top:10px;padding:12px;border-radius:10px;border:1.5px solid #2563EB;background:#EFF6FF;color:#1E40AF;font-weight:700;font-size:13.5px;cursor:pointer;">🔵 Consommation individuelle</button>
+        <div style="margin-top:8px;font-size:11.5px;color:#64748B;line-height:1.4;">Entrée libre : chacun règle sa consommation sur place, aucun paiement via Diaspo'Actif.</div>
       </div>`;
     document.body.appendChild(overlay);
     const cleanup = (val) => { overlay.remove(); resolve(val); };
     overlay.querySelector('#ia-choix-gratuit').addEventListener('click', () => cleanup(true));
     overlay.querySelector('#ia-choix-payant').addEventListener('click', () => cleanup(false));
+    overlay.querySelector('#ia-choix-conso').addEventListener('click', () => cleanup('conso'));
     overlay.addEventListener('click', e => { if (e.target === overlay) cleanup(null); });
   });
 }
@@ -1083,7 +1088,7 @@ function currentCandidature() { return state.ficheDetail ? state.ficheDetail.can
 function selectedType() { return currentTypes().find(t => Number(t.id) === Number(state.selectedTypeId)) || currentTypes()[0] || null; }
 
 function buildTypeVM(t) {
-  const priceLabel = t.gratuit ? 'Gratuit' : `${(t.prix || 0)} €`;
+  const priceLabel = Number(t.conso_individuelle) === 1 ? 'Consommation individuelle' : t.gratuit ? 'Gratuit' : `${(t.prix || 0)} €`;
   const capacityLabel = t.places_max != null ? `${t.nb_inscrits}/${t.places_max} places` : 'Illimité';
   const isSelected = Number(state.selectedTypeId) === Number(t.id);
   return {
@@ -2965,7 +2970,7 @@ function renderPublic() {
   if (!pubType) {
     body = `<div style="display:flex; flex-direction:column; gap:10px;">${types.map(t => `
       <div style="display:flex; align-items:center; justify-content:space-between; border:1px solid oklch(0.9 0.004 30); border-radius:10px; padding:14px 16px; gap:12px;">
-        <div><div style="font-weight:700; font-size:14.5px;">${escH(t.label)}</div><div style="font-size:12.5px; color:oklch(0.5 0.006 30); margin-top:2px;">${t.gratuit ? 'Gratuit' : (t.prix||0)+' €'} &nbsp;·&nbsp; ${t.places_restantes != null ? t.places_restantes + ' places restantes' : 'Illimité'}</div></div>
+        <div><div style="font-weight:700; font-size:14.5px;">${escH(t.label)}</div><div style="font-size:12.5px; color:oklch(0.5 0.006 30); margin-top:2px;">${Number(t.conso_individuelle) === 1 ? 'Consommation individuelle' : t.gratuit ? 'Gratuit' : (t.prix||0)+' €'} &nbsp;·&nbsp; ${t.places_restantes != null ? t.places_restantes + ' places restantes' : 'Illimité'}</div></div>
         ${t.complet ? '<span style="font-size:12px;font-weight:600;color:oklch(0.6 0.006 30);">Complet</span>' : (t.periode_ouverte === false ? '<span style="font-size:12px;font-weight:600;color:oklch(0.6 0.006 30);">Fermé</span>' : `<button style="background:oklch(0.32 0.09 258); border:none; color:#fff; font-size:13px; font-weight:600; padding:9px 16px; border-radius:8px; cursor:pointer; white-space:nowrap;" data-action="selectPublicType" data-id="${t.id}">S'inscrire</button>`)}
       </div>`).join('') || '<div style="color:oklch(0.55 0.006 30);text-align:center;">Aucun type d\'inscription disponible.</div>'}</div>`;
   } else {
@@ -3010,7 +3015,7 @@ function renderPublic() {
     body = `
       <button style="background:none; border:none; color:oklch(0.5 0.006 30); font-size:13px; cursor:pointer; padding:0; margin-bottom:14px;" data-action="backToPublicTypes">← Retour aux types d'inscription</button>
       <h3 style="margin:0 0 4px; font-size:16px; font-weight:700;">Inscription — ${escH(pubType.label)}</h3>
-      <div style="font-size:12.5px; color:oklch(0.5 0.006 30); margin-bottom:16px;">${pubType.gratuit ? 'Gratuit' : (pubType.prix||0)+' €'}</div>
+      <div style="font-size:12.5px; color:oklch(0.5 0.006 30); margin-bottom:16px;">${Number(pubType.conso_individuelle) === 1 ? 'Consommation individuelle' : pubType.gratuit ? 'Gratuit' : (pubType.prix||0)+' €'}</div>
       <div style="display:flex; flex-direction:column; gap:14px;">
         <div><label style="display:block;font-size:12.5px;font-weight:600;margin-bottom:5px;">Prénom <span style="color:oklch(0.5 0.16 20);">*</span></label><input data-champ="__prenom" style="width:100%;height:38px;border:1px solid oklch(0.85 0.004 30);border-radius:8px;padding:0 10px;font-size:13px;box-sizing:border-box;"></div>
         <div><label style="display:block;font-size:12.5px;font-weight:600;margin-bottom:5px;">Nom <span style="color:oklch(0.5 0.16 20);">*</span></label><input data-champ="__nom" style="width:100%;height:38px;border:1px solid oklch(0.85 0.004 30);border-radius:8px;padding:0 10px;font-size:13px;box-sizing:border-box;"></div>
@@ -4154,7 +4159,7 @@ Si des candidats ont déjà déposé leur version remplie de ce document, ces d�
     const champsSuite = [];
     if (!gratuit) champsSuite.push({ cle: 'prix', label: 'Prix en euros', valeur: '', type: 'number', min: 0, step: '0.01', aide: 'Exemple : 150 pour 150 €.' });
     champsSuite.push({ cle: 'places', label: 'Places maximum', valeur: '', type: 'number', min: 0, step: '1', aide: 'Laisser vide = places illimitées.' });
-    const rep1 = await ia_saisie('Tarif et places de « ' + label.trim() + ' »', champsSuite);
+    const rep1 = await ia_saisie((gratuit === 'conso' ? 'Places de « ' : 'Tarif et places de « ') + label.trim() + ' »', champsSuite);
     if (rep1 === null) return;
     let prix = null;
     if (!gratuit) {
@@ -4163,7 +4168,7 @@ Si des candidats ont déjà déposé leur version remplie de ce document, ces d�
     }
     const placesTxt = String(rep1.places || '').trim();
     try {
-      await api('POST', `/insc/fiches/${state.selectedFicheId}/types`, { label: label.trim(), gratuit: gratuit ? 1 : 0, prix, places_max: placesTxt ? parseInt(placesTxt, 10) : null, liste_attente_active: !!placesTxt });
+      await api('POST', `/insc/fiches/${state.selectedFicheId}/types`, { label: label.trim(), gratuit: gratuit ? 1 : 0, conso_individuelle: gratuit === 'conso' ? 1 : 0, prix, places_max: placesTxt ? parseInt(placesTxt, 10) : null, liste_attente_active: !!placesTxt });
       await iaChargerFiche(state.selectedFicheId);
     } catch (e) { ia_toast(e.message, false); }
   },
@@ -4208,7 +4213,7 @@ Si des candidats ont déjà déposé leur version remplie de ce document, ces d�
       if (!Number.isFinite(prix) || prix <= 0) { ia_toast('Indiquez un prix supérieur à 0 € (ou choisissez « Gratuit »).', false); return; }
     }
     /* 1/0 et non true/false : ces colonnes sont des entiers sur Postgres (voir PUT /api/insc/types/:id). */
-    try { await api('PUT', '/insc/types/' + id, { gratuit: gratuit ? 1 : 0, prix: gratuit ? null : prix }); await iaChargerFiche(state.selectedFicheId); ia_toast(gratuit ? 'Type passé en gratuit.' : 'Tarif enregistré : ' + prix.toFixed(2).replace('.', ',') + ' €.', true); }
+    try { await api('PUT', '/insc/types/' + id, { gratuit: gratuit ? 1 : 0, conso_individuelle: gratuit === 'conso' ? 1 : 0, prix: gratuit ? null : prix }); await iaChargerFiche(state.selectedFicheId); ia_toast(gratuit === 'conso' ? 'Type passé en consommation individuelle.' : gratuit ? 'Type passé en gratuit.' : 'Tarif enregistré : ' + prix.toFixed(2).replace('.', ',') + ' €.', true); }
     catch (e) { ia_toast(e.message, false); }
   },
   async editPlaces(el) {

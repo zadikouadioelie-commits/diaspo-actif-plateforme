@@ -54017,20 +54017,36 @@ async function inscJournaliser(ficheId, acteur, action, details, evenementId = n
    avis et l'impose. Seule l'absence TOTALE de type actif (fiche pas encore configurée) laisse
    type_participation intact, pour laisser la priorité au choix manuel du formulaire quand la
    fiche n'a rien à en dire ("sinon priorité à la cartouche elle-même"). */
+/* Colonne insc_types.conso_individuelle (2026-12-27) — ajoutée à la volée, comme
+   ensureEvenementsTypeParticipationCol : SQLite et Postgres, idempotent (échec « déjà présente » ignoré). */
+async function ensureInscTypesConsoCol() {
+  if (global.__inscTypesConsoEnsured) return;
+  try { await db.prepare(`ALTER TABLE insc_types ADD COLUMN conso_individuelle INTEGER DEFAULT 0`).run(); }
+  catch (e) {}
+  global.__inscTypesConsoEnsured = true;
+}
 async function inscSyncPrixMinEvenements(ficheId) {
   try {
     await ensureEvenementsTypeParticipationCol();
-    const types = await db.prepare("SELECT gratuit, prix FROM insc_types WHERE fiche_id=? AND actif=1").all(ficheId);
+    await ensureInscTypesConsoCol();
+    const types = await db.prepare("SELECT gratuit, prix, conso_individuelle FROM insc_types WHERE fiche_id=? AND actif=1").all(ficheId);
     const min = (await db.prepare(
       "SELECT MIN(prix) p FROM insc_types WHERE fiche_id=? AND actif=1 AND gratuit=0 AND prix IS NOT NULL AND prix > 0"
     ).get(ficheId))?.p;
     const prixMin = min != null ? Number(min) : null;
-    const aGratuit = types.some(t => t.gratuit === 1 || !(Number(t.prix) > 0));
+    /* 2026-12-27 : un type « consommation individuelle » (entrée libre, consommation réglée sur
+       place) reste enregistré gratuit mais ne compte pas comme un simple « gratuit ». Avec des
+       types payants → « Partiellement payant » ; sans type payant → « Consommation individuelle » (valeur technique chacun_paye). */
+    const estConso = t => Number(t.conso_individuelle) === 1;
+    const aConso = types.some(estConso);
+    const aGratuit = types.some(t => !estConso(t) && (t.gratuit === 1 || !(Number(t.prix) > 0)));
     const aPayant = types.some(t => t.gratuit !== 1 && Number(t.prix) > 0);
-    const typeParticipation = !types.length ? null : (aGratuit && aPayant ? 'partiellement_payant' : (aPayant ? 'payant' : 'gratuit'));
+    const typeParticipation = !types.length ? null
+      : (aPayant ? ((aGratuit || aConso) ? 'partiellement_payant' : 'payant')
+        : (aConso ? 'chacun_paye' : 'gratuit'));
     const evenementIds = (await db.prepare("SELECT evenement_id FROM insc_fiches_evenements WHERE fiche_id=?").all(ficheId)).map(r => r.evenement_id);
     for (const eid of evenementIds) {
-      if (typeParticipation) await db.prepare("UPDATE evenements SET prix_min=?, type_participation=CASE WHEN type_participation='chacun_paye' THEN type_participation ELSE ? END WHERE id=?").run(prixMin, typeParticipation, eid);
+      if (typeParticipation) await db.prepare("UPDATE evenements SET prix_min=?, type_participation=CASE WHEN type_participation='chacun_paye' AND ? IN ('gratuit','chacun_paye') THEN type_participation ELSE ? END WHERE id=?").run(prixMin, typeParticipation, typeParticipation, eid);
       else await db.prepare("UPDATE evenements SET prix_min=? WHERE id=?").run(prixMin, eid);
     }
   } catch (e) { console.error("[insc-sync-prix-min]", e.message); }
@@ -54041,6 +54057,7 @@ async function inscSyncPrixMinEvenements(ficheId) {
 // N'agit que sur les fiches ayant au moins un événement lié ; sans effet de bord sur les autres.
 (async function rattrapagePrixMinEvenementsLies() {
   try {
+    await ensureInscTypesConsoCol();
     const fiches = await db.prepare("SELECT DISTINCT fiche_id FROM insc_fiches_evenements").all();
     for (const f of fiches) await inscSyncPrixMinEvenements(f.fiche_id);
   } catch (e) { console.error("[insc-sync-prix-min-rattrapage]", e.message); }
@@ -55296,14 +55313,15 @@ async function dupliquerFicheStructure(fiche, { nom, copierEvenements = true, ow
     const evenements = await db.prepare("SELECT evenement_id FROM insc_fiches_evenements WHERE fiche_id=?").all(fiche.id);
     for (const e of evenements) await db.prepare("INSERT INTO insc_fiches_evenements (fiche_id, evenement_id) VALUES (?,?)").run(newId, e.evenement_id);
   }
+  await ensureInscTypesConsoCol();
   const types = await db.prepare("SELECT * FROM insc_types WHERE fiche_id=?").all(fiche.id);
   for (const t of types) {
     const newTypeId = (await db.prepare(`
       INSERT INTO insc_types (fiche_id, cle, label, description, icone, actif, gratuit, prix, places_max,
-        liste_attente_active, validation_auto, date_ouverture, date_fermeture, ordre)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        liste_attente_active, validation_auto, date_ouverture, date_fermeture, ordre, conso_individuelle)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     `).run(newId, t.cle, t.label, t.description, t.icone, t.actif, t.gratuit, t.prix, t.places_max,
-      t.liste_attente_active, t.validation_auto, null, null, t.ordre)).lastInsertRowid;
+      t.liste_attente_active, t.validation_auto, null, null, t.ordre, t.conso_individuelle ? 1 : 0)).lastInsertRowid;
     const champs = await db.prepare("SELECT * FROM insc_champs WHERE type_id=?").all(t.id);
     for (const c of champs) {
       await db.prepare(`
@@ -55518,20 +55536,24 @@ route("POST", "/api/insc/fiches/:id/types", async (req, res, params, body) => {
   /* 2026-10-31 : « gratuit » accepté sous toutes ses formes (false, 0, "0", "false") — auparavant seul
      le booléen false rendait un type payant, un 0 numérique l'enregistrait gratuit en silence.
      Un type payant exige un prix > 0 ; un type gratuit n'a pas de prix. */
-  const gratuitNew = (body.gratuit === false || body.gratuit === 0 || body.gratuit === "0" || body.gratuit === "false") ? 0 : 1;
+  /* 2026-12-27 : « consommation individuelle » = entrée libre (type enregistré gratuit, sans prix,
+     donc aucun paiement via la plateforme) + indicateur conso_individuelle pour l'étiquette. */
+  const consoNew = (body.conso_individuelle === true || body.conso_individuelle === 1 || body.conso_individuelle === "1" || body.conso_individuelle === "true") ? 1 : 0;
+  const gratuitNew = consoNew ? 1 : ((body.gratuit === false || body.gratuit === 0 || body.gratuit === "0" || body.gratuit === "false") ? 0 : 1);
   let prixNew = body.prix != null && body.prix !== "" ? Number(String(body.prix).replace(",", ".")) : null;
   if (gratuitNew === 1) prixNew = null;
   else if (!Number.isFinite(prixNew) || prixNew <= 0) return sendJSON(res, 400, { error: "Un type payant doit avoir un prix supérieur à 0 €." });
+  await ensureInscTypesConsoCol();
   try {
     const id = (await db.prepare(`
       INSERT INTO insc_types (fiche_id, cle, label, description, icone, gratuit, prix, places_max,
-        liste_attente_active, validation_auto, date_ouverture, date_fermeture, ordre)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+        liste_attente_active, validation_auto, date_ouverture, date_fermeture, ordre, conso_individuelle)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     `).run(fiche.id, cle, String(body.label).trim(), body.description || null, body.icone || null,
       gratuitNew, prixNew,
       body.places_max != null && body.places_max !== "" ? parseInt(body.places_max) : null,
       body.liste_attente_active ? 1 : 0, body.validation_auto === false ? 0 : 1,
-      body.date_ouverture || null, body.date_fermeture || null, parseInt(body.ordre) || 0
+      body.date_ouverture || null, body.date_fermeture || null, parseInt(body.ordre) || 0, consoNew
     )).lastInsertRowid;
     await inscJournaliser(fiche.id, user, "ajout_type", `Type « ${body.label} » ajouté.`);
     // Un nouveau type payant doit se répercuter immédiatement sur les événements déjà liés
@@ -55545,14 +55567,21 @@ route("PUT", "/api/insc/types/:id", async (req, res, params, body) => {
   if (!type) return sendJSON(res, 404, { error: "Type introuvable." });
   const { erreur, msg, user } = await inscFicheProprietaire(req, type.fiche_id);
   if (erreur) return sendJSON(res, erreur, { error: msg });
+  await ensureInscTypesConsoCol();
   const champs = ["label","description","icone","actif","gratuit","prix","places_max","liste_attente_active",
-    "validation_auto","date_ouverture","date_fermeture","ordre"];
+    "validation_auto","date_ouverture","date_fermeture","ordre","conso_individuelle"];
   /* 2026-10-31 (signalé par le compte Move to Learn : « impossible de modifier le tarif d'un type ») :
      la page envoyait gratuit=true/false, or les colonnes gratuit/actif/liste_attente_active/
      validation_auto sont des ENTIER sur Postgres, qui refuse "true"/"false" (invalid input syntax
      for type integer) — la modification échouait en production tout en passant en local (SQLite).
      Les booléens sont donc ramenés à 1/0 ici, et les nombres validés avant écriture. */
-  const CHAMPS_ENTIERS_01 = new Set(["actif", "gratuit", "liste_attente_active", "validation_auto"]);
+  const CHAMPS_ENTIERS_01 = new Set(["actif", "gratuit", "liste_attente_active", "validation_auto", "conso_individuelle"]);
+  /* 2026-12-27 : « consommation individuelle » impose gratuit=1 et efface le prix ; à l'inverse,
+     choisir « Gratuit » ou « Payant » sans préciser conso_individuelle la remet à 0. */
+  if (body.conso_individuelle !== undefined) {
+    const c = (body.conso_individuelle === true || body.conso_individuelle === 1 || body.conso_individuelle === "1" || body.conso_individuelle === "true");
+    if (c) { body.gratuit = 1; body.prix = null; }
+  } else if (body.gratuit !== undefined) body.conso_individuelle = 0;
   const set = [], vals = [];
   for (const c of champs) {
     if (body[c] === undefined) continue;

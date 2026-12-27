@@ -895,7 +895,7 @@
   /* ---------- filtres des événements (ceux de la page Événements du site) ---------- */
   const EV_FORMES = [['evenement', 'Événement'], ['forum', 'Forum'], ['atelier', 'Atelier'], ['webinaire', 'Webinaire'], ['conference', 'Conférence'], ['gala', 'Gala'], ['marche', 'Marché / Foire'], ['networking', 'Networking'], ['debat', 'Débat'], ['concours', 'Concours'], ['trophee_diaspora', 'Trophée diaspora'], ['autre', 'Autre']];
   const EV_DOMAINES = [['Entrepreneuriat', 'Entrepreneuriat'], ['Formation', 'Formation'], ['Culture', 'Culture'], ['Sante', 'Santé'], ['Agriculture', 'Agriculture'], ['Technologie', 'Technologie'], ['Sport', 'Sport'], ['Action Sociale', 'Action sociale'], ['Business', 'Business'], ['Diaspora', 'Diaspora'], ['Gastronomie', 'Gastronomie'], ['Economique', 'Économique'], ['Politique', 'Politique'], ['Panafricanisme', 'Panafricanisme'], ['Autre', 'Autre']];
-  const EV_PART = [['1', 'Gratuit'], ['partiel', 'Partiellement payant'], ['0', 'Payant'], ['chacun', 'Chacun règle sa part']];
+  const EV_PART = [['1', 'Gratuit'], ['partiel', 'Partiellement payant'], ['0', 'Payant'], ['chacun', 'Consommation individuelle']];
   const evPart = e => e.type_participation === 'chacun_paye' ? 'chacun' : e.type_participation === 'partiellement_payant' ? 'partiel' : ((e.prix_min > 0 || e.type_participation === 'payant') ? '0' : '1');
   function evFilterDefs() {
     const it = S.ev.items, lab = (liste, v) => (liste.find(x => normTxt(x[0]) === normTxt(v)) || [0, v])[1];
@@ -1093,7 +1093,7 @@
     if (Number(e.epingle_permanent) === 1) return evtPromo(e);
     const p = parseDay(e.date_evt); const cov = evtCover(e);
     const paid = e.prix_min > 0 || e.type_participation === 'payant';
-    const part = e.type_participation === 'chacun_paye' ? 'Chacun règle sa part' : e.type_participation === 'partiellement_payant' ? 'Partiellement payant' : paid ? 'Payant' : 'Gratuit';
+    const part = e.type_participation === 'chacun_paye' ? 'Consommation individuelle' : e.type_participation === 'partiellement_payant' ? 'Partiellement payant' : paid ? 'Payant' : 'Gratuit';
     const inscrit = S.myInsc.has(Number(e.id));
     return `<a class="card ev${e.est_termine ? ' ev-fini' : ''}" href="#/evenement/${e.id}" style="display:block">
       <div class="cov">${(e.visibilite || 'public') === 'public' ? `<button type="button" class="ev-share" data-share-ev="${e.id}" data-share-titre="${esc(e.titre)}" aria-label="Partager cet événement">${ic('share', 's')}</button>` : ''}${p ? `<div class="dt"><b>${p.d}</b><span>${MOIS[p.m - 1]}</span></div>` : ''}${cov ? mediaBlock(cov, { alt: e.titre }) : `<div class="media" style="min-height:78px;background:linear-gradient(135deg,var(--navy),var(--navy2))"></div>`}${evtOrganisateurChip(e)}</div>

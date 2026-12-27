@@ -647,7 +647,7 @@ function ipOuvrirType(typeId) {
     ${IP_APERCU ? IP_BANDEAU_APERCU : ''}
     <button class="ip-btn outline" style="margin-bottom:18px;" onclick="ipRenderAccueil()">← Retour</button>
     <h2 style="font-size:18px;font-weight:700;margin:0 0 4px;">${escH(type.label)}</h2>
-    <div style="font-size:12.5px;color:oklch(0.5 0.006 30);margin-bottom:20px;">${type.gratuit ? 'Gratuit' : (type.prix != null ? type.prix.toFixed(2) + ' €' : '')}</div>
+    <div style="font-size:12.5px;color:oklch(0.5 0.006 30);margin-bottom:20px;">${Number(type.conso_individuelle) === 1 ? 'Consommation individuelle · chacun règle sa consommation sur place' : type.gratuit ? 'Gratuit' : (type.prix != null ? type.prix.toFixed(2) + ' €' : '')}</div>
     ${type.description ? `<p style="color:oklch(0.5 0.006 30);font-size:13px;margin-bottom:20px;">${escH(type.description)}</p>` : ''}
     <form id="ip-form-champs" onsubmit="return ipSoumettre(event)">
       ${evtChoix}
@@ -1681,7 +1681,7 @@ function ipRenderAccueil() {
         <div class="ip-type-card ${t.complet?'complet':''}">
           <div>
             <div class="ip-type-label">${escH(t.label)}</div>
-            <div class="ip-type-prix">${t.gratuit ? 'Gratuit' : (t.prix != null ? t.prix.toFixed(2) + ' €' : '')}${t.places_max != null ? ` · ${t.places_restantes}/${t.places_max} places` : ''}</div>
+            <div class="ip-type-prix">${Number(t.conso_individuelle) === 1 ? 'Consommation individuelle' : t.gratuit ? 'Gratuit' : (t.prix != null ? t.prix.toFixed(2) + ' €' : '')}${t.places_max != null ? ` · ${t.places_restantes}/${t.places_max} places` : ''}</div>
           </div>
           <button class="ip-btn ${t.complet?'outline':''}" ${t.complet && !t.liste_attente_active || t.periode_ouverte===false?'disabled':''} onclick="ipOuvrirType(${t.id})">
             ${t.complet ? (t.liste_attente_active ? "Liste d'attente" : 'Complet') : (t.periode_ouverte===false ? 'Fermé' : "S'inscrire")}

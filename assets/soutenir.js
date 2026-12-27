@@ -144,7 +144,7 @@ window.Soutenir = (function () {
     if (d.evenements && d.evenements.length) {
       const lignes = d.evenements.slice(0, 3).map(e => {
         const prix = e.participation === 'gratuit' ? '<span class="so-tag">Gratuit</span>'
-          : e.participation === 'chacun_paye' ? '<span class="so-tag">Chacun règle sa part</span>'
+          : e.participation === 'chacun_paye' ? '<span class="so-tag">Consommation individuelle</span>'
           : `<span class="so-tag o">${e.participation === 'partiellement_payant' ? 'Partiellement payant' : 'Billet payant'}${e.prix_min > 0 ? ' · dès ' + montant(e.prix_min, 'EUR') : ''}</span>`;
         const lieu = [e.ville, e.pays].filter(Boolean).join(', ');
         return choix(`evenements.html#evt-${Number(e.id)}`, '🎟️', e.titre, `${dateCourte(e.date_evt)}${lieu ? ' · ' + lieu : ''}`, prix);

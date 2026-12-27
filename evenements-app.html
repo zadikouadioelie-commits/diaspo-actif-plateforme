@@ -562,7 +562,7 @@
       <input type="date" id="f-date" title="À partir de cette date">
       <div class="evt-ic-field"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-tag"/></svg><select id="f-domaine" title="Domaine de l'événement"><option value="">Domaine de l'événement</option><option>Entrepreneuriat</option><option>Formation</option><option>Culture</option><option>Sante</option><option>Agriculture</option><option>Technologie</option><option>Sport</option><option>Action Sociale</option><option>Business</option><option>Diaspora</option><option>Gastronomie</option><option>Economique</option><option>Politique</option><option>Panafricanisme</option><option>Autre</option></select></div>
       <div class="evt-ic-field"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-users"/></svg><select id="f-type" title="Forme de l'événement"><option value="">Forme de l'événement</option><option value="evenement">Événement</option><option value="forum">Forum</option><option value="atelier">Atelier</option><option value="webinaire">Webinaire</option><option value="conference">Conférence</option><option value="gala">Gala</option><option value="marche">Marché / Foire</option><option value="networking">Networking</option><option value="debat">Débat</option><option value="concours">Concours</option><option value="trophee_diaspora">Trophée diaspora</option><option value="autre">Autre</option></select></div>
-      <div class="evt-ic-field"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-ticket"/></svg><select id="f-gratuit" title="Gratuit / payant"><option value="">Gratuit ou payant</option><option value="1">Gratuit</option><option value="partiel">Partiellement payant</option><option value="0">Payant</option><option value="chacun">Chacun règle sa part</option></select></div>
+      <div class="evt-ic-field"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-ticket"/></svg><select id="f-gratuit" title="Gratuit / payant"><option value="">Gratuit ou payant</option><option value="1">Gratuit</option><option value="partiel">Partiellement payant</option><option value="0">Payant</option><option value="chacun">Consommation individuelle</option></select></div>
       <button class="btn btn-orange btn-block btn-ic" id="btn-search" style="font-size:12px;"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-search"/></svg>Rechercher</button>
       <button class="btn btn-block btn-ic" id="btn-search-global" style="font-size:12px;"><svg class="ic" width="15" height="15" aria-hidden="true"><use href="#i-globe"/></svg>Rechercher sur tout Diaspo'Actif</button>
       <button class="btn btn-block" id="btn-reset" style="font-size:12px;">Réinitialiser</button>
@@ -729,7 +729,7 @@
         </label>
         <label id="e-chacun-lbl" style="flex:1 1 100%;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;padding:10px 10px;border:1.5px solid var(--border);border-radius:8px;font-weight:600;font-size:12.5px;">
           <input type="radio" name="e-gratuit-payant" id="e-radio-chacun" value="chacun_paye" style="accent-color:#B45309;width:16px;height:16px;">
-          🍽️ Chacun règle sa part
+          🍽️ Consommation individuelle
         </label>
       </div>
       <div id="e-payant-notice" style="display:none;margin-top:8px;padding:10px 12px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;font-size:12px;color:#92400E;">
@@ -1463,7 +1463,7 @@ function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;'
 // que côté serveur (fiche liée > choix manuel, voir participationEffective/
 // inscSyncPrixMinEvenements dans server/index.js).
 function badgeParticipation(evt) {
-  if (evt.type_participation === 'chacun_paye') return '<span class="evt-tag" style="color:#B45309;">🍽️ Chacun règle sa part</span>';
+  if (evt.type_participation === 'chacun_paye') return '<span class="evt-tag" style="color:#B45309;">🍽️ Consommation individuelle</span>';
   if (evt.type_participation === 'partiellement_payant') {
     return '<span class="evt-tag" style="color:#D97706;">🟡 Partiellement payant' + (evt.prix_min ? ' · à partir de '+Number(evt.prix_min).toLocaleString('fr-FR')+' €' : '') + '</span>';
   }

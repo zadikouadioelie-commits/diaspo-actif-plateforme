@@ -1,5 +1,5 @@
 /* ===========================================================
-   tests/evenement-chacun-regle-sa-part.test.js — type de participation « 🍽️ Chacun règle sa part » (2026-12-27)
+   tests/evenement-chacun-regle-sa-part.test.js — type de participation « 🍽️ Consommation individuelle » (2026-12-27)
    Entrée libre, chacun paie sur place ce qu'il consomme (dîner au restaurant, sortie entre amis).
    Vérifie la valeur « chacun_paye » de bout en bout : formulaire (site + téléphone), serveur (création, modification,
    filtre, alertes, synchro avec la fiche d'inscription), badges. Lancer : node --test tests/evenement-chacun-regle-sa-part.test.js
@@ -16,7 +16,7 @@ test('serveur : valeur acceptée à la création et à la modification, valeur i
   assert.doesNotMatch(src, /\['payant','partiellement_payant'\]\.includes\(type_participation\)/);
 });
 
-test('serveur : le choix « chacun règle sa part » passe avant la fiche liée et n\'est jamais écrasé par elle', () => {
+test('serveur : le choix « chacun règle sa part » passe avant la fiche liée et n\'est jamais écrasé par un simple gratuit', () => {
   const src = lire('server/index.js');
   const f = /function participationEffective\(evt\) \{[\s\S]*?\n\}/.exec(src)[0];
   const effective = new Function(f + '; return participationEffective;')();
@@ -24,7 +24,8 @@ test('serveur : le choix « chacun règle sa part » passe avant la fiche liée 
   assert.equal(effective({ type_participation: 'partiellement_payant' }), 'partiellement_payant');
   assert.equal(effective({ type_participation: 'payant' }), 'payant');
   assert.equal(effective({ type_participation: 'gratuit' }), 'gratuit');
-  assert.match(src, /type_participation=CASE WHEN type_participation='chacun_paye' THEN type_participation ELSE \? END/);
+  /* Seul un vrai tarif payant (payant / partiellement payant, calculé depuis la fiche) remplace ce choix : un simple « gratuit » ne l'écrase jamais. */
+  assert.match(src, /type_participation=CASE WHEN type_participation='chacun_paye' AND \? IN \('gratuit','chacun_paye'\) THEN type_participation ELSE \? END/);
 });
 
 test('serveur : filtre « chacun » et alertes (jamais confondu avec « gratuit »)', () => {
@@ -42,20 +43,20 @@ test('site : bouton, explication, filtre, badge, bascule des styles et pré-remp
   const h = lire('evenements-app.html');
   assert.match(h, /id="e-radio-chacun" value="chacun_paye"/);
   assert.match(h, /id="e-chacun-notice"/);
-  assert.match(h, /<option value="chacun">Chacun règle sa part<\/option>/);
+  assert.match(h, /<option value="chacun">Consommation individuelle<\/option>/);
   assert.match(h, /chacun_paye:\s+\{ id: 'e-chacun-lbl'/);
   assert.match(h, /evt\.type_participation === 'chacun_paye' \? 'e-radio-chacun'/);
-  assert.match(h, /🍽️ Chacun règle sa part<\/span>/);
+  assert.match(h, /🍽️ Consommation individuelle<\/span>/);
   /* le rappel « liez une fiche payante » ne s'affiche que pour payant / partiellement payant */
   assert.match(h, /\(valeur === 'payant' \|\| valeur === 'partiellement_payant'\) && !orgEditFlash/);
 });
 
 test('téléphone, boutique, Soutenir, Koffi : même libellé partout', () => {
-  assert.match(lire('assets/m-mod-mesevenements.js'), /opt\('mev-part', 'chacun_paye', '🍽️ Chacun règle sa part'/);
-  assert.match(lire('assets/m.js'), /\['chacun', 'Chacun règle sa part'\]/);
+  assert.match(lire('assets/m-mod-mesevenements.js'), /opt\('mev-part', 'chacun_paye', '🍽️ Consommation individuelle'/);
+  assert.match(lire('assets/m.js'), /\['chacun', 'Consommation individuelle'\]/);
   assert.match(lire('assets/m.js'), /e\.type_participation === 'chacun_paye' \? 'chacun'/);
   const b = lire('assets/boutique-evenements.js');
-  assert.match(b, /return 'Chacun règle sa part'/);
+  assert.match(b, /return 'Consommation individuelle'/);
   assert.match(b, /function payant\(e\) \{ return e\.type_participation !== 'chacun_paye'/);
   assert.match(lire('assets/soutenir.js'), /e\.participation === 'chacun_paye'/);
   assert.match(lire('server/kofi-evenements.js'), /if \(e\.type_participation === "chacun_paye"\) return "chacun"/);

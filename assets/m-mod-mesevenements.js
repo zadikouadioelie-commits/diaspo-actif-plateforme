@@ -211,7 +211,7 @@
     return Number(e.masquer_boutique) ? 'Événements uniquement' : 'Boutique et Événements';
   }
   function partLabel(e) {
-    if (e.type_participation === 'chacun_paye') return 'Chacun règle sa part';
+    if (e.type_participation === 'chacun_paye') return 'Consommation individuelle';
     if (e.type_participation === 'payant' || Number(e.prix_min) > 0) return 'Payant';
     if (e.type_participation === 'partiellement_payant') return 'Partiellement payant';
     return 'Gratuit';
@@ -772,7 +772,7 @@
         ${opt('mev-part', 'gratuit', 'Gratuit', 'Aucune participation financière.', true)}
         ${opt('mev-part', 'partiellement_payant', 'Partiellement payant', 'Certaines places ou formules sont payantes.', false)}
         ${opt('mev-part', 'payant', 'Payant', 'Participation payante.', false)}
-        ${opt('mev-part', 'chacun_paye', '🍽️ Chacun règle sa part', 'Entrée libre : chacun paie sur place ce qu’il consomme (dîner au restaurant, sortie entre amis).', false)}
+        ${opt('mev-part', 'chacun_paye', '🍽️ Consommation individuelle', 'Entrée libre : chacun paie sur place ce qu’il consomme (dîner au restaurant, sortie entre amis).', false)}
         <p class="mev-hint" id="mev-part-hint" hidden>Les tarifs se définissent dans la fiche d’inscription, sur ordinateur : ici, vous indiquez seulement la catégorie affichée.</p></div>
       <!-- Type de participation — événement flash (2026-11-04, demande explicite : "ajoute la
            possibilité de notifier événements payants ou gratuits") : jusqu'ici masqué pour un
