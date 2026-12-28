@@ -601,3 +601,98 @@ rebasculer la base** : les écritures faites sur le VPS depuis 16:12 seraient pe
 5. les variables encore absentes (§8.6) : `BUNNY_STREAM_*` (envoi de vidéo), `BACKUP_BUNNY_*`
    (sauvegarde hors machine), `ANTHROPIC_API_KEY` (Koffi), `GEONAMES_USERNAME`,
    `MESSAGES_RELANCES_EMAIL=1`.
+
+### 8.10 « Continuer avec Google » — en production depuis le 22/12/2026
+
+| | |
+|---|---|
+| Activation | `GOOGLE_AUTH_CLIENT_ID` dans `/etc/diaspoactif/env` **et** `/etc/diaspoactif-dev/env`. Absente = bouton absent, le mot de passe continue de fonctionner. |
+| Aucun secret | Le flux ne vérifie qu'un jeton d'identité signé par Google : **pas de secret client**, rien à faire tourner (§5.8). |
+| Console Google | Origines JavaScript autorisées : `https://diaspoactif.com`, `https://www.diaspoactif.com`, `https://dev.diaspoactif.com`. Aucune URI de redirection. Une origine ajoutée met quelques minutes à se propager — un `origin_mismatch` juste après n'est pas un bug du code. |
+| Parcours | Google **identifie** ; il ne crée pas le compte. Compte inconnu → scellé de 15 min → `inscription.html?google=1` → création par `POST /api/auth/signup`, qui reçoit le scellé. **Une seule voie de création de compte.** |
+| Colonne | `users.google_sub` (claim `sub`, jamais l'e-mail), posée aux trois endroits du §5.1 et **vérifiée présente dans les deux bases PostgreSQL**. |
+
+> ⚠️ **`refusDeConnexion()`** (`server/index.js`) : les contrôles de suspension vivaient en ligne
+> dans la route de connexion. Toute NOUVELLE façon de s'identifier les contournerait en silence —
+> une sanction administrative n'en serait plus une. Ils sont désormais partagés. **Un futur moyen
+> de connexion doit appeler cette fonction**, pas réécrire les contrôles.
+
+> ℹ️ Le bouton est sur le **site** (`login.html`). L'application mobile (`assets/m.js`) a son propre
+> écran de connexion, qui ne l'a pas.
+
+**Rappel qui vaut pour toute nouvelle intégration tierce** : `server/security.js` impose une
+politique de sécurité du contenu stricte. Un script, une iframe ou un `fetch` vers un domaine non
+déclaré est bloqué **en silence, sans erreur visible**. Quatre directives ont dû être étendues pour
+Google (`script-src`, `style-src`, `connect-src`, `frame-src`), au chemin près.
+
+### 8.11 Première nuit sur le VPS — relevé du 23/12/2026
+
+**32 des 33 tâches planifiées ont tourné sans erreur** (`/var/log/diaspoactif/cron.log`). Une seule
+échoue, et toujours la même :
+
+```
+[2026-12-23T03:00:01+00:00] ECHEC /api/cron/backup
+{"error":"BACKUP_BUNNY_ZONE / BACKUP_BUNNY_KEY manquants."}
+```
+
+Ce n'est pas un plantage : la route refuse proprement et inscrit l'échec dans `backup_journal`.
+Conséquence en chaîne, normale et voulue : `/api/backup-status` répond désormais `ok:false` et
+`en_retard:true`, et `/api/cron/backup-verify` (05:00 UTC) **enverra une alerte chaque nuit** tant
+que la zone n'est pas configurée. Ne pas désactiver cette tâche pour faire taire l'alerte : elle
+signale un vrai trou.
+
+**Ce qui protège quand même aujourd'hui** : le minuteur systemd `diaspoactif-sauvegarde` tourne à
+03:18 et conserve **8 copies locales**, vérifiées par restauration réelle. Il écrit lui-même la
+limite dans son journal :
+
+```
+── 5. Copie hors-site ──
+   AUCUNE — BACKUP_BUNNY_KEY/_ZONE absentes.
+   Les copies ne sont QUE sur le disque de la machine sauvegardée
+```
+
+Donc : protégé contre une migration ratée, une corruption, une suppression accidentelle. **Pas
+protégé contre la perte de la machine.**
+
+> 💡 **Il ne faut PAS retrouver l'ancienne zone de sauvegarde.** Les copies de l'époque Vercel ne
+> servent plus à rien. Il suffit de créer une zone neuve dans Bunny (*Storage* → *Add Storage
+> Zone*) et d'en copier le mot de passe. Deux minutes, contre une enquête pour retrouver
+> l'ancienne.
+
+**État des clés au 23/12** : `ANTHROPIC_API_KEY` est posée et **authentifie correctement** — le
+compte Anthropic n'a simplement plus de crédit (`400 : credit balance is too low`), d'où Koffi
+muet. `BUNNY_API_KEY`/`BUNNY_STORAGE_ZONE` (zone `diaspoactif-media`) fonctionnent : **tous les
+médias du site en dépendent, et la base stocke des adresses `diaspoactif-media.b-cdn.net`.
+Résilier Bunny ferait disparaître toutes les images du site.** `BUNNY_STREAM_*` reste absente mais
+n'a aucune conséquence : aucune table « reels » n'existe en base et aucun hôte `vz-*.b-cdn.net`
+n'y figure — Bunny Stream n'a jamais servi en production.
+
+### 8.12 Un autre service cohabite sur cette machine — et ce n'est pas Diaspo'Actif
+
+Un **serveur MCP générique** est déployé dans `/srv/mcp-projets` (service `mcp-projets`,
+utilisateur éphémère, racine `/var/lib/mcp-projets/projets`). Il permet de créer et modifier des
+projets depuis Claude, téléphone compris. **Il n'a aucun rapport avec cette plateforme et ne doit
+jamais en avoir** : son dépôt est séparé — `github.com/zadikouadioelie-commits/mcp-projets`.
+
+Ce qu'une session travaillant sur Diaspo'Actif doit en savoir, et rien de plus :
+
+- il est **joignable depuis l'internet public**, protégé par un jeton. Son `DynamicUser=yes` le
+  prive de tout groupe, donc il ne peut lire ni `/opt/diaspoactif`, ni `/etc/diaspoactif`, ni les
+  bases, ni les sauvegardes — **ne défaites jamais ce cloisonnement** ;
+- la tentation, un jour, sera d'élargir sa racine à `/opt/diaspoactif` « pour corriger le site
+  depuis le téléphone ». Ce jour-là, un jeton volé permet d'écrire du code que le service de
+  production exécute **avec** les clés Stripe et la base des membres. Si le besoin se présente :
+  un **second** serveur MCP, son propre jeton, en lecture seule.
+
+### 8.13 Si vous êtes une session Claude qui tourne SUR le VPS
+
+Trois choses que la machine ne dira pas d'elle-même :
+
+1. **`/opt/diaspoactif` est la PRODUCTION**, servie en direct à de vrais membres — pas un bac à
+   sable. La préproduction est `/opt/diaspoactif-dev` (branche `dev`, port 3001, base
+   `diaspoactif_dev`, protégée par `auth_basic`) : c'est **là** qu'on essaie.
+2. **Le dépôt appartient à `ubuntu`**, pas à `diaspoactif` : git s'y lance sans `sudo`. Le
+   service, lui, tourne en `diaspoactif` et lit `/etc/diaspoactif/env`, illisible sans `sudo` —
+   c'est voulu.
+3. **Toute fusion dans `main` déclenche le déploiement.** La règle du §3 ne change pas parce
+   qu'on travaille depuis le serveur : branche, PR, et l'accord du propriétaire avant la fusion.
