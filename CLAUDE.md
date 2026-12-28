@@ -666,3 +666,33 @@ médias du site en dépendent, et la base stocke des adresses `diaspoactif-media
 Résilier Bunny ferait disparaître toutes les images du site.** `BUNNY_STREAM_*` reste absente mais
 n'a aucune conséquence : aucune table « reels » n'existe en base et aucun hôte `vz-*.b-cdn.net`
 n'y figure — Bunny Stream n'a jamais servi en production.
+
+### 8.12 Un autre service cohabite sur cette machine — et ce n'est pas Diaspo'Actif
+
+Un **serveur MCP générique** est déployé dans `/srv/mcp-projets` (service `mcp-projets`,
+utilisateur éphémère, racine `/var/lib/mcp-projets/projets`). Il permet de créer et modifier des
+projets depuis Claude, téléphone compris. **Il n'a aucun rapport avec cette plateforme et ne doit
+jamais en avoir** : son dépôt est séparé — `github.com/zadikouadioelie-commits/mcp-projets`.
+
+Ce qu'une session travaillant sur Diaspo'Actif doit en savoir, et rien de plus :
+
+- il est **joignable depuis l'internet public**, protégé par un jeton. Son `DynamicUser=yes` le
+  prive de tout groupe, donc il ne peut lire ni `/opt/diaspoactif`, ni `/etc/diaspoactif`, ni les
+  bases, ni les sauvegardes — **ne défaites jamais ce cloisonnement** ;
+- la tentation, un jour, sera d'élargir sa racine à `/opt/diaspoactif` « pour corriger le site
+  depuis le téléphone ». Ce jour-là, un jeton volé permet d'écrire du code que le service de
+  production exécute **avec** les clés Stripe et la base des membres. Si le besoin se présente :
+  un **second** serveur MCP, son propre jeton, en lecture seule.
+
+### 8.13 Si vous êtes une session Claude qui tourne SUR le VPS
+
+Trois choses que la machine ne dira pas d'elle-même :
+
+1. **`/opt/diaspoactif` est la PRODUCTION**, servie en direct à de vrais membres — pas un bac à
+   sable. La préproduction est `/opt/diaspoactif-dev` (branche `dev`, port 3001, base
+   `diaspoactif_dev`, protégée par `auth_basic`) : c'est **là** qu'on essaie.
+2. **Le dépôt appartient à `ubuntu`**, pas à `diaspoactif` : git s'y lance sans `sudo`. Le
+   service, lui, tourne en `diaspoactif` et lit `/etc/diaspoactif/env`, illisible sans `sudo` —
+   c'est voulu.
+3. **Toute fusion dans `main` déclenche le déploiement.** La règle du §3 ne change pas parce
+   qu'on travaille depuis le serveur : branche, PR, et l'accord du propriétaire avant la fusion.
